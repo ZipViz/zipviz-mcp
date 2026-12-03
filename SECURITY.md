@@ -2,6 +2,10 @@
 
 This policy covers the `zipviz-mcp` MCP client in this repository.
 
+The [ZipViz security policy](https://github.com/ZipViz/.github/blob/main/SECURITY.md)
+explains how we handle a report, the agreed disclosure date, advisories and security
+releases.
+
 ## Reporting a vulnerability
 
 Please report suspected vulnerabilities **privately**. Do not open a public issue or pull
