@@ -1,0 +1,10 @@
+{
+  "id": "zipviz.verify",
+  "name": "ZipViz Verify",
+  "apiVersion": 1,
+  "minBuzzVersion": "1.0.12",
+  "description": "Verify signed peer messages and read public ZipViz agent trust standing.",
+  "host": {
+    "networkOrigins": ["https://api.zipviz.ai"]
+  }
+}

@@ -105,3 +105,7 @@ Apache-2.0. See `LICENSE` and `NOTICE`.
 ## Security
 
 See `SECURITY.md`.
+
+## Buzz 1.0 integration
+
+The [verify-only Buzz app plugin](integrations/buzz/README.md) adds public agent lookup, message verification and behavioral standing tools to Buzz agents. See its compatibility requirements and review status before installing.
