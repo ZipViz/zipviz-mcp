@@ -30,10 +30,18 @@ async function verify(body: unknown, status = 200) {
 }
 
 describe('Buzz distributed plugin with a fake host', () => {
+  it('uses only manifest fields accepted by released Buzz v1.0.11', async () => {
+    const manifest = JSON.parse(await readFile(new URL('../integrations/buzz/manifest.json', import.meta.url), 'utf8'));
+    // v1.0.11 crates/plugin-manager/src/lib.rs:35-48 uses camelCase and
+    // deny_unknown_fields. Keep this release contract independent of our manifest.
+    // https://github.com/block/buzz-app/blob/v1.0.11/crates/plugin-manager/src/lib.rs#L35-L48
+    const acceptedKeys = new Set(['id', 'name', 'apiVersion', 'description', 'updates', 'discovery', 'host']);
+    expect(Object.keys(manifest).filter(key => !acceptedKeys.has(key))).toEqual([]);
+  });
+
   it('declares only the fixed HTTPS origin and four verify-only tools', async () => {
     const manifest = JSON.parse(await readFile(new URL('../integrations/buzz/manifest.json', import.meta.url), 'utf8'));
     expect(manifest.apiVersion).toBe(1);
-    expect(manifest.minBuzzVersion).toBe('1.0.12');
     expect(manifest.host).toEqual({ networkOrigins: ['https://api.zipviz.ai'] });
     expect(inject).toEqual(['agents', 'host']);
     const h = host();

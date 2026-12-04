@@ -21,15 +21,18 @@ automatically when the plugin activates.
 
 ## Compatible Buzz builds
 
-The manifest declares API v1 and `minBuzzVersion: "1.0.12"`. The plugin targets
-the authoring contract inspected at
-[block/buzz-app `7d4d7f4d`](https://github.com/block/buzz-app/tree/7d4d7f4d).
-Use a desktop build containing
-[manifest minimum-version support (`6c6dd515`)](https://github.com/block/buzz-app/commit/6c6dd51538226f0429d8a4cd8db8228ad23304e8).
-The public `v1.0.11`, `v1.0.12-preview.4`, and older `desktop-v1.0.12` tag lack
-that field and reject this manifest. A `1.0.12` label alone does not establish
-compatibility with those early builds. Browser Buzz cannot load external plugins.
-The API is a preview and can change.
+The manifest and tool APIs target released desktop Buzz
+[v1.0.11](https://github.com/block/buzz-app/tree/v1.0.11) and
+[v1.0.12-preview.4](https://github.com/block/buzz-app/tree/v1.0.12-preview.4).
+Both provide the agent tools, standing instructions, and HTTPS host requests
+used here.
+
+The manifest deliberately omits `minBuzzVersion`: those releases reject unknown
+manifest fields and do not recognize that newer field. A regression test checks
+that every manifest key is accepted by v1.0.11. On an older build missing an
+injected service, Buzz does not run `apply`; inspect `plugin_status` for the
+missing service. Browser Buzz cannot load external plugins. The plugin API is a
+preview and can change.
 
 Verification here uses source inspection and a fake host. A real desktop smoke
 test remains necessary on a supported machine; Buzz has not been installed or
