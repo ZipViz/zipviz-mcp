@@ -1,12 +1,16 @@
 import { build } from 'esbuild';
-import { readFile } from 'node:fs/promises';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const owner = 'a'.repeat(64);
 const pubkey = 'b'.repeat(64);
 const local = { key: pubkey + '@background.example', pubkey, owner, relay: 'https://background.example', place: 'here' };
 const client = { key: local.key, pubkey, owner };
 let apply: (context: any) => void;
+let fixtureFolder: string;
 beforeAll(async () => {
   // This fixture compiles a separate test-only bundle. Production catalog and
   // distributed bundle have no artifact entries and no runtime override.
@@ -15,8 +19,12 @@ beforeAll(async () => {
     platform: 'browser', format: 'esm', target: 'es2022', write: false,
     define: { __ZIPVIZ_SIGNER_ARTIFACTS__: JSON.stringify([{ target: 'Darwin arm64', id: 'zipviz-signer-darwin-arm64' }]) },
   });
-  ({ apply } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')));
+  fixtureFolder = await mkdtemp(join(tmpdir(), 'zipviz-buzz-fixture-'));
+  const file = join(fixtureFolder, 'plugin.mjs');
+  await writeFile(file, bundle.outputFiles[0].text);
+  ({ apply } = await import(pathToFileURL(file).href));
 });
+afterAll(async () => { if (fixtureFolder) await rm(fixtureFolder, { recursive: true, force: true }); });
 function fakeHost(options: { target?: string | null; rows?: any[]; memberships?: any[]; spawn?: any } = {}) {
   const state = {
     status: 'ready', rows: options.rows ?? [local],
@@ -41,7 +49,7 @@ function fakeHost(options: { target?: string | null; rows?: any[]; memberships?:
     },
   });
   return { state, tabs, tools, request, runCommand, spawn, cleanup: () => cleanup(),
-    sign: (caller: any = client, args: any = { message: 'Exact message', timestamp: '2026-12-05T18:00:00Z' }) =>
+    sign: (caller: any = client, args: any = { message: 'Exact message', timestamp: '2026-12-05T18:00:00.000Z' }) =>
       tools.get('zipviz_sign_message').call(caller, {}, args),
   };
 }
@@ -128,8 +136,8 @@ describe('Buzz lazy native host adapter', () => {
         const viz_domain = request.subject.platformAgentRef === pubkey ? 'first.viz' : 'second.viz';
         const result = request.op === 'prepare-message'
           ? { state: 'ready', pendingId: 'pending0000000001', subject: request.subject, viz_domain,
-              timestamp: '2026-12-05T18:00:00Z', expiresAt: Date.now() + 60000, bindingRevision: 1 }
-          : { viz_domain, signature: Buffer.alloc(64, 1).toString('base64'), timestamp: '2026-12-05T18:00:00Z', signing_version: 1 };
+              timestamp: '2026-12-05T18:00:00.000Z', expiresAt: Date.now() + 60000, bindingRevision: 1 }
+          : { viz_domain, signature: Buffer.alloc(64, 1).toString('base64'), timestamp: '2026-12-05T18:00:00.000Z', signing_version: 1 };
         const response = JSON.stringify({ protocol: 1, id: request.id, result }) + '\n';
         // A process event may split an envelope at arbitrary UTF-16 boundaries.
         options.onStdout(response.slice(0, 17));
@@ -186,6 +194,37 @@ describe('Buzz lazy native host adapter', () => {
     h.cleanup();
     expect(JSON.parse(await result)).toHaveProperty('error');
     expect(kill).toHaveBeenCalled();
+  });
+
+  it('kills a helper whose spawn finishes after plugin teardown', async () => {
+    let started!: () => void;
+    let finishSpawn!: (process: any) => void;
+    const ready = new Promise<void>(resolve => { started = resolve; });
+    const process = new Promise<any>(resolve => { finishSpawn = resolve; });
+    const kill = vi.fn(async () => {});
+    const h = fakeHost({ spawn: vi.fn(() => { started(); return process; }) });
+    const result = h.sign();
+    await ready;
+    h.cleanup();
+    finishSpawn({ exited: new Promise(() => {}), kill, write: vi.fn(async () => {}) });
+    expect(JSON.parse(await result)).toHaveProperty('error');
+    expect(kill).toHaveBeenCalledOnce();
+  });
+
+  it('forwards tool cancellation to the waiting channel and helper cleanup', async () => {
+    let started!: () => void;
+    const ready = new Promise<void>(resolve => { started = resolve; });
+    const kill = vi.fn(async () => {});
+    const h = fakeHost({ spawn: vi.fn(async () => ({
+      exited: new Promise<number | null>(() => {}), kill,
+      async write() { started(); },
+    })) });
+    const controller = new AbortController();
+    const result = h.sign({ ...client, signal: controller.signal });
+    await ready;
+    controller.abort();
+    expect(JSON.parse(await result).error).toBe('E_CANCELLED');
+    expect(kill).toHaveBeenCalledOnce();
   });
 
   it('has one core-only runtime import and an empty production artifact catalog', async () => {
