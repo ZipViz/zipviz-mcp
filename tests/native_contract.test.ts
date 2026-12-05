@@ -17,6 +17,8 @@ describe("single-source native signer contract", () => {
     for (const item of Object.values(defs) as Record<string, unknown>[]) {
       if (item.type === "object") expect(item.additionalProperties).toBe(false);
     }
+    expect(schema["x-zipviz"].maxClockSkewMs).toBe(300000);
+    expect(schema["x-zipviz"].maxPending).toBe(8);
     expect(schema["x-zipviz"].canonicalMessageV1Order).toEqual(["v", "from", "message", "timestamp"]);
     expect(schema["x-zipviz"].custody.publicReadRequiresUserPresence).toBe(false);
     expect(schema["x-zipviz"].custody.seedRequiresUserPresence).toBe(true);
