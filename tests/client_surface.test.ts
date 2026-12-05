@@ -83,8 +83,8 @@ describe("client tool surface", () => {
     expect(await listToolNames(server)).toHaveLength(CLIENT_TOOLS.length);
   });
 
-  it("ships only code the stdio entry reaches, with no persistence or file writes outside the join key store", () => {
-    const closure = importClosure(join(SRC, "stdio.ts"));
+  it("ships only code published entries reach, with no persistence or file writes outside the join key store", () => {
+    const closure = new Set([...importClosure(join(SRC, "stdio.ts")), ...importClosure(join(SRC, "core/index.ts"))]);
     for (const file of closure) {
       expect(statSync(file).isFile(), relative(ROOT, file)).toBe(true);
       if (WRITE_ALLOWED.has(relative(ROOT, file))) continue;

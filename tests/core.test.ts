@@ -144,4 +144,33 @@ describe("native boundary handshake and framing",()=>{
     const pending=channel.exchange({id:"pending"},{signal:controller.signal});controller.abort();
     await expect(pending).rejects.toMatchObject({code:"E_CANCELLED"});expect(close).toHaveBeenCalledTimes(1);
   });
+  it("rejects cross-agent receipt, wrong id and excess native result fields",async()=>{
+    for(const mutate of [
+      (r:any)=>({...r,id:"other"}),
+      (r:any)=>({...r,result:{...r.result,seed:"not permitted"}}),
+      (r:any)=>({...r,result:{...r.result,viz_domain:"other.viz"}}),
+      (r:any)=>({...r,result:{...r.result,timestamp:"2026-12-06T00:00:00.000Z"}}),
+      (r:any)=>({...r,result:{...r.result,signature:"A".repeat(85)+"B=="}}),
+    ]) {
+      const transport={exchange:vi.fn(async(req:any)=>req.op==="prepare-message"?ready(req.id):mutate({protocol:1,id:req.id,result:{viz_domain:domain,signature,timestamp,signing_version:1}}))};
+      await expect(createSignerClient(transport,{now:()=>Date.parse(timestamp)}).signMessage({subject,message:"exact",timestamp},{})).rejects.toMatchObject({code:"E_PROTOCOL"});
+    }
+  });
+  it("never commits an overlong readiness window",async()=>{
+    const transport={exchange:vi.fn(async(req:any)=>req.op==="prepare-message"?{...ready(req.id),result:{...ready(req.id).result,expiresAt:Date.parse(timestamp)+121000}}:{protocol:1,id:req.id,result:{state:"cancelled"}})};
+    await expect(createSignerClient(transport,{now:()=>Date.parse(timestamp)}).signMessage({subject,message:"exact",timestamp},{})).rejects.toMatchObject({code:"E_TIMEOUT"});
+    expect(transport.exchange.mock.calls.map(([r])=>r.op)).toEqual(["prepare-message","cancel-message"]);
+  });
+  it("checks cancellation again after awaited caller revalidation",async()=>{
+    const transport={exchange:vi.fn(async(req:any)=>req.op==="prepare-message"?ready(req.id):{protocol:1,id:req.id,result:{state:"cancelled"}})};
+    const controller=new AbortController();
+    await expect(createSignerClient(transport,{now:()=>Date.parse(timestamp)}).signMessage({subject,message:"exact",timestamp},{signal:controller.signal,revalidate:async()=>{controller.abort();return true;}})).rejects.toMatchObject({code:"E_CANCELLED"});
+    expect(transport.exchange.mock.calls.map(([r])=>r.op)).toEqual(["prepare-message","cancel-message"]);
+  });
+  it("native transport timeout rejects once and closes rather than retrying",async()=>{
+    const write=vi.fn(),close=vi.fn();const channel=createJsonLineChannel(write,close,{timeoutMs:1});
+    await expect(channel.exchange({id:"timeout"})).rejects.toMatchObject({code:"E_TIMEOUT"});
+    expect(write).toHaveBeenCalledTimes(1);expect(close).toHaveBeenCalledTimes(1);
+  });
+
 });
