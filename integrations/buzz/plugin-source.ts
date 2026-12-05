@@ -46,11 +46,21 @@ export function apply(ctx: Context): void {
   });
 
   const unavailable = (): never => { throw new Error('E_SIGNER_UNAVAILABLE'); };
-  const canonicalRelay = (value: string): string | undefined => {
+  // Buzz v1.0.11 stores Agent.relay as wss:, but memberships() returns
+  // its canonical https: origin. Keep its relayOrigin raw-origin checks:
+  // URL alone would silently normalize paths and empty query/fragment markers.
+  const canonicalRelay = (value: string, allowWss = false): string | undefined => {
+    if (typeof value !== 'string') return undefined;
+    const input = value.trim();
+    const secureOrigin = allowWss
+      ? /^(?:wss|https):\/\/[^/?#\\\s@]+\/?$/i
+      : /^https:\/\/[^/?#\\\s@]+\/?$/i;
+    if (input.length > 2048 || !secureOrigin.test(input)) return undefined;
     try {
-      const url = new URL(value);
-      if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return undefined;
-      if (url.pathname !== '/' && url.pathname !== '') return undefined;
+      const url = new URL(input);
+      url.protocol = 'https:';
+      // DNS's final dot is an alias, not a different community.
+      if (url.hostname.endsWith('.')) url.hostname = url.hostname.slice(0, -1);
       return url.origin;
     } catch { return undefined; }
   };
@@ -66,7 +76,7 @@ export function apply(ctx: Context): void {
       const memberships = ctx.agents.memberships(client.pubkey).filter(member => member.key === agent.key);
       if (memberships.length !== 1 || !memberships[0].connected || memberships[0].deleting) return undefined;
       const relay = canonicalRelay(memberships[0].origin);
-      if (!relay || relay !== canonicalRelay(agent.relay)) return undefined;
+      if (!relay || relay !== canonicalRelay(agent.relay, true)) return undefined;
       return { subject: { platformId: 'buzz', platformOwnerRef: agent.owner, platformAgentRef: agent.pubkey }, key: agent.key, relay };
     } catch { return undefined; }
   }

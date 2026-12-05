@@ -118,10 +118,18 @@ The core owns validation, verdicts, public contracts, framing and canonical
 formats. The same unchanged core is exercised by a second thin adapter canary.
 
 `signer-artifacts.json` is a reviewed build input, currently `[]`. A future
-packaging change adds literal target/path/hash records; the build generates
+packaging change adds literal target/path/hash records. Linux release directories
+must name a version rather than the mutable aliases `current` or `latest`.
+The build generates
 matching process grants and a compile-time target catalog. There is no runtime
 catalog/path override. Do not add placeholder hashes. Fixed artifact hashes
 alone do not prove protected ownership, ACLs, bundle integrity or notarization.
+
+The build checks every esbuild metafile input against a closed
+`ALLOWED_INPUTS` set, including tree-shaken modules. Review intentional dependency
+changes and update that list explicitly. Path-format checks do not establish
+filesystem ownership, ACLs or the absence of symlinks; native installation
+validation remains a separate release gate.
 
 Commit generated `manifest.json` and `plugin.js`. The build requires one
 import-free module; CI checks freshness. Fake-host tests invoke that distributed

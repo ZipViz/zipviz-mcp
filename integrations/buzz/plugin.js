@@ -707,11 +707,15 @@ function apply(ctx) {
   const unavailable = () => {
     throw new Error("E_SIGNER_UNAVAILABLE");
   };
-  const canonicalRelay = (value) => {
+  const canonicalRelay = (value, allowWss = false) => {
+    if (typeof value !== "string") return void 0;
+    const input = value.trim();
+    const secureOrigin = allowWss ? /^(?:wss|https):\/\/[^/?#\\\s@]+\/?$/i : /^https:\/\/[^/?#\\\s@]+\/?$/i;
+    if (input.length > 2048 || !secureOrigin.test(input)) return void 0;
     try {
-      const url = new URL(value);
-      if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return void 0;
-      if (url.pathname !== "/" && url.pathname !== "") return void 0;
+      const url = new URL(input);
+      url.protocol = "https:";
+      if (url.hostname.endsWith(".")) url.hostname = url.hostname.slice(0, -1);
       return url.origin;
     } catch {
       return void 0;
@@ -729,7 +733,7 @@ function apply(ctx) {
       const memberships = ctx.agents.memberships(client.pubkey).filter((member) => member.key === agent.key);
       if (memberships.length !== 1 || !memberships[0].connected || memberships[0].deleting) return void 0;
       const relay = canonicalRelay(memberships[0].origin);
-      if (!relay || relay !== canonicalRelay(agent.relay)) return void 0;
+      if (!relay || relay !== canonicalRelay(agent.relay, true)) return void 0;
       return { subject: { platformId: "buzz", platformOwnerRef: agent.owner, platformAgentRef: agent.pubkey }, key: agent.key, relay };
     } catch {
       return void 0;
