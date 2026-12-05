@@ -108,4 +108,4 @@ See `SECURITY.md`.
 
 ## Buzz 1.0 integration
 
-The [verify-only Buzz app plugin](integrations/buzz/README.md) adds public agent lookup, message verification and behavioral standing tools to Buzz agents. See its compatibility requirements and review status before installing.
+The [Buzz app plugin](integrations/buzz/README.md) adds public agent lookup, message verification and behavioral standing tools to existing Buzz agents. Its signing tool remains unavailable until a reviewed native signer is packaged and an owner links the agent. See the [shared core and adapter boundary](docs/shared-core.md) and the plugin's compatibility and migration instructions before installing.

@@ -1,3 +1,4 @@
+import { canonicalMessageV1 } from "../core/message-v1.js";
 import { z } from "zod";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -111,12 +112,7 @@ export async function signMessage(
   // the same payload with the same field order to verify.
   const timestamp = input.timestamp ?? new Date().toISOString();
   const payloadBytes = Buffer.from(
-    JSON.stringify({
-      v: 1,
-      from: input.viz_domain,
-      message: input.message,
-      timestamp,
-    }),
+    canonicalMessageV1({from:input.viz_domain,message:input.message,timestamp}),
     "utf8"
   );
   const signature = sign(null, payloadBytes, privateKey);
