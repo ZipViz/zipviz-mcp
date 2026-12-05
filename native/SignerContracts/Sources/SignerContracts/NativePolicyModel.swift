@@ -69,6 +69,7 @@ public final class NativePolicyModel {
 
     public func mutate(_ operation: OwnerMutation, proposed: AgentLink, expectedRevision: Int?) throws {
         try locked {
+            guard validLink(proposed) else { throw SignerContractError.invalidRequest }
             let current = links[proposed.subject]
             guard current?.revision == expectedRevision else { throw SignerContractError.bindingChanged }
             switch operation {
@@ -96,8 +97,22 @@ public final class NativePolicyModel {
     public func prepare(subject: AgentSubject, message: String, timestamp: String, expectedDomain: String?,
                         requester: String, now: Int64) throws -> ReadyMessage {
         try locked {
+            guard isValidAgentSubject(subject),
+                  schemaPropertyMatches(message, definition: "Prepare", property: "message"),
+                  liveTimestamp(timestamp, now: now),
+                  expectedDomain == nil || schemaPropertyMatches(expectedDomain!, definition: "Prepare", property: "expectedDomain") else {
+                throw SignerContractError.invalidRequest
+            }
             guard let link = links[subject] else { throw SignerContractError.unlinked }
-            guard !requester.isEmpty, expectedDomain == nil || expectedDomain == link.domain else { throw SignerContractError.unauthorized }
+            guard validLink(link), !requester.isEmpty, expectedDomain == nil || expectedDomain == link.domain else {
+                throw SignerContractError.unauthorized
+            }
+            // Reject malformed input before any queue change or owner prompt.
+            // Only a valid request may reclaim expired protected pending state.
+            pending = pending.filter { $0.value.ready.expiresAt > now }
+            guard pending.count < SignerWireSchema.metadata["maxPending"] as! Int else {
+                throw SignerContractError.invalidRequest
+            }
             let review = OwnerReview(operation: "sign-message", subject: subject, domain: link.domain, publicKey: link.publicKey,
                                      revision: link.revision, previousDomain: nil, previousPublicKey: nil, message: message, messageBytes: message.utf8.count,
                                      visibleMessage: visible(message))
@@ -120,6 +135,7 @@ public final class NativePolicyModel {
             guard operation.requester == requester, operation.link.subject == subject else { throw SignerContractError.unauthorized }
             pending.removeValue(forKey: pendingId) // consume before every terminal outcome
             guard now < operation.ready.expiresAt else { throw SignerContractError.timeout }
+            guard liveTimestamp(operation.ready.timestamp, now: now) else { throw SignerContractError.timeout }
             guard links[subject] == operation.link else { throw SignerContractError.bindingChanged }
             count += 1
             return AuthorizedMessage(domain: operation.link.domain, canonical: operation.canonical,
@@ -138,10 +154,28 @@ public final class NativePolicyModel {
     }
 }
 
+private func liveTimestamp(_ timestamp: String, now: Int64) -> Bool {
+    guard let signedAt = canonicalTimestampMilliseconds(timestamp) else { return false }
+    let (delta, overflow) = signedAt.subtractingReportingOverflow(now)
+    let skew = Int64(SignerWireSchema.metadata["maxClockSkewMs"] as! Int)
+    return !overflow && delta >= -skew && delta <= skew
+}
+
+private func validLink(_ link: AgentLink) -> Bool {
+    guard isValidAgentSubject(link.subject),
+          schemaPropertyMatches(link.domain, definition: "Prepare", property: "expectedDomain"),
+          link.publicKey.utf8.count == 64,
+          link.publicKey.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
+          !link.credentialRef.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+          link.credentialRef.utf8.count <= 512 else { return false }
+    return true
+}
+
 private func visible(_ value: String) -> String {
     value.unicodeScalars.map { scalar in
-        if scalar.value < 0x20 || scalar.value == 0x7f || (0x202a...0x202e).contains(scalar.value) ||
-           (0x2066...0x2069).contains(scalar.value) || scalar.value == 0x200e || scalar.value == 0x200f {
+        if scalar.value < 0x20 || (0x7f...0x9f).contains(scalar.value) || scalar.value == 0x061c ||
+           (0x2028...0x202e).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value) ||
+           scalar.value == 0x200e || scalar.value == 0x200f {
             return String(format: "<U+%04X>", scalar.value)
         }
         return String(scalar)

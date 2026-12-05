@@ -64,3 +64,7 @@ export const SIGNER_KEYS = {
   ]
 } as const;
 export const SIGNER_TIMESTAMP_PATTERN = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$";
+export const SIGNER_SUBJECT_REF_PATTERN = "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$(?![\\s\\S])";
+export const SIGNER_SUBJECT_REF_MAX_LENGTH = 512;
+export const SIGNER_MAX_CLOCK_SKEW_MS = 300000;
+export const SIGNER_MAX_PENDING = 8;

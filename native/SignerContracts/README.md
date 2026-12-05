@@ -38,7 +38,17 @@ The agent protocol has only prepare-message, commit-message and cancel-message.
 Prepare freezes a protected pending operation, performs full native owner
 review/authentication, and returns public ready metadata. The shared client
 revalidates its platform caller after the owner wait and before commit.
-Commit independently checks requester, exact agent link/revision, expiry and
+Prepare independently validates the canonical millisecond UTC timestamp within
+five minutes of its live clock, the 1 MiB UTF-8 message bound and the subject.
+Malformed input reaches neither owner authentication nor queue mutation. A valid
+request reclaims expired entries before enforcing the eight-pending-operation
+limit, also before authentication. Proposed links require a valid subject and
+domain, a 64-character lowercase hexadecimal public key, and a nonempty
+credential reference of at most 512 UTF-8 bytes. Subject references reject
+controls, line separators and bidi controls; full message review renders those
+characters visibly while preserving the original message and byte count.
+
+Commit independently checks requester, exact agent link/revision, live clock skew, expiry and
 one-use state before authorizing message-v1 signing. Cancellation returns no
 signature. No agent-supplied approval, challenge, registry body, origin, key path
 or arbitrary purpose is accepted. Join/check proofs stay in the future native

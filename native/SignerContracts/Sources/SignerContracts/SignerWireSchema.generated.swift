@@ -42,12 +42,14 @@ enum SignerWireSchema {
         "platformOwnerRef": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 512
+          "maxLength": 512,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$(?![\\s\\S])"
         },
         "platformAgentRef": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 512
+          "maxLength": 512,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$(?![\\s\\S])"
         }
       },
       "required": [
@@ -401,7 +403,9 @@ enum SignerWireSchema {
       "publicReadRequiresUserPresence": false,
       "mutationRequiresReviewAndLAContext": true
     },
-    "macInstallPath": "/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer"
+    "macInstallPath": "/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer",
+    "maxClockSkewMs": 300000,
+    "maxPending": 8
   }
 }
 """#

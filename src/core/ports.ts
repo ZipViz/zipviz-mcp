@@ -1,3 +1,7 @@
+import { SIGNER_SUBJECT_REF_PATTERN, SIGNER_SUBJECT_REF_MAX_LENGTH } from "./signer-contract.generated.js";
+
+const subjectReferencePattern = new RegExp(SIGNER_SUBJECT_REF_PATTERN, "u");
+
 /** Only public platform routing identity; never a key reference or model choice. */
 export interface AgentSubject {
     platformId: string;
@@ -44,5 +48,6 @@ export function isAgentSubject(value: unknown): value is AgentSubject {
         return false;
     const v = value as Record<string, unknown>;
     return Object.keys(v).length === 3 && typeof v.platformId === "string" && /^[a-z][a-z0-9.-]{0,31}$/.test(v.platformId) &&
-        [v.platformOwnerRef, v.platformAgentRef].every(x => typeof x === "string" && x.length >= 1 && x.length <= 512 && !/[\u0000-\u001f\u007f]/.test(x));
+        [v.platformOwnerRef, v.platformAgentRef].every(x => typeof x === "string" && x.length >= 1 && x.length <= SIGNER_SUBJECT_REF_MAX_LENGTH * 2 &&
+            Array.from(x).length <= SIGNER_SUBJECT_REF_MAX_LENGTH && subjectReferencePattern.test(x));
 }
