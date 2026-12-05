@@ -83,7 +83,7 @@ do {
     rejects("unlinked") { _ = try model.prepare(subject:AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"unknown"),
                                                message:"hello",timestamp:"2026-12-05T07:00:00.000Z",expectedDomain:nil,requester:"principal-a",now:now) }
     rejects("domain assertion") { _ = try model.prepare(subject:subject,message:"hello",timestamp:"2026-12-05T07:00:00.000Z",
-                                                       expectedDomain:"other.smc.viz",requester:"principal-a",now:now) }
+                                                       expectedDomain:"other.example.viz",requester:"principal-a",now:now) }
     let ready = try model.prepare(subject:subject,message:"exact\u{202E}\nbytes",timestamp:"2026-12-05T07:00:00.000Z",
                                   expectedDomain:nil,requester:"principal-a",now:now)
     check(model.authorizedCount == 0, "prepare creates no authorization/signature")

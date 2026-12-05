@@ -87,7 +87,7 @@ final class PolicyTests: XCTestCase {
         XCTAssertThrowsError(try model.prepare(subject: bob, message: "hello", timestamp: "2026-12-05T07:00:00.000Z",
                                                expectedDomain: nil, requester: "principal", now: now))
         XCTAssertThrowsError(try model.prepare(subject: alice, message: "hello", timestamp: "2026-12-05T07:00:00.000Z",
-                                               expectedDomain: "other.smc.viz", requester: "principal", now: now))
+                                               expectedDomain: "other.example.viz", requester: "principal", now: now))
         owner.allow = false
         XCTAssertThrowsError(try model.prepare(subject: alice, message: "hello", timestamp: "2026-12-05T07:00:00.000Z",
                                                expectedDomain: nil, requester: "principal", now: now))
