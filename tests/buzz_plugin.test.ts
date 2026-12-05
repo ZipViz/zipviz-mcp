@@ -5,12 +5,12 @@ import { explainVerification } from '../src/tools/explain_verification.js';
 import { apply, inject } from '../integrations/buzz/plugin.js';
 
 const domain = 'ticki.adkgo.viz';
-const local = { key: 'b'.repeat(64), pubkey: 'b'.repeat(64), owner: 'a'.repeat(64), relay: 'https://background.example', place: 'here' };
+const local = { key: 'b'.repeat(64), pubkey: 'b'.repeat(64), owner: 'a'.repeat(64), relay: 'wss://background.example', place: 'here' };
 const args = { domain, message: 'Original message 🦊', timestamp: '2026-12-04T21:00:00Z', signature: 'c2ln' };
 const reputation = { entropy_score: 0.7, z_score: 0.2, drift_detected: false, calibration_stage: 'full' };
 const success = { verified: true, identity: domain, signing_version: 1, freshness_checked: true, blue_tick: true, reputation };
 function response(body: unknown, status = 200) { return { status, headers: {}, body: JSON.stringify(body) }; }
-function host(replies: any[] = []) {
+function host(replies: any[] = [], route = { relay: local.relay, origin: 'https://background.example' }) {
   const tools = new Map<string, any>();
   const instructions: any[] = [];
   const request = vi.fn(async () => {
@@ -20,7 +20,7 @@ function host(replies: any[] = []) {
     return next;
   });
   apply({ host: { request }, react: { createElement() { return null; } }, effect(start: any) { start(); }, agents: {
-    registerTab() {}, snapshot() { return { status: 'ready', running: [local] }; }, memberships() { return [{ key: local.key, origin: local.relay, connected: true }]; },
+    registerTab() {}, snapshot() { return { status: 'ready', running: [{ ...local, relay: route.relay }] }; }, memberships() { return [{ key: local.key, origin: route.origin, connected: true }]; },
     addTool(tool: any) { expect(tools.has(tool.name)).toBe(false); tools.set(tool.name, tool); },
     addInstructions(value: any) { instructions.push(value); },
   } });
@@ -35,6 +35,35 @@ describe('Buzz distributed plugin with a fake host', () => {
   it('refuses signing without a packaged signer and leaves reads available', async () => {
     const h = host();
     expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'exact' }))).toMatchObject({ error: 'E_SIGNER_UNAVAILABLE' });
+    expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['wss://background.example', 'https://background.example'],
+    ['https://background.example', 'https://background.example'],
+    ['WSS://BACKGROUND.EXAMPLE.:443/', 'https://background.example'],
+    ['wss://background.example', 'https://BACKGROUND.EXAMPLE./'],
+    ['wss://background.example.:9443/', 'https://background.example:9443'],
+  ])('preserves released relay origin eligibility in the distributed module %s / %s', async (relay, origin) => {
+    const h = host([], { relay, origin });
+    expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'Exact message' })).error).toBe('E_SIGNER_UNAVAILABLE');
+    expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['http://background.example', 'https://background.example'],
+    ['ws://background.example', 'https://background.example'],
+    ['https://background.example', 'wss://background.example'],
+    ['https://background.example', 'https://background.example/?'],
+    ['https://background.example', 'https://background.example/#'],
+    ['https://background.example', 'https://background.example/..'],
+    ['wss://user@background.example', 'https://background.example'],
+    ['https://background.example', 'https://user@background.example'],
+    ['wss://background.example/path', 'https://background.example'],
+    ['wss://other.example', 'https://background.example'],
+  ])('rejects unsafe relay origins in the distributed module %s / %s', async (relay, origin) => {
+    const h = host([], { relay, origin });
+    expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'Exact message' })).error).toBe('E_CALLER_INELIGIBLE');
     expect(h.request).not.toHaveBeenCalled();
   });
 

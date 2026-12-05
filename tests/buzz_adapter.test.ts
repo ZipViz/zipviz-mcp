@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const owner = 'a'.repeat(64);
 const pubkey = 'b'.repeat(64);
-const local = { key: pubkey + '@background.example', pubkey, owner, relay: 'https://background.example', place: 'here' };
+const local = { key: pubkey + '@background.example', pubkey, owner, relay: 'wss://background.example', place: 'here' };
+const origin = 'https://background.example';
 const client = { key: local.key, pubkey, owner };
 let apply: (context: any) => void;
 let fixtureFolder: string;
@@ -28,7 +29,7 @@ afterAll(async () => { if (fixtureFolder) await rm(fixtureFolder, { recursive: t
 function fakeHost(options: { target?: string | null; rows?: any[]; memberships?: any[]; spawn?: any } = {}) {
   const state = {
     status: 'ready', rows: options.rows ?? [local],
-    memberships: options.memberships ?? [{ key: local.key, origin: local.relay, connected: true }],
+    memberships: options.memberships ?? [{ key: local.key, origin, connected: true }],
   };
   const tools = new Map<string, any>();
   const tabs: any[] = [];
@@ -71,6 +72,46 @@ describe('Buzz lazy native host adapter', () => {
     expect(h.spawn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['wss://background.example', 'https://background.example'],
+    ['https://background.example', 'https://background.example'],
+    ['WSS://BACKGROUND.EXAMPLE.:443/', 'https://background.example'],
+    ['wss://background.example', 'https://BACKGROUND.EXAMPLE./'],
+    ['wss://background.example.:9443/', 'https://background.example:9443'],
+  ])('normalizes released secure relay origins %s / %s', async (relay, memberOrigin) => {
+    const h = fakeHost({ rows: [{ ...local, relay }], memberships: [{ key: local.key, origin: memberOrigin, connected: true }] });
+    await h.sign();
+    expect(h.runCommand).toHaveBeenCalledExactlyOnceWith('zipviz-platform');
+    expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({ onStdout: expect.any(Function) }));
+  });
+
+  it.each([
+    ['http://background.example', 'https://background.example'],
+    ['ws://background.example', 'https://background.example'],
+    ['wss://background.example', 'wss://background.example'],
+    ['wss://background.example', 'http://background.example'],
+    ['wss://background.example', 'ws://background.example'],
+    ['wss://user@background.example', 'https://background.example'],
+    ['wss://background.example', 'https://user@background.example'],
+    ['wss://background.example/path', 'https://background.example'],
+    ['wss://background.example', 'https://background.example/path'],
+    ['wss://background.example/..', 'https://background.example'],
+    ['https://background.example', 'https://background.example/..'],
+    ['wss://background.example/?', 'https://background.example'],
+    ['wss://background.example/#', 'https://background.example'],
+    ['https://background.example', 'https://background.example/?'],
+    ['https://background.example', 'https://background.example/#'],
+    ['wss://background.example?query', 'https://background.example'],
+    ['wss://background.example', 'https://background.example#fragment'],
+    ['wss://different.example', 'https://background.example'],
+    ['wss://background.example:9443', 'https://background.example'],
+  ])('rejects insecure or ambiguous secure relay origins %s / %s', async (relay, memberOrigin) => {
+    const h = fakeHost({ rows: [{ ...local, relay }], memberships: [{ key: local.key, origin: memberOrigin, connected: true }] });
+    expect(JSON.parse(await h.sign()).error).toBe('E_CALLER_INELIGIBLE');
+    expect(h.runCommand).not.toHaveBeenCalled();
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
   it('resolves a background membership without selected-community lookup', async () => {
     const h = fakeHost();
     await h.sign();
@@ -102,10 +143,10 @@ describe('Buzz lazy native host adapter', () => {
     { rows: [{ ...local, executionBinding: { mode: 'remote' } }] },
     { rows: [local, local] },
     { memberships: [] },
-    { memberships: [{ key: local.key, origin: local.relay, connected: false }] },
-    { memberships: [{ key: local.key, origin: local.relay, connected: true, deleting: true }] },
+    { memberships: [{ key: local.key, origin, connected: false }] },
+    { memberships: [{ key: local.key, origin, connected: true, deleting: true }] },
     { memberships: [{ key: local.key, origin: 'https://other.example', connected: true }] },
-    { memberships: [{ key: local.key, origin: local.relay, connected: true }, { key: local.key, origin: local.relay, connected: true }] },
+    { memberships: [{ key: local.key, origin, connected: true }, { key: local.key, origin, connected: true }] },
   ])('rejects unresolved and ineligible callers before any helper call %#', async fixture => {
     const h = fakeHost(fixture);
     const result = JSON.parse(await h.sign(fixture.caller ?? client));
@@ -126,14 +167,14 @@ describe('Buzz lazy native host adapter', () => {
 
   it('passes only the exact per-agent public subject to native review and uses the bound receipt', async () => {
     const messages: any[] = [];
-    const second = { ...local, pubkey: 'c'.repeat(64), key: 'c'.repeat(64), relay: 'https://second.example' };
+    const second = { ...local, pubkey: 'c'.repeat(64), key: 'c'.repeat(64), relay: 'wss://second.example' };
     const spawn = vi.fn(async (_id: string, options: any) => ({
       exited: new Promise<number | null>(() => {}),
       kill: vi.fn(async () => {}),
       async write(line: string) {
         const request = JSON.parse(line);
         messages.push(request);
-        const viz_domain = request.subject.platformAgentRef === pubkey ? 'first.viz' : 'second.viz';
+        const viz_domain = request.subject.platformAgentRef === pubkey ? 'first.example.viz' : 'second.example.viz';
         const result = request.op === 'prepare-message'
           ? { state: 'ready', pendingId: 'pending0000000001', subject: request.subject, viz_domain,
               timestamp: '2026-12-05T18:00:00.000Z', expiresAt: Date.now() + 60000, bindingRevision: 1 }
@@ -145,13 +186,13 @@ describe('Buzz lazy native host adapter', () => {
       },
     }));
     const h = fakeHost({ rows: [local, second], memberships: [
-      { key: local.key, origin: local.relay, connected: true },
-      { key: second.key, origin: second.relay, connected: true },
+      { key: local.key, origin, connected: true },
+      { key: second.key, origin: 'https://second.example', connected: true },
     ], spawn });
     const first = JSON.parse(await h.sign());
     const other = JSON.parse(await h.sign({ key: second.key, pubkey: second.pubkey, owner }));
-    expect(first.viz_domain).toBe('first.viz');
-    expect(other.viz_domain).toBe('second.viz');
+    expect(first.viz_domain).toBe('first.example.viz');
+    expect(other.viz_domain).toBe('second.example.viz');
     expect(messages.map(message => message.op)).toEqual(['prepare-message', 'commit-message', 'prepare-message', 'commit-message']);
     expect(messages[0].subject).toEqual({ platformId: 'buzz', platformOwnerRef: owner, platformAgentRef: pubkey });
     expect(messages[2].subject.platformAgentRef).toBe(second.pubkey);
@@ -170,7 +211,7 @@ describe('Buzz lazy native host adapter', () => {
         if (request.op === 'prepare-message') {
           h.state.rows = [{ ...local, deleting: true }];
           options.onStdout(JSON.stringify({ protocol: 1, id: request.id, result: {
-            state: 'ready', pendingId: 'pending0000000001', subject: request.subject, viz_domain: 'first.viz',
+            state: 'ready', pendingId: 'pending0000000001', subject: request.subject, viz_domain: 'first.example.viz',
             timestamp: request.timestamp, expiresAt: Date.now() + 60000, bindingRevision: 1,
           } }) + '\n');
         } else options.onStdout(JSON.stringify({ protocol: 1, id: request.id, result: { state: 'cancelled' } }) + '\n');

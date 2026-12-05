@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, rmSync, cpSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -35,6 +35,43 @@ describe('Buzz reviewed artifact catalog generator', () => {
     }]);
     expect(result.manifest.host.processes[0]).not.toHaveProperty('platform');
   });
+  it.each(['current', 'latest', 'CURRENT', 'Latest', 'CuRrEnT'])('rejects mutable Linux release aliases %s', release => {
+    expect(generate([{ ...mac, target: 'Linux x86_64', id: 'zipviz-signer-linux-x64',
+      path: '/opt/zipviz/signer/' + release + '/zipviz-signer' }])).toEqual({ error: true });
+  });
+
+  it('retains literal Linux release paths with version identifiers', () => {
+    const result = generate([{ ...mac, target: 'Linux x86_64', id: 'zipviz-signer-linux-x64',
+      path: '/opt/zipviz/signer/1.2.3/zipviz-signer' }]);
+    expect(result.manifest.host.processes[0].artifact.path).toBe('/opt/zipviz/signer/1.2.3/zipviz-signer');
+  });
+
+  it('rejects an unexpected transitive browser-safe input before freshness comparison', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'zipviz-input-allowlist-test-'));
+    try {
+      mkdirSync(join(folder, 'scripts'));
+      mkdirSync(join(folder, 'integrations/buzz'), { recursive: true });
+      writeFileSync(join(folder, 'scripts/build-buzz-plugin.mjs'), readFileSync('scripts/build-buzz-plugin.mjs'));
+      cpSync('src', join(folder, 'src'), { recursive: true });
+      cpSync('integrations/buzz/plugin-source.ts', join(folder, 'integrations/buzz/plugin-source.ts'));
+      writeFileSync(join(folder, 'integrations/buzz/signer-artifacts.json'), '[]');
+      symlinkSync(resolve('node_modules'), join(folder, 'node_modules'), 'dir');
+      execFileSync(process.execPath, ['scripts/build-buzz-plugin.mjs'], { cwd: folder, stdio: 'pipe' });
+      const baseline = readFileSync(join(folder, 'integrations/buzz/plugin.js'), 'utf8');
+      // This unused export is tree-shaken, so it cannot be caught by checking
+      // runtime imports, Node-specific strings or generated-file freshness.
+      appendFileSync(join(folder, 'src/core/index.ts'), '\nexport { harmlessCanary } from "./unexpected-browser-safe.js";\n');
+      writeFileSync(join(folder, 'src/core/unexpected-browser-safe.ts'), 'export const harmlessCanary = "fixture.example.viz";\n');
+      let failure: { stderr?: Buffer } | undefined;
+      try {
+        execFileSync(process.execPath, ['scripts/build-buzz-plugin.mjs', '--check'], { cwd: folder, stdio: 'pipe' });
+      } catch (error) { failure = error as { stderr?: Buffer }; }
+      expect(failure).toBeDefined();
+      expect(failure?.stderr?.toString()).toContain('Unexpected Buzz bundle input: src/core/unexpected-browser-safe.ts');
+      expect(readFileSync(join(folder, 'integrations/buzz/plugin.js'), 'utf8')).toBe(baseline);
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+  });
+
   it.each([
     {},
     [{ ...mac, target: 'Darwin mystery' }],
