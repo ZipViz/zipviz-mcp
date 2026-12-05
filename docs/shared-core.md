@@ -65,6 +65,14 @@ protected binding revision and expiry and consumes the authorization once.
 Cancellation, stale membership, revision changes, expiry and replay must not
 produce a signature. A caller-provided approval flag is never authority.
 
+The native policy model checks canonical UTC millisecond timestamps against the
+live clock within five minutes, limits messages to 1 MiB of UTF-8 and admits at
+most eight pending operations after sweeping expired entries. Link mutations
+validate the identity, public key and opaque credential reference before owner
+review. Subject references reject control and bidi characters; the full message
+review renders controls, bidi markers and line separators visibly without
+changing the signed bytes.
+
 ## OS host requirements before release
 
 On macOS, the final `ZipVizSigner.app` runs as the logged-in user from a
@@ -94,7 +102,10 @@ Buzz helper releases must declare separate literal path/hash entries for each
 supported target, within its 16-process limit. Lazy `uname -sm` output is capped at
 128 bytes and used only to select an exact target; it is not authorization.
 Unknown targets, malformed replies, absent artifacts and protocol mismatches fail
-closed. No PATH fallback or automatic helper download is allowed. Stage and validate
+closed. No PATH fallback or automatic helper download is allowed. Linux artifact paths
+reject mutable `current` and `latest` release directory names. The plugin build
+checks every transitive bundle input against an explicit allowlist; adding a new
+module requires an intentional review of that boundary. Stage and validate
 a matching immutable helper before offering the manifest-pinned plugin update.
 
 ## Verification
