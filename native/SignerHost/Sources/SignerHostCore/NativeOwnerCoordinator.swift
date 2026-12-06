@@ -19,6 +19,9 @@ public actor NativeOwnerCoordinator {
     }
     public func publicLinks() throws -> [PublicAgentLink] { try loadState(store).links.map(PublicAgentLink.init) }
     public func pendingOwnerOperations() throws -> [ProtectedOwnerOperation] { try loadState(store).ownerOperations }
+    public func pendingMessageRecoveries() throws -> [PublicMessageRecovery] {
+        try loadState(store).pending.filter {$0.phase == .committing}.map(PublicMessageRecovery.init)
+    }
     public func bindingRevision(subject: AgentSubject) throws -> Int { try loadState(store).bindingRevisions.first(where:{$0.subject==subject})?.revision ?? 0 }
     public func initialize() async throws {
         guard try store.load()==nil, try credentials.publicDescriptors().isEmpty else { throw HostFailure.unavailable }
@@ -36,6 +39,7 @@ public actor NativeOwnerCoordinator {
         let initial=try loadState(store), previous=initial.links.first(where:{$0.subject==request.subject})
         guard previous?.revision==request.expectedRevision else { throw HostFailure.bindingChanged }
         try ensureUnblocked(initial,subject:request.subject)
+        if request.operation == .register { return try await register(request,initial:initial) }
         if request.operation == .unlink || request.operation == .revoke {
             guard let previous=previous else { throw HostFailure.unlinked }
             let review=reviewFor(operation:request.operation,id:newID(),subject:request.subject,link:previous,previous:previous)
@@ -52,11 +56,6 @@ public actor NativeOwnerCoordinator {
               safeReference(proposed.credentialRef), initial.credentials.contains(CredentialDescriptor(credentialRef:proposed.credentialRef,publicKey:proposed.publicKey)) else { throw HostFailure.protocolViolation }
         if request.operation == .rebind { guard previous != nil else { throw HostFailure.unlinked } }
         else { guard previous==nil else { throw HostFailure.bindingChanged } }
-        if request.operation == .register {
-            guard let registration=request.registrationDetails, !registration.name.isEmpty, registration.name.utf8.count<=253,
-                  !registration.ownerEmail.isEmpty, registration.ownerEmail.utf8.count<=512,
-                  !registration.runtime.isEmpty,registration.runtime.utf8.count<=128 else { throw HostFailure.protocolViolation }
-        }
         let enriched=OwnerMutationRequest(operation:request.operation,subject:request.subject,proposed:proposed,
                                          expectedRevision:request.expectedRevision,registrationDetails:request.registrationDetails,previous:previous,bindingRevision:retainedRevision(initial,request.subject))
         let operationID=newID(), expiry=try deadline(clock())
@@ -132,6 +131,13 @@ public actor NativeOwnerCoordinator {
         }
         guard let intent=initial.ownerOperations.first(where:{$0.id==operationID && $0.subject==subject}) else { throw HostFailure.cancelled }
         guard retainedRevision(initial,subject)==intent.previousBindingRevision else { throw HostFailure.bindingChanged }
+        if intent.operation == .register {
+            // Status reconciliation is read-only. It cannot re-sign or resubmit enrollment.
+            let actual=try await ownerRegistry.recoverMutation(intent)
+            try await retainRegistrationIdentity(operationID:operationID,subject:subject,identity:actual)
+            _ = try await bindRegistration(operationID:operationID,subject:subject,identity:actual)
+            return
+        }
         let descriptor: CredentialDescriptor?
         if intent.operation == .createCredential { descriptor=try credentials.publicDescriptors().first(where:{$0.credentialRef==intent.credentialRef}) }
         else { descriptor=nil }
@@ -176,6 +182,79 @@ public actor NativeOwnerCoordinator {
         var updated=latest;updated.ownerOperations.removeAll {$0.id==operationID}
         appendRecovery(&updated,id:operationID,subject:subject,operation:.recover,status:"explicitly-abandoned",now:clock())
         try ticket.validate(review);try saveState(store,previous:latest,updated:updated)
+    }
+    private func register(_ request: OwnerMutationRequest,initial: ProtectedStateDocument) async throws -> PublicAgentLink {
+        guard request.proposed == nil,initial.links.first(where:{$0.subject==request.subject}) == nil,
+              let credential=request.registrationCredential,initial.credentials.contains(credential),
+              let details=request.registrationDetails,!details.name.isEmpty,details.name.utf8.count<=253,
+              !details.ownerEmail.isEmpty,details.ownerEmail.utf8.count<=512,!details.runtime.isEmpty,details.runtime.utf8.count<=128 else { throw HostFailure.protocolViolation }
+        try validateCredential(credential)
+        let id=newID(),expiry=try deadline(clock()),counter=retainedRevision(initial,request.subject)
+        let enriched=OwnerMutationRequest(operation:.register,subject:request.subject,proposed:nil,expectedRevision:nil,
+                                         registrationDetails:details,bindingRevision:counter,registrationCredential:credential)
+        let prepared=try await ownerRegistry.prepareMutation(enriched,operationID:id,sessionID:session.id,expiresAt:expiry)
+        let review=prepared.review
+        guard review.operationID==id,review.operation == .register,review.subject==request.subject,review.domain==nil,
+              review.publicKey==credential.publicKey,review.credentialRef==credential.credentialRef,
+              review.bindingRevision==counter,review.previousDomain==nil,review.previousPublicKey==nil,
+              review.sessionID==session.id,review.expiresAt<=expiry,clock()<review.expiresAt,
+              let canonical=review.canonical,review.canonicalDigest == (try checkedDigest(hasher,canonical)) else { throw HostFailure.protocolViolation }
+        let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()}
+        try Task.checkCancellation();try ticket.validate(review)
+        let current=try unchanged(initial,subject:request.subject,previous:nil);try ensureUnblocked(current,subject:request.subject)
+        guard current.ownerOperations.count<8,clock()<review.expiresAt else { throw HostFailure.timeout }
+        let intent=ProtectedOwnerOperation(id:id,sessionID:session.id,operation:.register,subject:request.subject,proposed:nil,
+                                          previous:nil,expiresAt:review.expiresAt,credentialRef:credential.credentialRef,
+                                          registrationDetails:details,previousBindingRevision:counter,registrationCredential:credential)
+        var reserved=current;reserved.ownerOperations.append(intent);reserved.pending.removeAll {$0.subject==request.subject}
+        try ticket.validate(review);try saveState(store,previous:current,updated:reserved)
+        try ticket.validate(review)
+        let actual=try await ownerRegistry.completeMutation(prepared,authorization:ticket)
+        try Task.checkCancellation()
+        try await retainRegistrationIdentity(operationID:id,subject:request.subject,identity:actual)
+        // Close phase one before presenting a different review for the same signup ID.
+        try ticket.validate(review);ticket.invalidate()
+        return try await bindRegistration(operationID:id,subject:request.subject,identity:actual)
+    }
+    private func registrationIntent(_ state: ProtectedStateDocument,operationID: String,subject: AgentSubject) throws -> ProtectedOwnerOperation {
+        guard let intent=state.ownerOperations.first(where:{$0.id==operationID && $0.subject==subject}),intent.operation == .register,
+              intent.proposed==nil,let credential=intent.registrationCredential,state.credentials.contains(credential),
+              intent.registrationDetails != nil else { throw HostFailure.unavailable }
+        guard retainedRevision(state,subject)==intent.previousBindingRevision,state.links.first(where:{$0.subject==subject})==nil else { throw HostFailure.bindingChanged }
+        try ensureUnblocked(state,subject:subject,excludingOwnerID:operationID);return intent
+    }
+    private func retainRegistrationIdentity(operationID: String,subject: AgentSubject,identity: RegistryIdentity) async throws {
+        let initial=try loadState(store),intent=try registrationIntent(initial,operationID:operationID,subject:subject)
+        let credential=intent.registrationCredential!
+        guard validDomain(identity.domain),identity.publicKey==credential.publicKey else { throw HostFailure.bindingChanged }
+        let actualLink=AgentLink(subject:subject,domain:identity.domain,publicKey:credential.publicKey,credentialRef:credential.credentialRef,revision:1)
+        let live=try await registry.checkIdentity(domain:identity.domain);try requireIdentity(live,link:actualLink)
+        try Task.checkCancellation()
+        let latest=try loadState(store),current=try registrationIntent(latest,operationID:operationID,subject:subject)
+        guard latest.ledgerID==initial.ledgerID,current==intent else { throw HostFailure.bindingChanged }
+        if current.assignedDomain != identity.domain {
+            var updated=latest;updated.ownerOperations[updated.ownerOperations.firstIndex(where:{$0.id==operationID})!].assignedDomain=identity.domain
+            try saveState(store,previous:latest,updated:updated)
+        }
+    }
+    private func bindRegistration(operationID: String,subject: AgentSubject,identity: RegistryIdentity) async throws -> PublicAgentLink {
+        let initial=try loadState(store),intent=try registrationIntent(initial,operationID:operationID,subject:subject)
+        let credential=intent.registrationCredential!
+        guard intent.assignedDomain==identity.domain,identity.publicKey==credential.publicKey else { throw HostFailure.bindingChanged }
+        let review=NativeOwnerReview(operationID:operationID,operation:.link,subject:subject,domain:identity.domain,
+                                    publicKey:credential.publicKey,credentialRef:credential.credentialRef,bindingRevision:intent.previousBindingRevision,
+                                    message:"Confirm the registry-assigned identity for this existing agent. Enrollment has already been submitted; no agent or key will be replaced.",
+                                    expiresAt:try deadline(clock()),sessionID:session.id)
+        let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()}
+        try Task.checkCancellation();try ticket.validate(review)
+        let candidate=AgentLink(subject:subject,domain:identity.domain,publicKey:credential.publicKey,credentialRef:credential.credentialRef,revision:1)
+        let live=try await registry.checkIdentity(domain:identity.domain);try requireIdentity(live,link:candidate)
+        try ticket.validate(review)
+        let latest=try loadState(store),current=try registrationIntent(latest,operationID:operationID,subject:subject)
+        guard latest.ledgerID==initial.ledgerID,current==intent,clock()<review.expiresAt else { throw HostFailure.bindingChanged }
+        var completed=latest;let link=try setLink(&completed,proposed:candidate);completed.ownerOperations.removeAll {$0.id==operationID}
+        appendRecovery(&completed,id:operationID,subject:subject,operation:.register,status:"completed",now:clock())
+        try ticket.validate(review);try saveState(store,previous:latest,updated:completed);return PublicAgentLink(link)
     }
     private func unchanged(_ initial: ProtectedStateDocument,subject: AgentSubject,previous: AgentLink?) throws -> ProtectedStateDocument {
         let current=try loadState(store)

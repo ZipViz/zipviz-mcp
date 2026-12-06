@@ -38,6 +38,11 @@ public extension ProtectedStateDocument {
                   operation.previousBindingRevision >= 0, operation.previousBindingRevision <= maximumBindingRevision,
                   [.link,.register,.rebind,.createCredential].contains(operation.operation) else { throw HostFailure.unavailable }
             if let proposed = operation.proposed { guard isValidAgentLink(proposed), proposed.subject == operation.subject else { throw HostFailure.unavailable } }
+            if operation.operation == .register {
+                guard operation.proposed==nil,operation.registrationDetails != nil,let credential=operation.registrationCredential,
+                      credentials.contains(credential),operation.credentialRef==credential.credentialRef else { throw HostFailure.unavailable }
+                if let assigned=operation.assignedDomain { guard validDomain(assigned) else { throw HostFailure.unavailable } }
+            }
         }
     }
 }

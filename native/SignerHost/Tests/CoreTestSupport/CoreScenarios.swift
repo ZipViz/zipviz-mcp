@@ -90,6 +90,10 @@ public enum CoreScenarios {
         signer.fail = false
         let credentials = FakeCredentials();credentials.descriptors=initial.credentials
         let coordinator = NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:hasher,clock:{clock.now})
+        let messageRecoveries=try await coordinator.pendingMessageRecoveries()
+        try check(messageRecoveries.count==1 && messageRecoveries[0].id==failedID && messageRecoveries[0].phase == .committing,"owner selector can find uncertain signatures")
+        let recoveryText=String(decoding:try JSONEncoder().encode(messageRecoveries),as:UTF8.self)
+        try check(!recoveryText.contains("alpha-credential") && !recoveryText.contains("exact"),"recovery descriptors contain no payload or credential handle")
         try await coordinator.recoverInterrupted(operationID:failedID,subject:alpha)
         try check(!store.document!.pending.contains {$0.id==failedID},"fresh owner recovery clears uncertain commit without retry")
         try check(owner.reviews.last?.operation == .recover,"unknown recovery needs fresh native auth")
@@ -129,7 +133,9 @@ public enum CoreScenarios {
             let coordinator=NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:FakeHasher(),clock:{clock.now})
             let operationID=UUID().uuidString.lowercased()
             if operation == .recover {
-                store.document!.ownerOperations=[ProtectedOwnerOperation(id:operationID,sessionID:HostSession().id,operation:.register,subject:subject,proposed:proposed,previous:nil,expiresAt:clock.now+60000,credentialRef:proposed.credentialRef)]
+                registry.registrationIdentity=RegistryIdentity(domain:proposed.domain,publicKey:proposed.publicKey)
+                store.document!.ownerOperations=[ProtectedOwnerOperation(id:operationID,sessionID:HostSession().id,operation:.register,subject:subject,proposed:nil,previous:nil,expiresAt:clock.now+60000,credentialRef:proposed.credentialRef,
+                    registrationDetails:OwnerRegistrationDetails(name:"aba",ownerEmail:"owner@example.com",runtime:"buzz"),registrationCredential:descriptor,assignedDomain:proposed.domain)]
             }
             owner.hook = {
                 var changed=store.document!;changed.revision+=1
