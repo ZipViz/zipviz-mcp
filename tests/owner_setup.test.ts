@@ -80,6 +80,12 @@ describe('portable owner first-run setup', () => {
     expect(call[1]).not.toHaveProperty('envAgent');
     h.setup.dispose(); expect(h.host.kill).toHaveBeenCalledOnce();
   });
+  it('reports failure if the verified owner app exits unsuccessfully instead of claiming a window opened', async () => {
+    const host = fake();
+    host.spawn.mockImplementation(async () => ({ kill: host.kill, write: vi.fn(), exited: Promise.resolve(2) }));
+    const h = setup(host); await h.setup.open('link'); await Promise.resolve(); await Promise.resolve();
+    expect(h.setup.snapshot()).toEqual({ state: 'unavailable' }); h.setup.dispose();
+  });
   it('rechecks trust on every open, never treating displayed status as authority', async () => {
     const h = setup(); await h.setup.check();
     h.host.runCommand.mockImplementation(async id => id === 'zipviz-platform' ? 'Darwin arm64' : id === 'zipviz-signer-signature' ? null : '');
