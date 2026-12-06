@@ -20,11 +20,15 @@ an identity.
 ## Custody and authorization
 
 The runtime verifies its Developer ID signature, Hardened Runtime, exact private
-entitlements and protected installation before accessing Keychain. Shared ancestors must be root-owned and non-group-writable; the product subtree
-is root:wheel. Extended ACL entries and ACL read failures are refused; confirmed
-absence of an extended ACL is accepted. The installer must report incompatible
-shared directories rather than changing them. The access
-group is derived from the verified signed identity; there is no environment,
+entitlements and protected installation before accessing Keychain. Shared
+ancestors must be root-owned and neither group- nor world-writable. They may have
+an empty extended ACL or a valid ACL containing only `ACL_EXTENDED_DENY` entries,
+such as the stock protective deny-delete entry on `/Library`. Every entry is
+enumerated and its tag checked; any allow entry, unknown tag, validation failure
+or read error is refused. The root:wheel `ZipViz` directory and the entire app
+bundle require an empty ACL. Confirmed absence of an extended ACL is accepted.
+The installer must report incompatible shared directories rather than changing
+their permissions or removing Apple's protective ACLs. The access group is derived from the verified signed identity; there is no environment,
 stdio or settings override. Unsigned, ad-hoc, injected, remotely launched or
 incorrectly installed hosts refuse operations.
 
@@ -124,6 +128,10 @@ The last command builds the real arm64 executable with
 there is no `LC_CODE_SIGNATURE`, and removes its stage and compiler caches. It
 does not execute or install the host, access Keychain, open owner UI, sign code or
 submit anything to Apple. Its placeholder Team metadata authorizes no access.
+
+The dedicated macOS CI test `InstallationTests.testRealSharedAncestorsReadOnly`
+opens and inspects only `/`, `/Library` and `/Library/Application Support`.
+It performs no writes, Keychain access or host execution, and never changes ACLs.
 
 Tests use fake state, Security, authentication, runtime and HTTP providers.
 CryptoKit tests use ephemeral in-memory material; no seed fixtures are committed.

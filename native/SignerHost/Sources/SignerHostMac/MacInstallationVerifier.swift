@@ -30,7 +30,8 @@ enum InstallationACLStatus {
                 guard tags.count < 256 else { return .allowOrInvalid }
                 tags.append(tag)
             case .end:
-                return tags.isEmpty ? .empty : .allowOrInvalid
+                if tags.isEmpty { return .empty }
+                return tags.allSatisfy { $0 == UInt32(ACL_EXTENDED_DENY.rawValue) } ? .denyOnly : .allowOrInvalid
             case .failure: return .allowOrInvalid
             }
         }
@@ -90,8 +91,9 @@ final class MacInstallationVerifier: MacInstallationChecking {
         guard attributes.kind == .directory else { throw HostFailure.unavailable }
     }
     private static func requireProtected(_ attributes: InstallationAttributes, productOwned: Bool = true) throws {
+        let acceptedACL = attributes.acl == .empty || (!productOwned && attributes.acl == .denyOnly)
         guard attributes.owner == 0, (!productOwned || attributes.group == 0), attributes.mode & 0o022 == 0,
-              attributes.acl == .empty else { throw HostFailure.unavailable }
+              acceptedACL else { throw HostFailure.unavailable }
     }
     private func requireDirectory(_ attributes: InstallationAttributes, productOwned: Bool = true) throws {
         try Self.requireProtected(attributes, productOwned: productOwned)
