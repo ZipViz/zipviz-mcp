@@ -14,10 +14,12 @@ public func runTicketClockChecks() async throws -> Int {
     let review = NativeOwnerReview(operationID: "operation", operation: .register, subject: subject, domain: nil,
         publicKey: String(repeating: "a", count: 64), credentialRef: "credential", bindingRevision: 0,
         canonical: canonical, canonicalDigest: digest, expiresAt: 2000, sessionID: "session")
+    var completions = 0
     let ticket = MacOwnerAuthorizationTicket(operationID: review.operationID, scope: .stateMutation,
         credentialRef: review.credentialRef, expectedPublicKey: review.publicKey, canonicalDigest: digest,
         bindingRevision: 0, expiresAtMilliseconds: review.expiresAt, sessionID: review.sessionID,
-        authenticationContext: context, operation: .register, reviewedOperation: review, now: { clock.now })
+        authenticationContext: context, operation: .register, reviewedOperation: review, now: { clock.now },
+        completion: { await Task.yield(); completions += 1 })
     var checks = 0
     func check(_ value: Bool, _ label: String) throws { guard value else { throw NSError(domain: "Ticket clock: " + label, code: 1) }; checks += 1 }
     clock.now = 1999
@@ -36,8 +38,6 @@ public func runTicketClockChecks() async throws -> Int {
         bindingRevision: 0, expiresAtMilliseconds: freshReview.expiresAt, sessionID: freshReview.sessionID,
         authenticationContext: FakeAuthenticationContext(), operation: .link, reviewedOperation: freshReview, now: { clock.now })
     try fresh.validate(freshReview); checks += 1
-    var completions = 0
-    ticket.setAsyncCompletion { await Task.yield(); completions += 1 }
     async let first: Void = ticket.invalidateAndDismiss()
     async let second: Void = ticket.invalidateAndDismiss()
     _ = await (first, second)
