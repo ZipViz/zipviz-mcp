@@ -4,7 +4,7 @@ import Security
 
 let syntheticTeam = "ABCDE12345"
 func validRuntimeFacts() -> RuntimeFacts {
-    RuntimeFacts(signatureValidated: true, identifier: "ai.zipviz.signer", teamIdentifier: syntheticTeam,
+    RuntimeFacts(executableURL: URL(fileURLWithPath:MacInstallationPolicy.executablePath),signatureValidated: true, identifier: "ai.zipviz.signer", teamIdentifier: syntheticTeam,
                  flags: 0x10000, entitlements: [
                     "com.apple.application-identifier": syntheticTeam + ".ai.zipviz.signer",
                     "com.apple.developer.team-identifier": syntheticTeam,

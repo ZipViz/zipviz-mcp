@@ -24,20 +24,20 @@ func auth(scope: MacAuthorizationScope, operation: String, ref: String?, key: St
 }
 do {
     let reader = FakeRuntimeReader()
-    let runtime = MacRuntimeGuard(reader:reader)
+    let runtime = MacRuntimeGuard(reader:reader,installation:FakeInstallationChecker())
     let identity = try runtime.validate()
     check(identity.accessGroup == syntheticTeam + ".ai.zipviz.signer","verified private group")
     for key in ["DYLD_INSERT_LIBRARIES","NODE_OPTIONS","LD_PRELOAD","ZIPVIZ_KEY_PATH","SSH_CONNECTION","CFNETWORK_DIAGNOSTICS","CFNetwork_HTTP_TRACE","NSURLSessionDebugLogLevel","HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","NO_PROXY","http_proxy","https_proxy","all_proxy","no_proxy"] {
         let invalid = FakeRuntimeReader(); invalid.facts.environment[key] = "sensitive-value"
-        rejects("injected runtime") { _ = try MacRuntimeGuard(reader:invalid).validate() }
+        rejects("injected runtime") { _ = try MacRuntimeGuard(reader:invalid,installation:FakeInstallationChecker()).validate() }
     }
     for flags: UInt32 in [0,0x10002] {
         let invalid = FakeRuntimeReader(); invalid.facts.flags = flags
-        rejects("unsigned or adhoc") { _ = try MacRuntimeGuard(reader:invalid).validate() }
+        rejects("unsigned or adhoc") { _ = try MacRuntimeGuard(reader:invalid,installation:FakeInstallationChecker()).validate() }
     }
     let invalid = FakeRuntimeReader(); invalid.facts.consoleUID = 502
     let blockedItems = FakeSecItems()
-    let blocked = MacKeychainStorage(runtime:MacRuntimeGuard(reader:invalid),items:blockedItems,makeContext:{FakeAuthenticationContext()})
+    let blocked = MacKeychainStorage(runtime:MacRuntimeGuard(reader:invalid,installation:FakeInstallationChecker()),items:blockedItems,makeContext:{FakeAuthenticationContext()})
     rejects("runtime before read") { _ = try blocked.load() }
     check(blockedItems.reads.isEmpty,"no Keychain before runtime validation")
     let items = FakeSecItems()
@@ -122,6 +122,7 @@ do {
     check(publicOnly.first?.publicKey == publicKey,"public inventory")
     check(inventoryItems.reads.last?[kSecReturnData as String] == nil,"inventory never requests secret")
     check((inventoryItems.reads.last?[kSecUseAuthenticationContext as String] as? FakeAuthenticationContext)?.interactionNotAllowed == true,"inventory no prompt")
+    assertions += try runInstallationChecks()
     print("Passed \(assertions) native Mac adapter assertions with fake Security/authentication/runtime ports.")
 } catch {
     print("FAILED: unexpected fixed adapter failure")

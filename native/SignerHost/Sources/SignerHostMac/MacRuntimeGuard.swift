@@ -6,6 +6,7 @@ import SystemConfiguration
 import SignerHostCore
 
 struct RuntimeFacts {
+    var executableURL: URL
     var signatureValidated: Bool
     var identifier: String
     var teamIdentifier: String
@@ -33,8 +34,11 @@ protocol MacRuntimeChecking { func validate() throws -> MacRuntimeIdentity }
 /// Unsigned development executables cannot enable a real Keychain backend.
 public final class MacRuntimeGuard: MacRuntimeChecking {
     private let reader: any RuntimeReading
-    public init() { reader = SystemRuntimeReader() }
-    init(reader: any RuntimeReading) { self.reader = reader }
+    private let installation: any MacInstallationChecking
+    public init() { reader = SystemRuntimeReader(); installation = MacInstallationVerifier() }
+    init(reader: any RuntimeReading, installation: any MacInstallationChecking) {
+        self.reader = reader; self.installation = installation
+    }
     public static func validateCurrentProcess() throws -> MacRuntimeIdentity { try MacRuntimeGuard().validate() }
     public func validate() throws -> MacRuntimeIdentity {
         let facts = try reader.read()
@@ -55,6 +59,7 @@ public final class MacRuntimeGuard: MacRuntimeChecking {
         guard !facts.environment.keys.contains(where: { key in
             deniedNames.contains(key.uppercased()) || deniedPrefixes.contains(where: { key.uppercased().hasPrefix($0) })
         }) else { throw HostFailure.unavailable }
+        try installation.validate(executableURL: facts.executableURL)
         return MacRuntimeIdentity(teamID: team)
     }
 }
@@ -79,6 +84,7 @@ private struct SystemRuntimeReader: RuntimeReading {
         var information: CFDictionary?
         guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
               let info = information as? [String: Any],
+              let executableURL = info[kSecCodeInfoMainExecutable as String] as? URL,
               let identifier = info[kSecCodeInfoIdentifier as String] as? String,
               let team = info[kSecCodeInfoTeamIdentifier as String] as? String,
               let flags = info[kSecCodeInfoFlags as String] as? NSNumber,
@@ -89,7 +95,7 @@ private struct SystemRuntimeReader: RuntimeReading {
         let consoleName = SCDynamicStoreCopyConsoleUser(nil, &consoleUID, &consoleGID) as String?
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         let live = consoleName != nil && consoleName != "loginwindow" && consoleName != "_mbsetupuser"
-        return RuntimeFacts(signatureValidated: true, identifier: identifier, teamIdentifier: team,
+        return RuntimeFacts(executableURL: executableURL, signatureValidated: true, identifier: identifier, teamIdentifier: team,
                             flags: flags.uint32Value, entitlements: entitlements,
                             arguments: Array(CommandLine.arguments.dropFirst()),
                             environment: ProcessInfo.processInfo.environment,

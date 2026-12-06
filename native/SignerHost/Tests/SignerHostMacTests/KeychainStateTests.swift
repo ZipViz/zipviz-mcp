@@ -7,7 +7,7 @@ import XCTest
 final class KeychainStateTests: XCTestCase {
     let ledgerID = "00000000-0000-4000-8000-000000000001"
     func storage(_ items: FakeSecItems, _ reader: FakeRuntimeReader = FakeRuntimeReader()) -> MacKeychainStorage {
-        MacKeychainStorage(runtime: MacRuntimeGuard(reader: reader), items: items, makeContext: { FakeAuthenticationContext() })
+        MacKeychainStorage(runtime: MacRuntimeGuard(reader: reader,installation: FakeInstallationChecker()), items: items, makeContext: { FakeAuthenticationContext() })
     }
     func testReadGetsRevisionAndPublicStateTogetherWithoutAuthenticationUI() throws {
         let items = FakeSecItems()
