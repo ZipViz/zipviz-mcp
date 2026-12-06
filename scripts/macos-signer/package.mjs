@@ -238,9 +238,17 @@ async function profilePreflight(options, ctx) {
 async function signedChecks(options, ctx) {
   await tool(ctx, '/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', options.bundle]);
   const display = await tool(ctx, '/usr/bin/codesign', ['--display', '--verbose=4', options.bundle]);
-  const details = display.stdout + '\n' + display.stderr;
-  if (!details.includes('TeamIdentifier=' + options.teamId + '\n') || !/^Authority=Developer ID Application:/m.test(details) || !/\bflags=0x[0-9a-f]+\([^)]*\bruntime\b[^)]*\)/i.test(details))
-    fail('Signed team, Developer ID authority or Hardened Runtime mismatch');
+  const details = (display.stdout + '\n' + display.stderr).replace(/\r\n/g, '\n');
+  const lines = details.split('\n');
+  const field = name => lines.filter(line => line.startsWith(name + '='));
+  const identifiers = field('Identifier'), teams = field('TeamIdentifier'), timestamps = field('Timestamp');
+  // Match complete diagnostic fields, never a decoy substring or local signing time.
+  if (identifiers.length !== 1 || identifiers[0] !== 'Identifier=' + ID ||
+      teams.length !== 1 || teams[0] !== 'TeamIdentifier=' + options.teamId ||
+      !/^Authority=Developer ID Application:[^\r\n]+$/m.test(details) ||
+      !/^CodeDirectory\b[^\r\n]*\bflags=0x[0-9a-f]+\([^)\r\n]*\bruntime\b[^)\r\n]*\)[^\r\n]*$/im.test(details) ||
+      timestamps.length !== 1 || !/^Timestamp=(?!none\b)\S[^\r\n]*$/i.test(timestamps[0]))
+    fail('Signed identifier, team, Developer ID authority, Hardened Runtime or secure timestamp mismatch');
   const { stdout } = await tool(ctx, '/usr/bin/codesign', ['--display', '--entitlements', '-', '--xml', options.bundle]);
   if (!sameEntitlements(await decodePlist(ctx, stdout), options.teamId))
     fail('Actual signed entitlements differ from the closed private-group policy');
@@ -331,7 +339,12 @@ export async function notarizeBundle(options, context = {}) {
       fail('Notarization log requires owner review before stapling');
     await tool(ctx, '/usr/bin/xcrun', ['stapler', 'staple', options.bundle]);
     await tool(ctx, '/usr/bin/xcrun', ['stapler', 'validate', options.bundle]);
-    await tool(ctx, '/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=4', options.bundle]);
+    const assessment = await tool(ctx, '/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=4', options.bundle]);
+    const diagnostics = (assessment.stdout + '\n' + assessment.stderr).replace(/\r\n/g, '\n');
+    const assessmentLines = diagnostics.split('\n'), sources = assessmentLines.filter(line => line.startsWith('source='));
+    if (/assessments[ \t]+disabled/i.test(diagnostics) || /override[ \t]*=/i.test(diagnostics) ||
+        !assessmentLines.includes(options.bundle + ': accepted') || sources.length !== 1 || sources[0] !== 'source=Notarized Developer ID')
+      fail('Gatekeeper assessment did not establish notarized Developer ID acceptance');
     await absent(archive);
     const finalArchive = join(temp, 'distribution.zip');
     await tool(ctx, '/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', options.bundle, finalArchive]);
