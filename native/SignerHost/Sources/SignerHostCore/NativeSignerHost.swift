@@ -112,6 +112,7 @@ public actor NativeSignerHost {
     private func commit(_ request: SignerRequest) async throws -> [String:Any] {
         let id=request.pendingId!, state=try loadState(store)
         let operation=try currentOperation(id,subject:request.subject,state:state)
+        guard operation.phase != .committing else { throw HostFailure.unavailable }
         guard operation.phase == .ready, let cached=local[id],let ticket=cached.authorization else { throw HostFailure.cancelled }
         var consumedCapability=false, delivered=false
         defer {
