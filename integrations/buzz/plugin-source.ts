@@ -18,7 +18,7 @@ type Context = {
   host: {
     request: Parameters<typeof createZipVizCore>[0]['request'];
     runCommand?(id: string): Promise<string | null>;
-    spawn?(id: string, options: { onStdout(data: string): void; env: Record<string, null> }): Promise<Process>;
+    spawn?(id: string, options: { args: readonly string[]; onStdout(data: string): void; env: Record<string, null> }): Promise<Process>;
   };
   agents: {
     addTool(tool: { name: string; description: string; inputSchema: Readonly<Args>; call(client: Client, context: unknown, args: Args): Promise<string> }): void;
@@ -100,6 +100,7 @@ export function apply(ctx: Context): void {
       pending.add(stop);
       try {
         process = await ctx.host.spawn(artifacts[0].id, {
+          args: ["--stdio"],
           onStdout: chunk => channel.receive(chunk),
           // Defense in depth only. Native hardening/protected service principals
           // are the boundary, including environment inherited from login shells.
