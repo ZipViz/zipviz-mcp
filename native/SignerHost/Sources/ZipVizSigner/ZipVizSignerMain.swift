@@ -42,8 +42,8 @@ import Darwin
             source.resume(); signals.append(source)
         }
         Darwin.signal(SIGPIPE, SIG_IGN)
-        if mode == .manager {
-            manager = OwnerManagerController(coordinator: coordinator, credentials: credentials, consent: consent,
+        if mode == .manager || mode.agentRoute != nil {
+            manager = OwnerManagerController(coordinator: coordinator, credentials: credentials, consent: consent, route: mode.agentRoute,
                 onClose: { [weak self] in Task { @MainActor in await self?.stop() } })
             manager?.show()
         } else { startStdio() }
@@ -88,10 +88,19 @@ private final class SerializedOutput: @unchecked Sendable {
                 try FileHandle.standardOutput.write(contentsOf: Data(OwnerCommand.helpText.utf8)); return
             }
             #if os(macOS)
+            if case .ownerStatus(let subject) = command {
+                // Exit before AppKit, owner UI, credential/signing providers or session cleanup.
+                let runtime = MacRuntimeGuard()
+                _ = try runtime.validate()
+                let store = MacProtectedStateStore(runtimeGuard: runtime)
+                let reply = try OwnerStatusReader(store: store).read(subject: subject)
+                try FileHandle.standardOutput.write(contentsOf: reply + Data([10]))
+                return
+            }
             let application = NSApplication.shared
             let delegate = try SignerApplication(mode: command)
             application.delegate = delegate
-            application.setActivationPolicy(command == .manager ? .regular : .accessory)
+            application.setActivationPolicy(command == .manager || command.agentRoute != nil ? .regular : .accessory)
             withExtendedLifetime(delegate) { application.run() }
             #else
             throw HostFailure.unavailable

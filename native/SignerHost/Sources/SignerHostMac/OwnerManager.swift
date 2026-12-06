@@ -53,6 +53,7 @@ import SignerHostCore
     private let credentials: any CredentialProvider
     private let consent: MacOwnerConsent
     private let onClose: () -> Void
+    private let routing: OwnerManagerRouting
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 770),
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
     private let platform = NSTextField(string: "buzz")
@@ -67,18 +68,35 @@ import SignerHostCore
     private let recovery = NSPopUpButton()
     private let status = NSTextField(wrappingLabelWithString: "Public descriptors and links load without authentication.")
     private let listing = NSTextView()
-    private var descriptors: [CredentialDescriptor] = []
+    private var credentialSelection = OwnerCredentialSelection()
     private var retained: [OwnerRecoveryChoice] = []
     private var task: Task<Void, Never>?
     private var buttons: [NSButton] = []
 
-    public init(coordinator: NativeOwnerCoordinator, credentials: any CredentialProvider, consent: MacOwnerConsent, onClose: @escaping () -> Void) {
+    public init(coordinator: NativeOwnerCoordinator, credentials: any CredentialProvider, consent: MacOwnerConsent, route: OwnerAgentRoute? = nil, onClose: @escaping () -> Void) {
         self.coordinator = coordinator; self.credentials = credentials; self.consent = consent; self.onClose = onClose
+        self.routing = OwnerManagerRouting(route: route)
         super.init()
         window.title = "ZipViz owner manager"; window.delegate = self; window.isReleasedWhenClosed = false
         runtime.addItems(withTitles: ["buzz", "codex", "claude", "openclaw", "hermes", "other"])
+        credential.target = self; credential.action = #selector(chooseCredential(_:))
+        if let route {
+            platform.stringValue = route.subject.platformId
+            owner.stringValue = route.subject.platformOwnerRef
+            agent.stringValue = route.subject.platformAgentRef
+            for field in [platform, owner, agent] { field.isEditable = false; field.isSelectable = true }
+        }
         let fields = NSStackView(); fields.orientation = .vertical; fields.alignment = .leading; fields.spacing = 9
         fields.addArrangedSubview(NSTextField(wrappingLabelWithString: "Use public identifiers of an agent that already exists. This manager does not create or replace agents, import private keys, or select a machine-wide identity."))
+        if let route {
+            let guidance: String
+            switch route.action {
+            case "register": guidance = "Register for the selected existing agent. Initialize an empty store and create an additional credential only through their separate native consent steps, then explicitly choose that credential. Registration starts only when you review and authenticate it."
+            case "choose": guidance = "Choose the exact identity and existing credential for this agent. Use Rebind to switch an existing association. No first key or machine-wide identity is selected automatically."
+            default: guidance = "Link an identity you already hold: enter its exact .viz name and explicitly choose the matching existing credential. The final association requires native review and authentication."
+            }
+            fields.addArrangedSubview(NSTextField(wrappingLabelWithString: "Selected agent references are fixed for this window. Linking applies across this agent’s communities on this device. " + guidance))
+        }
         for (title, field) in [("Platform", platform), ("Existing owner public reference", owner), ("Existing agent public reference", agent),
                                ("Exact .viz identity (Link/Rebind)", domain), ("Registration name (registry assigns suffix)", signupName),
                                ("Registration owner email", email), ("Optional introduction", introducedBy)] {
@@ -118,14 +136,25 @@ import SignerHostCore
             fields.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -18),
             scroll.widthAnchor.constraint(equalTo: fields.widthAnchor)])
     }
-    public func show() { window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); Task { await refresh() } }
+    public func show() {
+        window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        if let route = routing.route {
+            if route.action == "register" { window.makeFirstResponder(signupName) }
+            else if route.action == "choose" { window.makeFirstResponder(credential) }
+            else { window.makeFirstResponder(domain) }
+        }
+        Task { await refresh() }
+    }
     private func subject() throws -> AgentSubject {
-        let result = AgentSubject(platformId: platform.stringValue, platformOwnerRef: owner.stringValue, platformAgentRef: agent.stringValue)
-        guard isValidAgentSubject(result) else { throw HostFailure.protocolViolation }; return result
+        try routing.subject(form: AgentSubject(platformId: platform.stringValue, platformOwnerRef: owner.stringValue, platformAgentRef: agent.stringValue))
+    }
+    @objc private func chooseCredential(_ sender: NSPopUpButton) {
+        if sender.indexOfSelectedItem <= 0 { credentialSelection.clear(); return }
+        do { try credentialSelection.select(index: sender.indexOfSelectedItem - 1) }
+        catch { status.stringValue = HostFailure.unlinked.rawValue }
     }
     private func selectedCredential() throws -> CredentialDescriptor {
-        let index = credential.indexOfSelectedItem
-        guard descriptors.indices.contains(index) else { throw HostFailure.unlinked }; return descriptors[index]
+        guard let selected = credentialSelection.selected else { throw HostFailure.unlinked }; return selected
     }
     private func perform(_ operation: @escaping () async throws -> Void) {
         guard task == nil else { return }
@@ -176,12 +205,14 @@ import SignerHostCore
     @objc private func cancelOperation() { task?.cancel(); consent.cancelAll() }
     private func refresh() async {
         do {
-            descriptors = try credentials.publicDescriptors()
-            credential.removeAllItems()
-            credential.addItems(withTitles: try descriptors.map { try OwnerProofCodec.keyID(publicKey: $0.publicKey) })
-            let links = try await coordinator.publicLinks()
-            let operations = try await coordinator.pendingOwnerOperations()
-            let messages = try await coordinator.pendingMessageRecoveries()
+            try credentialSelection.refresh(credentials.publicDescriptors())
+            credential.removeAllItems(); credential.addItem(withTitle: "Choose an existing credential…")
+            credential.addItems(withTitles: try credentialSelection.descriptors.map { try OwnerProofCodec.keyID(publicKey: $0.publicKey) })
+            let chosenIndex = credentialSelection.selected.flatMap { credentialSelection.descriptors.firstIndex(of: $0) }
+            credential.selectItem(at: chosenIndex.map { $0 + 1 } ?? 0)
+            let links = try await coordinator.publicLinks().filter { routing.includes($0.subject) }
+            let operations = try await coordinator.pendingOwnerOperations().filter { routing.includes($0.subject) }
+            let messages = try await coordinator.pendingMessageRecoveries().filter { routing.includes($0.subject) }
             retained = OwnerRecoverySelector.choices(ownerOperations: operations, messageRecoveries: messages)
             recovery.removeAllItems(); recovery.addItems(withTitles: retained.map(\.label))
             listing.string = links.map { "\($0.subject.platformId) / \($0.subject.platformOwnerRef) / \($0.subject.platformAgentRef)\n\($0.domain) revision \($0.revision) public key \($0.publicKey)" }.joined(separator: "\n\n")

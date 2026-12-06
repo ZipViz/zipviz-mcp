@@ -52,7 +52,7 @@ public final class MacRuntimeGuard: MacRuntimeChecking {
               facts.entitlements["com.apple.application-identifier"] as? String == team + ".ai.zipviz.signer",
               facts.entitlements["com.apple.developer.team-identifier"] as? String == team,
               facts.entitlements["keychain-access-groups"] as? [String] == [team + ".ai.zipviz.signer"],
-              (facts.arguments.isEmpty || facts.arguments == ["--stdio"]),
+              (try? OwnerCommand.parse(facts.arguments)).map({ $0 != .help }) == true,
               facts.processUID != 0, facts.consoleUID == facts.processUID,
               facts.onConsole, facts.loginComplete else { throw HostFailure.unavailable }
         let deniedPrefixes = ["DYLD_", "LD_", "NODE_", "PYTHON", "RUBY", "PERL", "SWIFT_", "ZIPVIZ_", "CFNETWORK_", "NSURLSESSION"]
