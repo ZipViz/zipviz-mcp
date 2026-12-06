@@ -113,9 +113,32 @@ func runInstallationChecks() throws -> Int {
     }
     try reject { try MacInstallationVerifier(fileSystem:crowded).validate(executableURL:url) }
     try accept(crowded.descriptors.isEmpty)
+    let deep = FakeInstallationFileSystem()
+    var nested = MacInstallationPolicy.bundlePath + "/Contents/Resources"
+    for index in 0...MacInstallationPolicy.maximumDepth {
+        nested += "/level-" + String(index)
+        deep.nodes[nested] = .init(kind:.directory,owner:0,group:0,mode:0o755,links:2,size:0,acl:.empty)
+    }
+    try reject { try MacInstallationVerifier(fileSystem:deep).validate(executableURL:url) }
+    try accept(deep.descriptors.isEmpty)
+    let total = FakeInstallationFileSystem()
+    for index in 0..<3 {
+        total.nodes[MacInstallationPolicy.bundlePath + "/Contents/Resources/large-" + String(index)] =
+            .init(kind:.regular,owner:0,group:0,mode:0o644,links:1,size:100 * 1024 * 1024,acl:.empty)
+    }
+    try reject { try MacInstallationVerifier(fileSystem:total).validate(executableURL:url) }
+    try accept(total.descriptors.isEmpty)
     let oversized = FakeInstallationFileSystem()
     oversized.nodes[MacInstallationPolicy.executablePath]?.size = MacInstallationPolicy.maximumFileBytes + 1
     try reject { try MacInstallationVerifier(fileSystem:oversized).validate(executableURL:url) }
+    let wrongReader = FakeRuntimeReader()
+    wrongReader.facts.executableURL = URL(fileURLWithPath:"/Applications/ZipVizSigner.app/Contents/MacOS/zipviz-signer")
+    let wrongFS = FakeInstallationFileSystem()
+    let wrongItems = FakeSecItems()
+    let wrongGuard = MacRuntimeGuard(reader:wrongReader,installation:MacInstallationVerifier(fileSystem:wrongFS))
+    let wrongStore = MacKeychainStorage(runtime:wrongGuard,items:wrongItems,makeContext:{FakeAuthenticationContext()})
+    try reject { _ = try wrongStore.load() }
+    try accept(wrongItems.reads.isEmpty && wrongItems.adds.isEmpty && wrongItems.updates.isEmpty && wrongFS.opens == 0)
     let reader = FakeRuntimeReader()
     let bad = FakeInstallationFileSystem()
     bad.nodes[MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"]?.acl = .entries
