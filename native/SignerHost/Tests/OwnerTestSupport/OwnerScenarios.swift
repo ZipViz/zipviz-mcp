@@ -365,6 +365,12 @@ private enum OwnerTransportScenarios {
         try ownerTrue(choices[0].label.contains("message"))
         try ownerTrue(choices[0].label.contains("owner.example.viz"))
         try ownerFalse(choices[0].canAbandon, "uncertain message records use explicit reconciliation")
+        let creation = ProtectedOwnerOperation(id: ownerID, sessionID: "native-session", operation: .createCredential,
+            subject: ownerSubject, proposed: nil, previous: nil, expiresAt: ownerNow, credentialRef: ownerID)
+        let combined = OwnerRecoverySelector.choices(ownerOperations: [creation], messageRecoveries: [message])
+        try ownerEqual(combined.count, 2)
+        try ownerTrue(combined[0].canAbandon, "the coordinator, not UI metadata, authenticates and checks private key absence")
+        try ownerEqual(combined[0].id, ownerID)
     }
 }
 

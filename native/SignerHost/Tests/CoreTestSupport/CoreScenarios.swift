@@ -4,7 +4,8 @@ import SignerHostCore
 
 public enum CoreScenarios {
     public static func run() async throws -> Int {
-        var count = try await registrationAssertions()
+        var count = try await creationRecoveryAssertions()
+        count += try await registrationAssertions()
         count += try await tombstoneAssertions()
         count += try await boundaryAssertions()
         func check(_ condition: Bool, _ label: String) throws {
@@ -295,6 +296,77 @@ public enum CoreScenarios {
             }
             try check(store.document!.links.first?.domain==assigned.domain && store.document!.links.first?.credentialRef==descriptor.credentialRef,"actual identity bound to existing agent")
             try check(store.document!.links.first?.revision==3 && store.document!.ownerOperations.isEmpty,"retained binding generation preserved")
+        }
+        return checks
+    }
+
+    public static func creationRecoveryAssertions() async throws -> Int {
+        var checks=0
+        func check(_ value:Bool,_ label:String) throws {guard value else {throw NSError(domain:"Creation recovery boundary: "+label,code:1)};checks+=1}
+        let alpha=AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"alpha")
+        let beta=AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"beta")
+        let original=AgentLink(subject:alpha,domain:"existing.example.viz",publicKey:String(repeating:"a",count:64),credentialRef:"existing-credential",revision:1)
+        let existing=CredentialDescriptor(credentialRef:original.credentialRef,publicKey:original.publicKey)
+        func fresh() -> (store:FakeStore,owner:FakeOwner,registry:FakeRegistry,credentials:FakeCredentials,clock:FakeClock,coordinator:NativeOwnerCoordinator) {
+            let store=FakeStore(ProtectedStateDocument(revision:1,links:[original],bindingRevisions:[BindingRevision(subject:alpha,revision:1)],credentials:[existing]))
+            let owner=FakeOwner(),registry=FakeRegistry(),credentials=FakeCredentials(),clock=FakeClock()
+            registry.identities[original.domain]=RegistryIdentity(domain:original.domain,publicKey:original.publicKey)
+            credentials.descriptors=[existing];credentials.failCreation=true
+            let coordinator=NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:FakeHasher(),clock:{clock.now})
+            return(store,owner,registry,credentials,clock,coordinator)
+        }
+        func failedCreation(_ f:(store:FakeStore,owner:FakeOwner,registry:FakeRegistry,credentials:FakeCredentials,clock:FakeClock,coordinator:NativeOwnerCoordinator)) async throws -> ProtectedOwnerOperation {
+            do {_ = try await f.coordinator.createCredential(subject:alpha);throw NSError(domain:"provider must fail before adding a key",code:1)}
+            catch let failure as HostFailure {guard failure == .unavailable else {throw failure}}
+            guard let intent=f.store.document!.ownerOperations.first, intent.operation == .createCredential else {throw NSError(domain:"missing durable creation intent",code:1)}
+            return intent
+        }
+        do {
+            let f=fresh(),intent=try await failedCreation(f),reviews=f.owner.reviews.count,reads=f.credentials.inventoryReads
+            do {try await f.coordinator.abandonOwnerOperation(operationID:intent.id,subject:alpha)}
+            catch {throw NSError(domain:"Credential creation without a key must be owner-abandonable",code:1)}
+            try check(f.owner.reviews.count==reviews+1 && f.owner.reviews.last?.operation == .recover,"empty creation abandonment needs fresh owner auth")
+            try check(f.credentials.inventoryReads==reads+2,"private inventory checked before and after owner wait")
+            try check(f.store.document!.ownerOperations.isEmpty && f.store.document!.recoveries.last?.status=="no-key-observed","confirmed empty creation no longer blocks agent")
+            try check(f.credentials.creations==1 && f.registry.completions==0,"abandon does not retry creation or proof")
+            try check(f.store.document!.links==[original] && f.store.document!.credentials==[existing],"existing binding and key retained")
+
+            // A different process may finish the old provider after both absence reads.
+            // Its key must remain recoverable through native inventory and a new proof.
+            let late=CredentialDescriptor(credentialRef:intent.id,publicKey:String(repeating:"c",count:64))
+            let proposed=AgentLink(subject:beta,domain:"late.example.viz",publicKey:late.publicKey,credentialRef:late.credentialRef,revision:1)
+            f.registry.identities[proposed.domain]=RegistryIdentity(domain:proposed.domain,publicKey:proposed.publicKey)
+            let request=OwnerMutationRequest(operation:.link,subject:beta,proposed:proposed,expectedRevision:nil)
+            let beforeCache=f.owner.reviews.count
+            do {_ = try await f.coordinator.mutate(request);throw NSError(domain:"public cache authorized an unknown credential",code:1)}
+            catch let failure as HostFailure {try check(failure == .protocolViolation,"public descriptor alone has no authority")}
+            try check(f.owner.reviews.count==beforeCache && f.registry.completions==0,"unknown public descriptor causes no proof")
+            f.credentials.descriptors.append(late)
+            f.owner.deny=true
+            do {_ = try await f.coordinator.mutate(request);throw NSError(domain:"orphan adoption skipped owner denial",code:1)}
+            catch let failure as HostFailure {try check(failure == .ownerDenied,"orphan linking requires fresh owner consent")}
+            try check(!f.store.document!.credentials.contains(late) && f.registry.completions==0,"denied orphan stays out of protected ledger")
+            f.owner.deny=false
+            f.owner.hook = {guard !f.store.document!.credentials.contains(late) else {throw NSError(domain:"credential adopted before native proof",code:1)}}
+            do {_ = try await f.coordinator.mutate(request)}
+            catch {throw NSError(domain:"Late private Keychain credential must remain owner-linkable",code:1)}
+            try check(f.registry.completions==1 && f.credentials.creations==1,"late recovery proves ownership without creating or replacing a key")
+            try check(f.store.document!.credentials.contains(late) && f.store.document!.links.first(where:{$0.subject==beta})?.credentialRef==late.credentialRef,"late key adopted only with final binding")
+            try check(f.store.document!.links.first(where:{$0.subject==alpha})==original && f.credentials.descriptors.contains(late),"late key remains visible and existing agent unchanged")
+        }
+        for mode in ["present","before-read-error","arrives-during-review","after-read-error"] {
+            let f=fresh(),intent=try await failedCreation(f),reviews=f.owner.reviews.count
+            let orphan=CredentialDescriptor(credentialRef:intent.id,publicKey:String(repeating:"c",count:64))
+            if mode=="present" {f.credentials.descriptors.append(orphan)}
+            if mode=="before-read-error" {f.credentials.inventoryFailure=true}
+            if mode=="arrives-during-review" {f.owner.hook = {f.credentials.descriptors.append(orphan)}}
+            if mode=="after-read-error" {f.owner.hook = {f.credentials.inventoryFailure=true}}
+            do {try await f.coordinator.abandonOwnerOperation(operationID:intent.id,subject:alpha);throw NSError(domain:"unsafe creation abandonment",code:1)}
+            catch let failure as HostFailure {try check(failure == .unavailable || failure == .locked,"present or unreadable inventory refuses abandonment")}
+            try check(f.store.document!.ownerOperations.contains(intent) && f.store.document!.links==[original],"uncertain or existing key retains recovery intent")
+            try check(f.credentials.creations==1 && f.registry.completions==0,"refusal never retries private operation")
+            if mode=="present" || mode=="before-read-error" {try check(f.owner.reviews.count==reviews,"presence checked before another prompt")}
+            else {try check(f.owner.reviews.count==reviews+1,"post-auth inventory read is authoritative")}
         }
         return checks
     }

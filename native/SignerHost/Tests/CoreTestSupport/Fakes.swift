@@ -97,10 +97,19 @@ final class FakeRegistry: RegistryOwner, NativeOwnerRegistry {
 final class FakeCredentials: CredentialProvider {
     var descriptors: [CredentialDescriptor] = []
     var creations = 0
-    func publicDescriptors() throws -> [CredentialDescriptor] { descriptors }
+    var failCreation = false
+    var inventoryFailure = false
+    var inventoryReads = 0
+    var inventoryHook: (() throws -> Void)?
+    func publicDescriptors() throws -> [CredentialDescriptor] {
+        inventoryReads += 1;try inventoryHook?()
+        if inventoryFailure { throw HostFailure.locked }
+        return descriptors
+    }
     func create(operationID: String, authorization: any OwnerAuthorizationTicket) throws -> CredentialDescriptor {
         guard authorization is FakeTicket else { throw HostFailure.ownerDenied }
         creations += 1
+        if failCreation { throw HostFailure.unavailable }
         let descriptor = CredentialDescriptor(credentialRef: operationID, publicKey: String(repeating: "c", count: 64))
         descriptors.append(descriptor); return descriptor
     }
