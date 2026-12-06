@@ -22,7 +22,10 @@ final class FakeStore: ProtectedStateStore {
 }
 final class FakeTicket: OwnerAuthorizationTicket {
     let review: NativeOwnerReview
+    private var invalidated = false
     init(_ review: NativeOwnerReview) { self.review = review }
+    func validate(_ review: NativeOwnerReview) throws { guard !invalidated, self.review == review else { throw HostFailure.cancelled } }
+    func invalidate() { invalidated = true }
 }
 final class FakeOwner: OwnerConsent {
     var reviews: [NativeOwnerReview] = []

@@ -8,7 +8,10 @@ public enum HostFailure: String, Error, Codable {
     case protocolViolation = "E_PROTOCOL"
 }
 /// Process-owned native authentication capability. Never Codable or accepted over IPC.
-public protocol OwnerAuthorizationTicket: AnyObject {}
+public protocol OwnerAuthorizationTicket: AnyObject {
+    func validate(_ review: NativeOwnerReview) throws
+    func invalidate()
+}
 public enum OwnerOperation: String, Codable {
     case initialize, signMessage = "sign-message", link, register, createCredential, unlink, rebind, revoke, recover
 }

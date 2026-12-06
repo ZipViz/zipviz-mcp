@@ -27,7 +27,7 @@ public struct SignerRequest: Decodable {
 
     public static func decode(_ data: Data) throws -> SignerRequest {
         guard data.count <= SignerWireSchema.metadata["maxFrameBytes"] as! Int,
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let object = try? StrictJSON.object(data, maxBytes: SignerWireSchema.metadata["maxFrameBytes"] as! Int),
               let op = object["op"] as? String else { throw SignerContractError.invalidRequest }
         let definition: String
         switch op {

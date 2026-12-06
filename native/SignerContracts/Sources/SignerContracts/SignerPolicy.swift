@@ -4,5 +4,9 @@ public enum SignerPolicy {
     public static var maxFrameBytes: Int { SignerWireSchema.metadata["maxFrameBytes"] as! Int }
     public static var pendingLifetimeMs: Int64 { Int64(SignerWireSchema.metadata["pendingLifetimeMs"] as! Int) }
     public static var maxPending: Int { SignerWireSchema.metadata["maxPending"] as! Int }
-    public static var maxMessageBytes: Int { 1024 * 1024 }
+    public static var maxMessageBytes: Int {
+        let definitions = SignerWireSchema.document["$defs"] as! [String: [String: Any]]
+        let properties = definitions["Prepare"]!["properties"] as! [String: [String: Any]]
+        return properties["message"]!["x-maxUtf8Bytes"] as! Int
+    }
 }
