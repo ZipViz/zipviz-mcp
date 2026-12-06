@@ -7,10 +7,7 @@ import { z } from "zod";
 export const JOIN_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const JOIN_DOMAIN = /^[a-z0-9-]{1,20}\.z\.viz$/;
 export const JOIN_BODY_MAX_BYTES = 4096;
-export const JOIN_SIGNING_DOMAINS = {
-  start: "ZipViz signup-start v1",
-  cancel: "ZipViz signup-cancel v1",
-} as const;
+export const JOIN_SIGNING_DOMAINS = { start: ownerProofFormats.prefixes.start, cancel: ownerProofFormats.prefixes.cancel } as const;
 export const JOIN_RUNTIMES = ["claude", "codex", "buzz", "openclaw", "hermes", "other"] as const;
 export type Runtime = typeof JOIN_RUNTIMES[number];
 export interface StartFields {
@@ -20,13 +17,9 @@ export interface StartFields {
   introduced_by: string | null;
 }
 
-/** Safe codes only: malformed private pending data must never reach an error. */
-export class JoinCodecError extends Error {
-  constructor(readonly code: string, readonly status = 400) {
-    super(code);
-    this.name = "JoinCodecError";
-  }
-}
+import { ownerProofFormats } from "./owner-proof-formats.generated.js";
+import { JoinCodecError, canonicalize } from "./owner-proof-formats.js";
+export { JoinCodecError, canonicalize } from "./owner-proof-formats.js";
 function fail(code = "E_SIGNUP_SHAPE", status = 400): never { throw new JoinCodecError(code, status); }
 const ms = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const audienceSchema = z.string().min(1).max(253);
@@ -45,44 +38,6 @@ const requestSchema = z.object({
   runtime: z.string(), introduced_by: z.string().max(1024).nullable(),
 }).strict();
 export type StartRequest = Omit<z.infer<typeof requestSchema>, "runtime"> & { runtime: Runtime };
-
-function wellFormed(value: string): void {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(++i);
-      if (!(next >= 0xdc00 && next <= 0xdfff)) fail();
-    } else if (code >= 0xdc00 && code <= 0xdfff) fail();
-  }
-}
-
-/** RFC 8785 spelling for the small closed join objects; no coercion or toJSON. */
-export function canonicalize(value: unknown): string {
-  const seen = new Set<object>();
-  function encode(item: unknown, depth: number): string {
-    if (depth > 32) fail();
-    if (item === null) return "null";
-    if (typeof item === "string") { wellFormed(item); return JSON.stringify(item); }
-    if (typeof item === "boolean") return JSON.stringify(item);
-    if (typeof item === "number" && Number.isFinite(item)) return JSON.stringify(item);
-    if (typeof item !== "object" || item === null || seen.has(item)
-      || Object.getOwnPropertySymbols(item).length > 0) fail();
-    seen.add(item);
-    try {
-      if (Array.isArray(item)) {
-        if (Object.keys(item).length !== item.length
-          || Object.keys(item).some((key, index) => key !== String(index))) fail();
-        return `[${item.map(child => encode(child, depth + 1)).join(",")}]`;
-      }
-      if (Object.getPrototypeOf(item) !== Object.prototype && Object.getPrototypeOf(item) !== null) fail();
-      return `{${Object.keys(item).sort().map(key => {
-        wellFormed(key);
-        return `${JSON.stringify(key)}:${encode((item as Record<string, unknown>)[key], depth + 1)}`;
-      }).join(",")}}`;
-    } finally { seen.delete(item); }
-  }
-  return encode(value, 0);
-}
 
 export const hash = (input: string | Uint8Array): string => createHash("sha256").update(input).digest("hex");
 export function publicKeyHex(key: JoinSigningKey): string {
