@@ -66,7 +66,7 @@ protected binding revision and expiry and consumes the authorization once.
 Cancellation, stale membership, revision changes, expiry and replay must not
 produce a signature. A caller-provided approval flag is never authority.
 
-The native policy model checks canonical UTC millisecond timestamps against the
+The native host and reference policy check canonical UTC millisecond timestamps against the
 live clock within five minutes, limits messages to 1 MiB of UTF-8 and admits at
 most eight pending operations after sweeping expired entries. Link mutations
 validate the identity, public key and opaque credential reference before owner
@@ -119,7 +119,9 @@ npm run typecheck
 npm run build
 npm run check:buzz
 npm test
-swift test --package-path native/SignerContracts
+swift test --package-path native/SignerContracts --disable-keychain --disable-netrc
+swift test --package-path native/SignerHost --disable-keychain --disable-netrc
+node scripts/check-native-signer.mjs
 ```
 
 The native XCTest suite needs a full Xcode installation; the macOS CI job runs it

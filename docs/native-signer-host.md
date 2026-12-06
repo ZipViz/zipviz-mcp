@@ -20,7 +20,10 @@ an identity.
 ## Custody and authorization
 
 The runtime verifies its Developer ID signature, Hardened Runtime, exact private
-entitlements and protected installation before accessing Keychain. The access
+entitlements and protected installation before accessing Keychain. Shared ancestors must be root-owned and non-group-writable; the product subtree
+is root:wheel. Extended ACL entries and ACL read failures are refused; confirmed
+absence of an extended ACL is accepted. The installer must report incompatible
+shared directories rather than changing them. The access
 group is derived from the verified signed identity; there is no environment,
 stdio or settings override. Unsigned, ad-hoc, injected, remotely launched or
 incorrectly installed hosts refuse operations.
@@ -55,13 +58,17 @@ authority. It never creates a platform agent or changes its platform keys.
 - **Link:** choose an existing ZipViz credential, enter the held identity, review
   the association, authenticate, and prove ownership directly to the registry.
 - **Register:** use the same existing agent and a selected credential, review the
-  public registration details, then authenticate before signup. Creating an
+  public registration details, then authenticate before signup. The registry
+  allocates the actual identity; the host does not guess it from the requested
+  name. It retains that result and requires fresh native review/authentication
+  for the actual agent/identity/key association before linking. Creating an
   additional credential is a separate explicit owner action.
 - **Unlink, rebind and revoke:** review the affected association and authenticate.
   Revisions advance and stale pending approvals are invalidated. Existing keys
   are retained.
 - **Recovery:** reconcile a retained operation explicitly after an unknown outcome.
-  There is no automatic proof resubmission or signature retry.
+  Interrupted message commits also appear in the recovery selector. There is no
+  automatic proof resubmission or signature retry.
 
 All owner registry traffic goes directly to `https://api.zipviz.ai` using system
 TLS. Redirects, alternate origins and proxy overrides are refused. Native owner
@@ -78,7 +85,9 @@ The stdio plane accepts only `prepare-message`, `commit-message` and
 `cancel-message` under `contracts/signer-v1.json`. Frames are bounded before JSON
 decoding, duplicate members and unknown fields are rejected, timestamps are
 canonical and within five minutes, and at most eight unexpired requests are
-pending. No owner-management, arbitrary-purpose or key operation exists on it.
+pending. No owner-management, arbitrary-purpose or key operation exists on it. Input
+continues to observe EOF while owner reviews wait; exceeding the bounded work
+capacity closes the session and invalidates its approvals.
 
 Protected state uses Keychain compare-and-swap with a ledger lineage and monotonic
 revision, including the expected revision in the Keychain query itself.
