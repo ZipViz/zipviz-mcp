@@ -110,7 +110,18 @@ describe("macOS packaging portability and profile preflight", () => {
     const module = pathToFileURL(join(process.cwd(), "scripts/macos-signer/package.mjs")).href;
     const script = `import { buildBundle } from ${JSON.stringify(module)}; process.umask(0o077); await buildBundle(${JSON.stringify(buildOptions())});`;
     execFileSync(process.execPath, ["--input-type=module", "--eval", script]);
-    expect((await lstat(bundle)).mode & 0o777).toBe(0o755);
+    for (const [path, mode] of [
+      [bundle, 0o755],
+      [join(bundle, "Contents"), 0o755],
+      [join(bundle, "Contents/MacOS"), 0o755],
+      [join(bundle, "Contents/Resources"), 0o755],
+      [join(bundle, "Contents/MacOS/zipviz-signer"), 0o755],
+      [join(bundle, "Contents/Info.plist"), 0o644],
+      [join(bundle, "Contents/Resources/package-metadata.json"), 0o644],
+    ] as const) {
+      expect((await lstat(path)).mode & 0o777, path).toBe(mode);
+    }
+    expect((await lstat(dir)).mode & 0o777).toBe(0o700);
   });
   it("still rejects a group/world-writable staging parent", async () => {
     await chmod(dir, 0o777);
