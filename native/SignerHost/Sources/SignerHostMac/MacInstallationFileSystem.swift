@@ -50,17 +50,10 @@ struct SystemInstallationFileSystem: MacInstallationFileSystem {
     private func aclStatus(_ descriptor: Int32) throws -> InstallationACLStatus {
         errno = 0
         guard let acl = acl_get_fd_np(descriptor, ACL_TYPE_EXTENDED) else {
-            return InstallationACLStatus.classifyRead(allocated: false, readError: errno, validResult: -1,
-                                                       entryResult: -1, entryError: 0)
+            return InstallationACLStatus.absent(readError: errno)
         }
         defer { acl_free(UnsafeMutableRawPointer(acl)) }
-        let valid = acl_valid(acl)
-        guard valid == 0 else { return .invalid }
-        var entry: acl_entry_t?
-        errno = 0
-        let result = acl_get_entry(acl, Int32(ACL_FIRST_ENTRY.rawValue), &entry)
-        return InstallationACLStatus.classifyRead(allocated: true, readError: 0, validResult: valid,
-                                                  entryResult: result, entryError: errno)
+        return InstallationACLStatus.inspect(SystemInstallationACLEntries(acl: acl))
     }
     func children(_ descriptor: Int32, maximum: Int) throws -> [String] {
         guard maximum >= 0 else { throw HostFailure.unavailable }
@@ -88,4 +81,20 @@ struct SystemInstallationFileSystem: MacInstallationFileSystem {
         }
     }
     func close(_ descriptor: Int32) { Darwin.close(descriptor) }
+}
+
+private struct SystemInstallationACLEntries: InstallationACLReading {
+    let acl: acl_t
+    func validate() -> Bool { acl_valid(acl) == 0 }
+    func next(first: Bool) -> InstallationACLStep {
+        var entry: acl_entry_t?
+        errno = 0
+        let id = first ? ACL_FIRST_ENTRY : ACL_NEXT_ENTRY
+        let status = acl_get_entry(acl, Int32(id.rawValue), &entry)
+        if status == -1 { return errno == EINVAL ? .end : .failure }
+        guard status == 0, let entry else { return .failure }
+        var tag = acl_tag_t(rawValue: 0)
+        guard acl_get_tag_type(entry, &tag) == 0 else { return .failure }
+        return .entry(UInt32(tag.rawValue))
+    }
 }

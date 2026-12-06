@@ -24,6 +24,7 @@ final class FakeInstallationFileSystem: MacInstallationFileSystem {
                      MacInstallationPolicy.bundlePath + "/Contents/MacOS", MacInstallationPolicy.bundlePath + "/Contents/Resources"] {
             nodes[path] = .init(kind:.directory, owner:0,group:0,mode:0o755,links:2,size:0,acl:.empty)
         }
+        nodes["/Library"]?.acl = InstallationACLStatus.inspect(FakeInstallationACLEntries(steps: [.entry(UInt32(ACL_EXTENDED_DENY.rawValue)), .end]))
         nodes["/Library/Application Support"]?.group = 80 // stock root:admin, nonwritable shared ancestor
         for path in [MacInstallationPolicy.executablePath, MacInstallationPolicy.bundlePath + "/Contents/Info.plist",
                      MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"] {
@@ -85,7 +86,7 @@ func runInstallationChecks() throws -> Int {
             if failure == 0 { fs.nodes[path]?.owner = 501 }
             if failure == 1 { fs.nodes[path]?.group = 80 }
             if failure == 2 { fs.nodes[path]?.mode = 0o775 }
-            if failure == 3 { fs.nodes[path]?.acl = .entries }
+            if failure == 3 { fs.nodes[path]?.acl = .allowOrInvalid }
             if failure == 4 { fs.nodes[path]?.kind = .symbolicLink }
             try reject { try MacInstallationVerifier(fileSystem:fs).validate(executableURL:url) }
             try accept(fs.descriptors.isEmpty)
@@ -104,8 +105,8 @@ func runInstallationChecks() throws -> Int {
         let fs = FakeInstallationFileSystem(), path = MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"
         if failure == 0 { fs.nodes[path]?.owner = 501 }
         if failure == 1 { fs.nodes[path]?.mode = 0o666 }
-        if failure == 2 { fs.nodes[path]?.acl = .entries }
-        if failure == 3 { fs.nodes[path]?.acl = .invalid }
+        if failure == 2 { fs.nodes[path]?.acl = .allowOrInvalid }
+        if failure == 3 { fs.nodes[path]?.acl = .allowOrInvalid }
         if failure == 4 { fs.nodes[path]?.links = 2 }
         if failure == 5 { fs.nodes[path]?.kind = .symbolicLink }
         if failure == 6 { fs.nodes[path]?.kind = .other }
@@ -152,23 +153,86 @@ func runInstallationChecks() throws -> Int {
     try accept(wrongItems.reads.isEmpty && wrongItems.adds.isEmpty && wrongItems.updates.isEmpty && wrongFS.opens == 0)
     let reader = FakeRuntimeReader()
     let bad = FakeInstallationFileSystem()
-    bad.nodes[MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"]?.acl = .entries
+    bad.nodes[MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"]?.acl = .allowOrInvalid
     let items = FakeSecItems()
     let runtime = MacRuntimeGuard(reader:reader,installation:MacInstallationVerifier(fileSystem:bad))
     let store = MacKeychainStorage(runtime:runtime,items:items,makeContext:{FakeAuthenticationContext()})
     try reject { _ = try store.load() }
     try accept(items.reads.isEmpty && items.adds.isEmpty && items.updates.isEmpty)
-    try accept(InstallationACLStatus.classify(validResult:0,entryResult:0,entryError:0) == .entries)
-    try accept(InstallationACLStatus.classify(validResult:0,entryResult:-1,entryError:EINVAL) == .empty)
-    try accept(InstallationACLStatus.classify(validResult:-1,entryResult:-1,entryError:EINVAL) == .invalid)
-    try accept(InstallationACLStatus.classify(validResult:0,entryResult:-1,entryError:EBADF) == .invalid)
-    try accept(InstallationACLStatus.classifyRead(allocated:false,readError:ENOENT,validResult:-1,entryResult:-1,entryError:0) == .empty)
-    for failure in [EACCES, EBADF, EIO, ENOMEM, EOPNOTSUPP, EINVAL, 0] {
-        try accept(InstallationACLStatus.classifyRead(allocated:false,readError:failure,validResult:-1,entryResult:-1,entryError:0) == .invalid)
-    }
-    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:-1,entryResult:-1,entryError:EINVAL) == .invalid)
-    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:0,entryResult:-1,entryError:EIO) == .invalid)
-    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:0,entryResult:0,entryError:0) == .entries)
-    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:0,entryResult:-1,entryError:EINVAL) == .empty)
+    checks += try runACLClassificationChecks()
     return checks
+}
+
+final class FakeInstallationACLEntries: InstallationACLReading {
+    var valid = true
+    var steps: [InstallationACLStep]
+    var calls: [Bool] = []
+    init(steps: [InstallationACLStep]) { self.steps = steps }
+    func validate() -> Bool { valid }
+    func next(first: Bool) -> InstallationACLStep {
+        calls.append(first)
+        return steps.isEmpty ? .failure : steps.removeFirst()
+    }
+}
+func runACLClassificationChecks() throws -> Int {
+    var checks = 0
+    func accept(_ value: Bool) throws { checks += 1; if !value { throw InstallationCheckFailure.rejectedValidCase } }
+    func reject(_ operation: () throws -> Void) throws {
+        checks += 1
+        do { try operation() } catch { return }
+        throw InstallationCheckFailure.acceptedInvalidCase
+    }
+    let deny = UInt32(ACL_EXTENDED_DENY.rawValue), allow = UInt32(ACL_EXTENDED_ALLOW.rawValue)
+    try accept(InstallationACLStatus.absent(readError: ENOENT) == .empty)
+    for error in [EACCES,EBADF,EIO,ENOMEM,EOPNOTSUPP,EINVAL,0] {
+        try accept(InstallationACLStatus.absent(readError:error) == .allowOrInvalid)
+    }
+    try accept(InstallationACLStatus.inspect(FakeInstallationACLEntries(steps:[.end])) == .empty)
+    let restrictive = FakeInstallationACLEntries(steps:[.entry(deny),.entry(deny),.end])
+    try accept(InstallationACLStatus.inspect(restrictive) == .denyOnly)
+    try accept(restrictive.calls == [true,false,false])
+    for tags in [[allow],[deny,allow],[allow,deny],[deny,UInt32(0)],[deny,UInt32.max]] {
+        let entries = FakeInstallationACLEntries(steps:tags.map { .entry($0) } + [.end])
+        try accept(InstallationACLStatus.inspect(entries) == .allowOrInvalid)
+        try accept(entries.calls.count == tags.count + 1)
+    }
+    let invalid = FakeInstallationACLEntries(steps:[.end]); invalid.valid = false
+    try accept(InstallationACLStatus.inspect(invalid) == .allowOrInvalid && invalid.calls.isEmpty)
+    try accept(InstallationACLStatus.inspect(FakeInstallationACLEntries(steps:[.failure])) == .allowOrInvalid)
+    try accept(InstallationACLStatus.inspect(FakeInstallationACLEntries(steps:[.entry(deny),.failure])) == .allowOrInvalid)
+    try accept(InstallationACLStatus.inspect(FakeInstallationACLEntries(steps:Array(repeating:.entry(deny),count:257) + [.end])) == .allowOrInvalid)
+    let url = URL(fileURLWithPath:MacInstallationPolicy.executablePath)
+    let shared = FakeInstallationFileSystem()
+    shared.nodes["/Library"]?.acl = .denyOnly
+    try MacInstallationVerifier(fileSystem:shared).validate(executableURL:url)
+    try accept(shared.descriptors.isEmpty)
+    for path in ["/", "/Library", "/Library/Application Support"] {
+        let fs = FakeInstallationFileSystem(); fs.nodes[path]?.acl = .allowOrInvalid
+        try reject { try MacInstallationVerifier(fileSystem:fs).validate(executableURL:url) }
+        try accept(fs.descriptors.isEmpty)
+    }
+    for path in ["/Library/Application Support/ZipViz",MacInstallationPolicy.bundlePath,
+                 MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"] {
+        let fs = FakeInstallationFileSystem(); fs.nodes[path]?.acl = .denyOnly
+        try reject { try MacInstallationVerifier(fileSystem:fs).validate(executableURL:url) }
+        try accept(fs.descriptors.isEmpty)
+    }
+    return checks
+}
+
+/// Read-only OS compatibility check: exactly the three shared ancestors, with
+/// no product installation traversal, writes, runtime probe or Keychain API.
+func runRealSharedAncestorsReadOnly() throws -> Int {
+    let fileSystem = SystemInstallationFileSystem()
+    var descriptors: [Int32] = []
+    defer { for descriptor in descriptors.reversed() { fileSystem.close(descriptor) } }
+    var current = try fileSystem.openRoot()
+    descriptors.append(current)
+    try MacInstallationVerifier.validateSharedAncestor(fileSystem.attributes(current))
+    for component in ["Library", "Application Support"] {
+        current = try fileSystem.openChild(parent:current,name:component)
+        descriptors.append(current)
+        try MacInstallationVerifier.validateSharedAncestor(fileSystem.attributes(current))
+    }
+    return descriptors.count
 }

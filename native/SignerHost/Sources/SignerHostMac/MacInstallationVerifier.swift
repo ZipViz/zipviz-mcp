@@ -11,21 +11,33 @@ enum MacInstallationPolicy {
     static let maximumTotalBytes: UInt64 = 256 * 1024 * 1024
 }
 enum InstallationObjectKind { case directory, regular, symbolicLink, other }
+enum InstallationACLStep { case entry(UInt32), end, failure }
+protocol InstallationACLReading {
+    func validate() -> Bool
+    func next(first: Bool) -> InstallationACLStep
+}
 enum InstallationACLStatus {
-    case empty, entries, invalid
-    static func classifyRead(allocated: Bool, readError: Int32, validResult: Int32,
-                             entryResult: Int32, entryError: Int32) -> Self {
-        guard allocated else { return readError == ENOENT ? .empty : .invalid }
-        return classify(validResult: validResult, entryResult: entryResult, entryError: entryError)
-    }
-    static func classify(validResult: Int32, entryResult: Int32, entryError: Int32) -> Self {
-        guard validResult == 0 else { return .invalid }
-        if entryResult == 0 { return .entries }
-        // Darwin acl_get_entry returns 0 for a retrieved entry and -1/EINVAL
-        // at the end; acl_valid must have succeeded before using that result.
-        return entryResult == -1 && entryError == EINVAL ? .empty : .invalid
+    case empty, denyOnly, allowOrInvalid
+    static func absent(readError: Int32) -> Self { readError == ENOENT ? .empty : .allowOrInvalid }
+    static func inspect(_ reader: any InstallationACLReading) -> Self {
+        guard reader.validate() else { return .allowOrInvalid }
+        var tags: [UInt32] = []
+        // Bound even an inconsistent or changing ACL. Darwin's valid ACLs are
+        // smaller; no unchecked end-of-sequence assumption authorizes access.
+        for index in 0...256 {
+            switch reader.next(first: index == 0) {
+            case .entry(let tag):
+                guard tags.count < 256 else { return .allowOrInvalid }
+                tags.append(tag)
+            case .end:
+                return tags.isEmpty ? .empty : .allowOrInvalid
+            case .failure: return .allowOrInvalid
+            }
+        }
+        return .allowOrInvalid
     }
 }
+
 struct InstallationAttributes {
     var kind: InstallationObjectKind
     var owner: UInt32
@@ -73,12 +85,16 @@ final class MacInstallationVerifier: MacInstallationChecking {
               found["Contents/Resources"] == .directory, found["Contents/Info.plist"] == .regular,
               found["Contents/MacOS/zipviz-signer"] == .regular else { throw HostFailure.unavailable }
     }
-    private func requireProtected(_ attributes: InstallationAttributes, productOwned: Bool = true) throws {
+    static func validateSharedAncestor(_ attributes: InstallationAttributes) throws {
+        try requireProtected(attributes, productOwned: false)
+        guard attributes.kind == .directory else { throw HostFailure.unavailable }
+    }
+    private static func requireProtected(_ attributes: InstallationAttributes, productOwned: Bool = true) throws {
         guard attributes.owner == 0, (!productOwned || attributes.group == 0), attributes.mode & 0o022 == 0,
               attributes.acl == .empty else { throw HostFailure.unavailable }
     }
     private func requireDirectory(_ attributes: InstallationAttributes, productOwned: Bool = true) throws {
-        try requireProtected(attributes, productOwned: productOwned)
+        try Self.requireProtected(attributes, productOwned: productOwned)
         guard attributes.kind == .directory else { throw HostFailure.unavailable }
     }
     private func inspectTree(_ descriptor: Int32, relative: String, depth: Int, entries: inout Int,
@@ -94,7 +110,7 @@ final class MacInstallationVerifier: MacInstallationChecking {
             let child = try fileSystem.openChild(parent: descriptor, name: name)
             defer { fileSystem.close(child) }
             let attributes = try fileSystem.attributes(child)
-            try requireProtected(attributes)
+            try Self.requireProtected(attributes)
             let path = relative.isEmpty ? name : relative + "/" + name
             found[path] = attributes.kind
             switch attributes.kind {
