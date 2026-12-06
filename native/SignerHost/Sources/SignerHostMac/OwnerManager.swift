@@ -53,7 +53,7 @@ import SignerHostCore
     private let status = NSTextField(wrappingLabelWithString: "Public descriptors and links load without authentication.")
     private let listing = NSTextView()
     private var descriptors: [CredentialDescriptor] = []
-    private var retained: [ProtectedOwnerOperation] = []
+    private var retained: [OwnerRecoveryChoice] = []
     private var task: Task<Void, Never>?
     private var buttons: [NSButton] = []
 
@@ -65,7 +65,7 @@ import SignerHostCore
         let fields = NSStackView(); fields.orientation = .vertical; fields.alignment = .leading; fields.spacing = 9
         fields.addArrangedSubview(NSTextField(wrappingLabelWithString: "Use public identifiers of an agent that already exists. This manager does not create or replace agents, import private keys, or select a machine-wide identity."))
         for (title, field) in [("Platform", platform), ("Existing owner public reference", owner), ("Existing agent public reference", agent),
-                               ("Exact .viz identity (Link/Rebind)", domain), ("Registration name (.z.viz)", signupName),
+                               ("Exact .viz identity (Link/Rebind)", domain), ("Registration name (registry assigns suffix)", signupName),
                                ("Registration owner email", email), ("Optional introduction", introducedBy)] {
             let row = NSStackView(views: [NSTextField(labelWithString: title), field]); row.orientation = .horizontal
             field.widthAnchor.constraint(greaterThanOrEqualToConstant: 380).isActive = true
@@ -83,6 +83,8 @@ import SignerHostCore
             (index < 4 ? first : second).addArrangedSubview(button)
         }
         fields.addArrangedSubview(first); fields.addArrangedSubview(second)
+        recovery.widthAnchor.constraint(lessThanOrEqualToConstant: 380).isActive = true
+        recovery.cell?.lineBreakMode = .byTruncatingMiddle
         let recoverButton = NSButton(title: "Reconcile retained operation", target: self, action: #selector(recoverOperation))
         let abandonButton = NSButton(title: "Abandon local intent", target: self, action: #selector(abandonOperation))
         fields.addArrangedSubview(NSStackView(views: [recovery, recoverButton, abandonButton]))
@@ -135,23 +137,27 @@ import SignerHostCore
                     subject: subject, proposed: nil, expectedRevision: expected)); return
             }
             let selected = try selectedCredential()
+            if action == "register" {
+                let details = OwnerRegistrationDetails(name: signupName.stringValue, ownerEmail: email.stringValue,
+                    runtime: runtime.titleOfSelectedItem ?? "buzz", introducedBy: introducedBy.stringValue.isEmpty ? nil : introducedBy.stringValue)
+                _ = try await coordinator.mutate(OwnerMutationRequest(operation: .register, subject: subject, proposed: nil,
+                    expectedRevision: expected, registrationDetails: details, registrationCredential: selected))
+                return
+            }
             let retainedRevision = try await coordinator.bindingRevision(subject: subject)
-            let requestedDomain = action == "register" ? signupName.stringValue + ".z.viz" : domain.stringValue
-            let proposed = AgentLink(subject: subject, domain: requestedDomain, publicKey: selected.publicKey,
+            let proposed = AgentLink(subject: subject, domain: domain.stringValue, publicKey: selected.publicKey,
                 credentialRef: selected.credentialRef, revision: retainedRevision + 1)
-            let details = action == "register" ? OwnerRegistrationDetails(name: signupName.stringValue, ownerEmail: email.stringValue,
-                runtime: runtime.titleOfSelectedItem ?? "buzz", introducedBy: introducedBy.stringValue.isEmpty ? nil : introducedBy.stringValue) : nil
-            let operation: OwnerOperation = action == "register" ? .register : action == "rebind" ? .rebind : .link
-            _ = try await coordinator.mutate(OwnerMutationRequest(operation: operation, subject: subject, proposed: proposed,
-                expectedRevision: expected, registrationDetails: details))
+            _ = try await coordinator.mutate(OwnerMutationRequest(operation: action == "rebind" ? .rebind : .link,
+                subject: subject, proposed: proposed, expectedRevision: expected))
+
         }
     }
-    private func selectedRecovery() throws -> ProtectedOwnerOperation {
+    private func selectedRecovery() throws -> OwnerRecoveryChoice {
         guard retained.indices.contains(recovery.indexOfSelectedItem) else { throw HostFailure.protocolViolation }
         return retained[recovery.indexOfSelectedItem]
     }
     @objc private func recoverOperation() { perform { [self] in let value = try selectedRecovery(); try await coordinator.recoverInterrupted(operationID: value.id, subject: value.subject) } }
-    @objc private func abandonOperation() { perform { [self] in let value = try selectedRecovery(); try await coordinator.abandonOwnerOperation(operationID: value.id, subject: value.subject) } }
+    @objc private func abandonOperation() { perform { [self] in let value = try selectedRecovery(); guard value.canAbandon else { throw HostFailure.protocolViolation }; try await coordinator.abandonOwnerOperation(operationID: value.id, subject: value.subject) } }
     @objc private func cancelOperation() { task?.cancel(); consent.cancelAll() }
     private func refresh() async {
         do {
@@ -159,8 +165,10 @@ import SignerHostCore
             credential.removeAllItems()
             credential.addItems(withTitles: try descriptors.map { try OwnerProofCodec.keyID(publicKey: $0.publicKey) })
             let links = try await coordinator.publicLinks()
-            retained = try await coordinator.pendingOwnerOperations()
-            recovery.removeAllItems(); recovery.addItems(withTitles: retained.map { $0.operation.rawValue + " " + $0.id })
+            let operations = try await coordinator.pendingOwnerOperations()
+            let messages = try await coordinator.pendingMessageRecoveries()
+            retained = OwnerRecoverySelector.choices(ownerOperations: operations, messageRecoveries: messages)
+            recovery.removeAllItems(); recovery.addItems(withTitles: retained.map(\.label))
             listing.string = links.map { "\($0.subject.platformId) / \($0.subject.platformOwnerRef) / \($0.subject.platformAgentRef)\n\($0.domain) revision \($0.revision) public key \($0.publicKey)" }.joined(separator: "\n\n")
         } catch { status.stringValue = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue }
     }

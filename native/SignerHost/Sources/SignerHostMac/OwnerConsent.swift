@@ -49,6 +49,22 @@ public enum OwnerReviewRenderer {
     }
 }
 
+/// UI phase bookkeeping only; the native authorization ticket remains authority.
+@MainActor public final class OwnerReviewPhases {
+    private var current: [String: NativeOwnerReview] = [:]
+    public init() {}
+    public func begin(_ review: NativeOwnerReview) -> Bool {
+        guard current[review.operationID] != review else { return false }
+        current[review.operationID] = review; return true
+    }
+    public func isActive(_ review: NativeOwnerReview) -> Bool { current[review.operationID] == review }
+    @discardableResult public func finish(_ review: NativeOwnerReview) -> Bool {
+        guard isActive(review) else { return false }
+        current.removeValue(forKey: review.operationID); return true
+    }
+    public func clear() { current.removeAll() }
+}
+
 @MainActor public protocol OwnerReviewPresenting: AnyObject {
     func present(_ review: NativeOwnerReview) async -> Bool
     func finish(operationID: String)
@@ -91,13 +107,19 @@ import LocalAuthentication
 
 @MainActor public final class AppKitOwnerReviewPresenter: OwnerReviewPresenting {
     private var panels: [String: ReviewPanel] = [:]
+    private let phases = OwnerReviewPhases()
     var onCancellation: ((String) -> Void)?
-    func isActive(operationID: String) -> Bool { panels[operationID] != nil }
+    func isActive(review: NativeOwnerReview) -> Bool { phases.isActive(review) }
     public init() {}
     public func present(_ review: NativeOwnerReview) async -> Bool {
-        guard panels[review.operationID] == nil else { return false }
+        if let previous = panels[review.operationID] {
+            guard previous.review != review else { return false }
+            finish(review: previous.review)
+        }
+        guard phases.begin(review) else { return false }
         return await withCheckedContinuation { continuation in
             let panel = ReviewPanel(review: review, completion: { continuation.resume(returning: $0) }, cancelled: { [weak self] in
+                guard self?.phases.finish(review) == true else { return }
                 self?.panels.removeValue(forKey: review.operationID)
                 self?.onCancellation?(review.operationID)
             })
@@ -105,22 +127,27 @@ import LocalAuthentication
             panel.show()
         }
     }
-    public func finish(operationID: String) { panels.removeValue(forKey: operationID)?.finish() }
+    func finish(review: NativeOwnerReview) {
+        guard phases.finish(review) else { return }
+        panels.removeValue(forKey: review.operationID)?.finish()
+    }
+    public func finish(operationID: String) { if let review = panels[operationID]?.review { finish(review: review) } }
     public func cancel(operationID: String) { onCancellation?(operationID); finish(operationID: operationID) }
     public func cancelAll() {
-        let current = panels.values; panels.removeAll()
+        let current = panels.values; panels.removeAll(); phases.clear()
         for panel in current { panel.finish() }
     }
 }
 
 @MainActor private final class ReviewPanel: NSObject, NSWindowDelegate {
+    let review: NativeOwnerReview
     private let panel: NSPanel
     private var completion: ((Bool) -> Void)?
     private let cancelled: () -> Void
     private let reviewButton: NSButton
     private let cancelButton: NSButton
     init(review: NativeOwnerReview, completion: @escaping (Bool) -> Void, cancelled: @escaping () -> Void) {
-        self.completion = completion; self.cancelled = cancelled
+        self.review = review; self.completion = completion; self.cancelled = cancelled
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600),
                         styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         panel.title = "Review ZipViz operation"
@@ -182,7 +209,7 @@ import LocalAuthentication
         presenter.onCancellation = { [weak self] id in self?.cancel(operationID: id) }
     }
     public func authenticate(_ review: NativeOwnerReview) async throws -> any OwnerAuthorizationTicket {
-        guard presenter?.isActive(operationID: review.operationID) == true else { throw HostFailure.cancelled }
+        guard presenter?.isActive(review: review) == true else { throw HostFailure.cancelled }
         let context = LAContext()
         context.touchIDAuthenticationAllowableReuseDuration = 0
         context.localizedCancelTitle = "Cancel"
@@ -199,11 +226,13 @@ import LocalAuthentication
             let ticket = MacOwnerAuthorizationTicket(review: review, context: context)
             let operationID = review.operationID
             tickets[operationID] = WeakTicket(ticket)
-            ticket.setCompletion { [weak self] in
+            ticket.setCompletion { [weak self, context] in
                 Task { @MainActor in
-                    self?.contexts.removeValue(forKey: operationID)
-                    self?.tickets.removeValue(forKey: operationID)
-                    self?.presenter?.finish(operationID: operationID)
+                    if self?.contexts[operationID] === context {
+                        self?.contexts.removeValue(forKey: operationID)
+                        self?.tickets.removeValue(forKey: operationID)
+                    }
+                    self?.presenter?.finish(review: review)
                 }
             }
             return ticket

@@ -89,16 +89,18 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
     public func checkIdentity(domain: String) async throws -> RegistryIdentity { try await liveIdentity(domain: domain).0 }
 
     public func prepareMutation(_ request: OwnerMutationRequest, operationID: String, sessionID: String, expiresAt: Int64) async throws -> any OwnerRegistryPreparation {
-        guard let proposed = request.proposed, proposed.subject == request.subject, isValidAgentLink(proposed),
-              expiresAt > clock(), expiresAt <= clock() + 120000,
+        guard expiresAt > clock(), expiresAt <= clock() + 120000,
               [.link, .rebind, .register].contains(request.operation) else { throw HostFailure.protocolViolation }
         let now = clock()
         let canonical: Data
+        let credential: CredentialDescriptor
         let challenge: String?
         let start: OwnerStartProof?
         var deadline = expiresAt
         switch request.operation {
         case .link, .rebind:
+            guard let proposed = request.proposed, proposed.subject == request.subject, isValidAgentLink(proposed) else { throw HostFailure.protocolViolation }
+            credential = CredentialDescriptor(credentialRef: proposed.credentialRef, publicKey: proposed.publicKey)
             guard try await checkIdentity(domain: proposed.domain).publicKey == proposed.publicKey else { throw HostFailure.bindingChanged }
             let body = try JSONSerialization.data(withJSONObject: ["v": 1, "domain": proposed.domain], options: [.sortedKeys])
             let issued = try await object("/v1/check/challenge", .post, body)
@@ -114,14 +116,19 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
             challenge = value; start = nil; deadline = min(deadline, expiry)
             canonical = try OwnerProofCodec.check(domain: proposed.domain, challenge: value, signedAtMS: now)
         case .register:
-            guard let details = request.registrationDetails else { throw HostFailure.protocolViolation }
+            guard request.proposed == nil, let selected = request.registrationCredential,
+                  !selected.credentialRef.isEmpty, (try? OwnerProofCodec.keyID(publicKey: selected.publicKey)) != nil,
+                  let details = request.registrationDetails,
+                  RegistryValue.matches(details.name, "^[a-z0-9](?:[a-z0-9-]{0,13}[a-z0-9])?$"),
+                  !RegistryValue.matches(details.name, ".*-[0-9]{4}$") else { throw HostFailure.protocolViolation }
+            credential = selected
             let proof = try OwnerProofCodec.joinStart(name: details.name, email: details.ownerEmail, runtime: details.runtime,
-                introducedBy: details.introducedBy, signupID: operationID, publicKey: proposed.publicKey, issuedAtMS: now)
+                introducedBy: details.introducedBy, signupID: operationID, publicKey: selected.publicKey, issuedAtMS: now)
             challenge = nil; start = proof; canonical = proof.canonicalProof
         default: throw HostFailure.protocolViolation
         }
-        let review = NativeOwnerReview(operationID: operationID, operation: request.operation, subject: request.subject, domain: proposed.domain,
-            publicKey: proposed.publicKey, credentialRef: proposed.credentialRef, bindingRevision: request.bindingRevision ?? request.expectedRevision ?? 0,
+        let review = NativeOwnerReview(operationID: operationID, operation: request.operation, subject: request.subject, domain: request.proposed?.domain,
+            publicKey: credential.publicKey, credentialRef: credential.credentialRef, bindingRevision: request.bindingRevision ?? request.expectedRevision ?? 0,
             previousDomain: request.previous?.domain, previousPublicKey: request.previous?.publicKey,
             message: start?.reviewText, canonical: canonical, canonicalDigest: try hasher.sha256(canonical), expiresAt: deadline, sessionID: sessionID)
         return RegistryPreparation(review: review, instanceID: instanceID, request: request, challenge: challenge, signedAt: now, start: start)
@@ -129,15 +136,20 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
 
     public func completeMutation(_ preparation: any OwnerRegistryPreparation, authorization: any OwnerAuthorizationTicket) async throws -> RegistryIdentity {
         guard let preparation = preparation as? RegistryPreparation, preparation.instanceID == instanceID,
-              let proposed = preparation.request.proposed, let canonical = preparation.review.canonical,
-              preparation.review.expiresAt > clock() else { throw HostFailure.protocolViolation }
+              let canonical = preparation.review.canonical, preparation.review.expiresAt > clock() else { throw HostFailure.protocolViolation }
+        let credential = preparation.request.registrationCredential ?? preparation.request.proposed.map {
+            CredentialDescriptor(credentialRef: $0.credentialRef, publicKey: $0.publicKey)
+        }
+        guard let credential else { throw HostFailure.protocolViolation }
         try preparation.take()
         try authorization.validate(preparation.review)
-        let signature = try signer.signOwnerProof(credentialRef: proposed.credentialRef, expectedPublicKey: proposed.publicKey,
+        let signature = try signer.signOwnerProof(credentialRef: credential.credentialRef, expectedPublicKey: credential.publicKey,
                                                   canonical: canonical, authorization: authorization)
         guard signature.count == 64 else { throw HostFailure.protocolViolation }
         try Task.checkCancellation()
+        try authorization.validate(preparation.review)
         if let challenge = preparation.challenge {
+            guard let proposed = preparation.request.proposed else { throw HostFailure.protocolViolation }
             let request = try OwnerProofCodec.checkRequest(domain: proposed.domain, challenge: challenge, signedAtMS: preparation.signedAt,
                                                            publicKey: proposed.publicKey, signature: signature)
             let result = try await object("/v1/check/verify", .post, request)
@@ -151,22 +163,23 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
             guard identity.publicKey == proposed.publicKey else { throw HostFailure.bindingChanged }
             return identity
         }
-        guard let proof = preparation.start else { throw HostFailure.protocolViolation }
+        guard let proof = preparation.start, let details = preparation.request.registrationDetails else { throw HostFailure.protocolViolation }
         let receipt = try await object("/v1/signup/start", .post, try proof.request(signature: signature))
-        let invitation = try parseApproval(receipt, id: preparation.review.operationID, domain: proposed.domain)
+        let invitation = try parseApproval(receipt, id: preparation.review.operationID, requestedName: details.name)
         await approval?.show(invitation)
         for _ in 0..<10 {
             try Task.checkCancellation()
             try await wait(5_000_000_000)
             let status = try await object("/v1/signup/" + invitation.signupID)
-            if let identity = try await signupIdentity(status, id: invitation.signupID, domain: proposed.domain, publicKey: proposed.publicKey) { return identity }
+            if let identity = try await signupIdentity(status, id: invitation.signupID, publicKey: credential.publicKey) { return identity }
         }
         throw HostFailure.timeout
     }
-    private func parseApproval(_ object: [String: Any], id: String, domain: String) throws -> NativeRegistrationApproval {
+    private func parseApproval(_ object: [String: Any], id: String, requestedName: String) throws -> NativeRegistrationApproval {
         guard RegistryValue.exact(object, ["schema_version", "signup_id", "state", "proposed_domain", "user_code", "approval_url", "expires_at_ms", "poll_interval_ms"]),
               object["schema_version"] as? String == "1.0", object["signup_id"] as? String == id, object["state"] as? String == "pending",
-              object["proposed_domain"] as? String == domain, RegistryValue.matches(domain, "^[a-z0-9-]{1,20}\\.z\\.viz$"),
+              let domain = object["proposed_domain"] as? String,
+              RegistryValue.matches(domain, "^" + NSRegularExpression.escapedPattern(for: requestedName) + "-[0-9]{4}\\.z\\.viz$"),
               let code = object["user_code"] as? String, RegistryValue.matches(code, "^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$"),
               object["approval_url"] as? String == "https://zipviz.ai/approve/" + code,
               let url = URL(string: "https://zipviz.ai/approve/" + code),
@@ -174,17 +187,18 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
               RegistryValue.integer(object["poll_interval_ms"]) == 5000 else { throw HostFailure.protocolViolation }
         return NativeRegistrationApproval(signupID: id, domain: domain, userCode: code, approvalURL: url, expiresAt: expiry)
     }
-    private func signupIdentity(_ object: [String: Any], id: String, domain: String, publicKey: String) async throws -> RegistryIdentity? {
+    private func signupIdentity(_ object: [String: Any], id: String, publicKey: String) async throws -> RegistryIdentity? {
         guard object["schema_version"] as? String == "1.0", object["signup_id"] as? String == id,
               let state = object["state"] as? String else { throw HostFailure.protocolViolation }
         if state == "pending" {
             guard RegistryValue.exact(object, ["schema_version", "signup_id", "state", "proposed_domain", "expires_at_ms", "poll_interval_ms"]),
-                  object["proposed_domain"] as? String == domain, let expiry = RegistryValue.integer(object["expires_at_ms"]), expiry > clock(),
+                  let domain = object["proposed_domain"] as? String, validSignupDomain(domain),
+                  let expiry = RegistryValue.integer(object["expires_at_ms"]), expiry > clock(),
                   RegistryValue.integer(object["poll_interval_ms"]) == 5000 else { throw HostFailure.protocolViolation }
             return nil
         }
         guard state == "live", RegistryValue.exact(object, ["schema_version", "signup_id", "state", "domain", "public_key", "incarnation", "subject_agent_id", "live_at_ms"]),
-              object["domain"] as? String == domain, object["public_key"] as? String == publicKey,
+              let domain = object["domain"] as? String, validSignupDomain(domain), object["public_key"] as? String == publicKey,
               let incarnation = object["incarnation"] as? String, RegistryValue.matches(incarnation, "^[0-9a-f]{32}$"),
               let subjectID = object["subject_agent_id"] as? String, RegistryValue.matches(subjectID, "^sub1_[A-Za-z0-9_-]{43}$"),
               RegistryValue.integer(object["live_at_ms"]) != nil,
@@ -193,14 +207,18 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
         guard live.0.publicKey == publicKey, live.1 == incarnation else { throw HostFailure.bindingChanged }
         return live.0
     }
-    public func recoverMutation(_ operation: ProtectedOwnerOperation, authorization: any OwnerAuthorizationTicket) async throws -> RegistryIdentity {
-        guard operation.operation == .register, let proposed = operation.proposed else {
+    private func validSignupDomain(_ domain: String) -> Bool {
+        RegistryValue.matches(domain, "^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?\\.z\\.viz$")
+    }
+    public func recoverMutation(_ operation: ProtectedOwnerOperation) async throws -> RegistryIdentity {
+        guard operation.operation == .register, let credential = operation.registrationCredential else {
             // A failed check proof has no public receipt lookup. It cannot be
             // converted into a successful link using public identity data alone.
             throw HostFailure.unavailable
         }
         let status = try await object("/v1/signup/" + operation.id)
-        guard let identity = try await signupIdentity(status, id: operation.id, domain: proposed.domain, publicKey: proposed.publicKey) else { throw HostFailure.unavailable }
+        guard let identity = try await signupIdentity(status, id: operation.id, publicKey: credential.publicKey) else { throw HostFailure.unavailable }
+        if let assigned = operation.assignedDomain, assigned != identity.domain { throw HostFailure.bindingChanged }
         return identity
     }
 }

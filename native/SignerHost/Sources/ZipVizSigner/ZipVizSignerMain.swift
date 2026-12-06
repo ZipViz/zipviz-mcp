@@ -51,32 +51,21 @@ import Darwin
     private func startStdio() {
         let host = host
         let stdout = SerializedOutput()
-        let capacity = DispatchSemaphore(value: SignerPolicy.maxPending)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var buffer = Data()
             do {
-                while let chunk = try FileHandle.standardInput.read(upToCount: 65536), !chunk.isEmpty {
-                    buffer.append(chunk)
-                    while let end = buffer.firstIndex(of: 10) {
-                        let frame = Data(buffer[..<end]); buffer.removeSubrange(...end)
-                        guard frame.count <= SignerPolicy.maxFrameBytes else { throw HostFailure.protocolViolation }
-                        capacity.wait()
+                try OwnerStdioReader.run(read: { try FileHandle.standardInput.read(upToCount: 65536) },
+                    dispatch: { frame, finished in
                         Task {
-                            defer { capacity.signal() }
+                            defer { finished() }
                             let reply = await host.handle(frame)
                             do { try stdout.write(reply + Data([10])) }
                             catch { Task { @MainActor in await self?.stop() } }
                         }
-                    }
-                    guard buffer.count <= SignerPolicy.maxFrameBytes else { throw HostFailure.protocolViolation }
-                }
-                // EOF invalidates the session immediately, including an owner
-                // review still in flight. A partial final JSON frame is refused.
-                if !buffer.isEmpty { throw HostFailure.protocolViolation }
+                    }, onClose: { Task { @MainActor in await self?.stop() } })
             } catch { Self.diagnostic(HostFailure.protocolViolation.rawValue) }
-            Task { @MainActor in await self?.stop() }
         }
     }
+
     func stop() async {
         guard !stopping else { return }; stopping = true
         consent.cancelAll(); approval.closeAll()

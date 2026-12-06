@@ -16,6 +16,9 @@ public protocol RegistryHTTP: AnyObject {
 public enum RegistryHTTPPolicy {
     public static let origin = "https://api.zipviz.ai"
     public static let maxResponseBytes = 256 * 1024
+    public static func challengeDisposition(authenticationMethod: String) -> URLSession.AuthChallengeDisposition {
+        authenticationMethod == NSURLAuthenticationMethodServerTrust ? .performDefaultHandling : .cancelAuthenticationChallenge
+    }
     private static func matches(_ value: String, _ pattern: String) -> Bool {
         guard let range = value.range(of: pattern, options: .regularExpression) else { return false }
         return range == (value.startIndex..<value.endIndex)
@@ -66,6 +69,7 @@ public final class NativeRegistryTransport: NSObject, RegistryHTTP, URLSessionDa
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.httpShouldSetCookies = false
         configuration.connectionProxyDictionary = [:]
@@ -86,6 +90,14 @@ public final class NativeRegistryTransport: NSObject, RegistryHTTP, URLSessionDa
                 task.resume()
             }
         }, onCancel: { cancellation.cancel() })
+    }
+    public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                           completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        completionHandler(RegistryHTTPPolicy.challengeDisposition(authenticationMethod: challenge.protectionSpace.authenticationMethod), nil)
+    }
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+                           completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        completionHandler(RegistryHTTPPolicy.challengeDisposition(authenticationMethod: challenge.protectionSpace.authenticationMethod), nil)
     }
     public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                            newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
