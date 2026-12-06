@@ -4,7 +4,8 @@ import SignerHostCore
 
 public enum CoreScenarios {
     public static func run() async throws -> Int {
-        var count = try await tombstoneAssertions()
+        var count = try await registrationAssertions()
+        count += try await tombstoneAssertions()
         count += try await boundaryAssertions()
         func check(_ condition: Bool, _ label: String) throws {
             guard condition else { throw NSError(domain: "Core assertion: " + label, code: 1) }; count += 1
@@ -248,6 +249,46 @@ public enum CoreScenarios {
             try await coordinator.initialize()
             _ = try await coordinator.createCredential(subject:alpha)
             try check(owner.reviews.last?.domain==nil && store.document!.links.isEmpty,"unbound credential needs no invented identity")
+        }
+        return checks
+    }
+
+    public static func registrationAssertions() async throws -> Int {
+        var checks=0
+        func check(_ value:Bool,_ label:String) throws {guard value else {throw NSError(domain:"Registration boundary: "+label,code:1)};checks+=1}
+        let subject=AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"existing-agent")
+        let descriptor=CredentialDescriptor(credentialRef:"existing-credential",publicKey:String(repeating:"a",count:64))
+        let assigned=RegistryIdentity(domain:"allocated-0042.example.viz",publicKey:descriptor.publicKey)
+        let details=OwnerRegistrationDetails(name:"allocated",ownerEmail:"owner@example.com",runtime:"buzz")
+        for denyAssociation in [false,true] {
+            let store=FakeStore(ProtectedStateDocument(revision:1,bindingRevisions:[BindingRevision(subject:subject,revision:2)],credentials:[descriptor]))
+            let owner=FakeOwner(),registry=FakeRegistry(),credentials=FakeCredentials(),clock=FakeClock()
+            credentials.descriptors=[descriptor];registry.registrationIdentity=assigned;registry.identities[assigned.domain]=assigned
+            let coordinator=NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:FakeHasher(),clock:{clock.now})
+            let request=OwnerMutationRequest(operation:.register,subject:subject,proposed:nil,expectedRevision:nil,registrationDetails:details,registrationCredential:descriptor)
+            if denyAssociation {owner.hook = {if owner.reviews.last?.operation == .link {owner.deny=true}}}
+            do {
+                _ = try await coordinator.mutate(request)
+                if denyAssociation {throw NSError(domain:"Registration association was not reviewed",code:1)}
+            } catch let failure as HostFailure {
+                if denyAssociation {
+                    try check(failure == .ownerDenied,"fresh association denial")
+                } else {throw NSError(domain:"Registration must accept a credential before the registry assigns a domain",code:1)}
+            }
+            try check(owner.reviews.count==2 && owner.reviews[0].operation == .register && owner.reviews[0].domain==nil,"initial review has no guessed identity")
+            try check(owner.reviews[1].operation == .link && owner.reviews[1].domain==assigned.domain && owner.reviews[1].publicKey==descriptor.publicKey,"fresh review of actual allocated identity")
+            try check(registry.completions==1 && credentials.creations==0,"one enrollment with existing credential")
+            if denyAssociation {
+                try check(store.document!.links.isEmpty && store.document!.ownerOperations.count==1,"denied association remains unlinked")
+                let intent=store.document!.ownerOperations[0]
+                try check(intent.registrationCredential==descriptor && intent.proposed==nil && intent.assignedDomain==assigned.domain && intent.registrationDetails==details,"actual allocation retained for recovery")
+                owner.deny=false;owner.hook=nil
+                try await coordinator.recoverInterrupted(operationID:intent.id,subject:subject)
+                try check(registry.completions==1 && registry.recoveries==1,"recovery queries same operation without another proof")
+                try check(owner.reviews.last?.operation == .link && owner.reviews.last?.domain==assigned.domain,"recovery reviews actual binding afresh")
+            }
+            try check(store.document!.links.first?.domain==assigned.domain && store.document!.links.first?.credentialRef==descriptor.credentialRef,"actual identity bound to existing agent")
+            try check(store.document!.links.first?.revision==3 && store.document!.ownerOperations.isEmpty,"retained binding generation preserved")
         }
         return checks
     }

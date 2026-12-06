@@ -97,8 +97,9 @@ public struct OwnerMutationRequest: Equatable {
     public let registrationDetails: OwnerRegistrationDetails?
     public let previous: AgentLink?
     public let bindingRevision: Int?
-    public init(operation: OwnerOperation, subject: AgentSubject, proposed: AgentLink?, expectedRevision: Int?, registrationDetails: OwnerRegistrationDetails? = nil, previous: AgentLink? = nil, bindingRevision: Int? = nil) {
-        self.operation=operation; self.subject=subject; self.proposed=proposed; self.expectedRevision=expectedRevision; self.registrationDetails=registrationDetails; self.previous=previous; self.bindingRevision=bindingRevision
+    public let registrationCredential: CredentialDescriptor?
+    public init(operation: OwnerOperation, subject: AgentSubject, proposed: AgentLink?, expectedRevision: Int?, registrationDetails: OwnerRegistrationDetails? = nil, previous: AgentLink? = nil, bindingRevision: Int? = nil, registrationCredential: CredentialDescriptor? = nil) {
+        self.operation=operation; self.subject=subject; self.proposed=proposed; self.expectedRevision=expectedRevision; self.registrationDetails=registrationDetails; self.previous=previous; self.bindingRevision=bindingRevision; self.registrationCredential=registrationCredential
     }
 }
 public protocol OwnerRegistryPreparation: AnyObject { var review: NativeOwnerReview { get } }
@@ -106,5 +107,23 @@ public protocol NativeOwnerRegistry: AnyObject {
     func prepareMutation(_ request: OwnerMutationRequest, operationID: String, sessionID: String, expiresAt: Int64) async throws -> any OwnerRegistryPreparation
     func completeMutation(_ preparation: any OwnerRegistryPreparation, authorization: any OwnerAuthorizationTicket) async throws -> RegistryIdentity
     /// Read/reconcile the existing operation only; never sign or submit its proof again.
-    func recoverMutation(_ operation: ProtectedOwnerOperation, authorization: any OwnerAuthorizationTicket) async throws -> RegistryIdentity
+    func recoverMutation(_ operation: ProtectedOwnerOperation) async throws -> RegistryIdentity
+}
+
+/// Public recovery metadata only; no canonical payload, authorization or credential reference.
+public struct PublicMessageRecovery: Codable, Equatable {
+    public let id: String
+    public let subject: AgentSubject
+    public let domain: String
+    public let publicKey: String
+    public let bindingRevision: Int
+    public let canonicalDigest: String
+    public let messageBytes: Int
+    public let expiresAt: Int64
+    public let phase: PendingPhase
+    public init(_ operation: ProtectedPending) {
+        id=operation.id;subject=operation.subject;domain=operation.link.domain;publicKey=operation.link.publicKey
+        bindingRevision=operation.link.revision;canonicalDigest=operation.canonicalDigest;messageBytes=operation.messageBytes
+        expiresAt=operation.expiresAt;phase=operation.phase
+    }
 }

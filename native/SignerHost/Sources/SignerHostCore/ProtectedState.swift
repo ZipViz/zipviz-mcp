@@ -35,10 +35,12 @@ public struct ProtectedOwnerOperation: Codable, Equatable {
     public let registrationDetails: OwnerRegistrationDetails?
     public let requestedDomain: String?
     public let previousBindingRevision: Int
+    public let registrationCredential: CredentialDescriptor?
+    public var assignedDomain: String?
     public init(id: String, sessionID: String, operation: OwnerOperation, subject: AgentSubject, proposed: AgentLink?, previous: AgentLink?,
-                expiresAt: Int64, credentialRef: String?, registrationDetails: OwnerRegistrationDetails? = nil, requestedDomain: String? = nil, previousBindingRevision: Int = 0) {
+                expiresAt: Int64, credentialRef: String?, registrationDetails: OwnerRegistrationDetails? = nil, requestedDomain: String? = nil, previousBindingRevision: Int = 0, registrationCredential: CredentialDescriptor? = nil, assignedDomain: String? = nil) {
         self.id=id; self.sessionID=sessionID; self.operation=operation; self.subject=subject; self.proposed=proposed
-        self.previous=previous; self.expiresAt=expiresAt; self.credentialRef=credentialRef; self.registrationDetails=registrationDetails; self.requestedDomain=requestedDomain; self.previousBindingRevision=previousBindingRevision
+        self.previous=previous; self.expiresAt=expiresAt; self.credentialRef=credentialRef; self.registrationDetails=registrationDetails; self.requestedDomain=requestedDomain; self.previousBindingRevision=previousBindingRevision; self.registrationCredential=registrationCredential; self.assignedDomain=assignedDomain
     }
 }
 public struct OperationRecovery: Codable, Equatable {

@@ -144,7 +144,7 @@ public actor NativeOwnerCoordinator {
             guard let descriptor=descriptor else { throw HostFailure.unavailable };try validateCredential(descriptor)
         } else {
             guard let link=intent.proposed else { throw HostFailure.unavailable }
-            let identity=try await ownerRegistry.recoverMutation(intent,authorization:ticket);try requireIdentity(identity,link:link)
+            let identity=try await ownerRegistry.recoverMutation(intent);try requireIdentity(identity,link:link)
             let live=try await registry.checkIdentity(domain:link.domain);try requireIdentity(live,link:link)
         }
         try ticket.validate(review)
