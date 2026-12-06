@@ -50,10 +50,10 @@ public final class MacRuntimeGuard: MacRuntimeChecking {
               (facts.arguments.isEmpty || facts.arguments == ["--stdio"]),
               facts.processUID != 0, facts.consoleUID == facts.processUID,
               facts.onConsole, facts.loginComplete else { throw HostFailure.unavailable }
-        let deniedPrefixes = ["DYLD_", "LD_", "NODE_", "PYTHON", "RUBY", "PERL", "SWIFT_", "ZIPVIZ_"]
-        let deniedNames: Set<String> = ["BASH_ENV", "ENV", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
+        let deniedPrefixes = ["DYLD_", "LD_", "NODE_", "PYTHON", "RUBY", "PERL", "SWIFT_", "ZIPVIZ_", "CFNETWORK_", "NSURLSESSION"]
+        let deniedNames: Set<String> = ["BASH_ENV", "ENV", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]
         guard !facts.environment.keys.contains(where: { key in
-            deniedNames.contains(key) || deniedPrefixes.contains(where: { key.hasPrefix($0) })
+            deniedNames.contains(key.uppercased()) || deniedPrefixes.contains(where: { key.uppercased().hasPrefix($0) })
         }) else { throw HostFailure.unavailable }
         return MacRuntimeIdentity(teamID: team)
     }
