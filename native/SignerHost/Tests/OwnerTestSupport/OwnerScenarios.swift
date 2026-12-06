@@ -298,6 +298,44 @@ private enum OwnerConsentBoundaryScenarios {
     }
 }
 
+private enum OwnerTransportScenarios {
+    static func testEOFAndOverloadRemainResponsiveWhileEightReviewsAreBlocked() throws {
+        let limit = SignerPolicy.maxPending
+        var completions: [() -> Void] = []
+        var reads = 0
+        var closes = 0
+        try OwnerStdioReader.run(read: {
+            reads += 1
+            return reads == 1 ? Data(String(repeating: "{}\n", count: limit).utf8) : nil
+        }, dispatch: { _, finished in completions.append(finished) }, onClose: { closes += 1 })
+        try ownerEqual(completions.count, limit)
+        try ownerEqual(reads, 2, "EOF must be observed while every admitted review is still blocked")
+        try ownerEqual(closes, 1)
+        // The dispatcher never completed any of the eight requests above.
+        var overloadDispatches = 0
+        var overloadCloses = 0
+        do {
+            try OwnerStdioReader.run(read: { Data(String(repeating: "{}\n", count: limit + 1).utf8) },
+                dispatch: { _, _ in overloadDispatches += 1 }, onClose: { overloadCloses += 1 })
+            throw OwnerScenarioFailure.assertion("overload must close instead of blocking stdin")
+        } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+        try ownerEqual(overloadDispatches, limit, "the ninth frame cannot spawn another pending task")
+        try ownerEqual(overloadCloses, 1)
+    }
+
+    static func testCommittingMessageIsSelectableAlongsideOwnerIntents() throws {
+        let message = PublicMessageRecovery(id: ownerID, subject: ownerSubject, domain: "owner.example.viz", publicKey: ownerKey,
+            bindingRevision: 3, canonicalDigest: String(repeating: "a", count: 64), messageBytes: 12, expiresAt: ownerNow, phase: .committing)
+        let choices = OwnerRecoverySelector.choices(ownerOperations: [], messageRecoveries: [message])
+        try ownerEqual(choices.count, 1)
+        try ownerEqual(choices[0].id, ownerID)
+        try ownerEqual(choices[0].subject, ownerSubject)
+        try ownerTrue(choices[0].label.contains("message"))
+        try ownerTrue(choices[0].label.contains("owner.example.viz"))
+        try ownerFalse(choices[0].canAbandon, "uncertain message records use explicit reconciliation")
+    }
+}
+
 @MainActor public enum OwnerScenarios {
     public static func commandLine() async throws { try OwnerInterfaceScenarios.testCommandLineIsClosedAndHelpNeedsNoRuntime() }
     public static func fullReview() async throws { try OwnerInterfaceScenarios.testReviewShowsEntireMessageAndStableBindingWithVisibleControls() }
@@ -309,6 +347,8 @@ private enum OwnerConsentBoundaryScenarios {
     public static func registration() async throws { try await RegistryOwnerFlowScenarios.testRegisterExistingAgentUsesSameCredentialAndNativeApprovalThenLiveBinding() }
     public static func recoveryAndOrigin() async throws { try await RegistryOwnerFlowScenarios.testRejectsApprovalOriginAndRecoversOnlyKnownSignupWithoutNewProof() }
     public static func freshConsent() async throws { try await OwnerConsentBoundaryScenarios.testReviewDenialDoesNotAuthenticate() }
+    public static func stdioEOF() async throws { try OwnerTransportScenarios.testEOFAndOverloadRemainResponsiveWhileEightReviewsAreBlocked() }
+    public static func messageRecoverySelection() async throws { try OwnerTransportScenarios.testCommittingMessageIsSelectableAlongsideOwnerIntents() }
     public static func run() async throws -> Int {
         try await commandLine()
         try await fullReview()
@@ -320,6 +360,8 @@ private enum OwnerConsentBoundaryScenarios {
         try await registration()
         try await recoveryAndOrigin()
         try await freshConsent()
-        return 10
+        try await stdioEOF()
+        try await messageRecoverySelection()
+        return 12
     }
 }
