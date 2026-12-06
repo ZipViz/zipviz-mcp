@@ -83,7 +83,8 @@ public enum CoreScenarios {
         try check(try error(failedOutput) == "E_SIGNER_UNAVAILABLE" && !String(decoding:failedOutput,as:UTF8.self).contains("private"),"provider errors sanitized")
         let callsAfterUnknown = signer.calls.count
         try check(store.document!.pending.contains { $0.id == failedID && $0.phase == .committing },"unknown commit durably retained")
-        _ = await host.handle(try request("commit-message",alpha,["pendingId":failedID]))
+        let unknownReplay = await host.handle(try request("commit-message",alpha,["pendingId":failedID]))
+        try check(try error(unknownReplay) == "E_SIGNER_UNAVAILABLE","unknown outcome never classified as cancellation")
         try check(signer.calls.count == callsAfterUnknown,"unknown commit never retried")
         signer.fail = false
         let credentials = FakeCredentials();credentials.descriptors=initial.credentials
