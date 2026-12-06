@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import Security
 import SignerHostCore
@@ -122,6 +123,8 @@ do {
     check(publicOnly.first?.publicKey == publicKey,"public inventory")
     check(inventoryItems.reads.last?[kSecReturnData as String] == nil,"inventory never requests secret")
     check((inventoryItems.reads.last?[kSecUseAuthenticationContext as String] as? FakeAuthenticationContext)?.interactionNotAllowed == true,"inventory no prompt")
+    check(InstallationACLStatus.classifyRead(allocated:false,readError:ENOENT,validResult:-1,entryResult:-1,entryError:0) == .empty,
+          "absent extended ACL property is empty")
     assertions += try runInstallationChecks()
     print("Passed \(assertions) native Mac adapter assertions with fake Security/authentication/runtime ports.")
 } catch {

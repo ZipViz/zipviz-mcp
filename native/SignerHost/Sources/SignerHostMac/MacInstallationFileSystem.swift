@@ -48,14 +48,19 @@ struct SystemInstallationFileSystem: MacInstallationFileSystem {
                                       size: UInt64(value.st_size), acl: try aclStatus(descriptor))
     }
     private func aclStatus(_ descriptor: Int32) throws -> InstallationACLStatus {
-        guard let acl = acl_get_fd_np(descriptor, ACL_TYPE_EXTENDED) else { throw HostFailure.unavailable }
+        errno = 0
+        guard let acl = acl_get_fd_np(descriptor, ACL_TYPE_EXTENDED) else {
+            return InstallationACLStatus.classifyRead(allocated: false, readError: errno, validResult: -1,
+                                                       entryResult: -1, entryError: 0)
+        }
         defer { acl_free(UnsafeMutableRawPointer(acl)) }
         let valid = acl_valid(acl)
         guard valid == 0 else { return .invalid }
         var entry: acl_entry_t?
         errno = 0
         let result = acl_get_entry(acl, Int32(ACL_FIRST_ENTRY.rawValue), &entry)
-        return InstallationACLStatus.classify(validResult: valid, entryResult: result, entryError: errno)
+        return InstallationACLStatus.classifyRead(allocated: true, readError: 0, validResult: valid,
+                                                  entryResult: result, entryError: errno)
     }
     func children(_ descriptor: Int32, maximum: Int) throws -> [String] {
         guard maximum >= 0 else { throw HostFailure.unavailable }

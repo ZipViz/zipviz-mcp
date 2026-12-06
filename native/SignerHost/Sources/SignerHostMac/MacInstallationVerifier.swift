@@ -13,6 +13,11 @@ enum MacInstallationPolicy {
 enum InstallationObjectKind { case directory, regular, symbolicLink, other }
 enum InstallationACLStatus {
     case empty, entries, invalid
+    static func classifyRead(allocated: Bool, readError: Int32, validResult: Int32,
+                             entryResult: Int32, entryError: Int32) -> Self {
+        guard allocated else { return .invalid }
+        return classify(validResult: validResult, entryResult: entryResult, entryError: entryError)
+    }
     static func classify(validResult: Int32, entryResult: Int32, entryError: Int32) -> Self {
         guard validResult == 0 else { return .invalid }
         if entryResult == 0 { return .entries }

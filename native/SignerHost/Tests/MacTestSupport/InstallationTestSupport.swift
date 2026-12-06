@@ -162,5 +162,13 @@ func runInstallationChecks() throws -> Int {
     try accept(InstallationACLStatus.classify(validResult:0,entryResult:-1,entryError:EINVAL) == .empty)
     try accept(InstallationACLStatus.classify(validResult:-1,entryResult:-1,entryError:EINVAL) == .invalid)
     try accept(InstallationACLStatus.classify(validResult:0,entryResult:-1,entryError:EBADF) == .invalid)
+    try accept(InstallationACLStatus.classifyRead(allocated:false,readError:ENOENT,validResult:-1,entryResult:-1,entryError:0) == .empty)
+    for failure in [EACCES, EBADF, EIO, ENOMEM, EOPNOTSUPP, EINVAL, 0] {
+        try accept(InstallationACLStatus.classifyRead(allocated:false,readError:failure,validResult:-1,entryResult:-1,entryError:0) == .invalid)
+    }
+    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:-1,entryResult:-1,entryError:EINVAL) == .invalid)
+    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:0,entryResult:-1,entryError:EIO) == .invalid)
+    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:0,entryResult:0,entryError:0) == .entries)
+    try accept(InstallationACLStatus.classifyRead(allocated:true,readError:0,validResult:0,entryResult:-1,entryError:EINVAL) == .empty)
     return checks
 }
