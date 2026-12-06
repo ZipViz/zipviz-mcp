@@ -13,5 +13,5 @@ public enum SignerPolicy {
 
 /// Shared syntax boundary for native signer identifiers and credentials.
 public func matchesEntireSignerPattern(_ value: String, pattern: String) -> Bool {
-    value.range(of: pattern, options: .regularExpression) != nil
+    value.range(of: pattern, options: .regularExpression) == (value.startIndex..<value.endIndex)
 }
