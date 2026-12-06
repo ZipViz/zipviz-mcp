@@ -58,13 +58,13 @@ public actor NativeOwnerCoordinator {
                   !registration.runtime.isEmpty,registration.runtime.utf8.count<=128 else { throw HostFailure.protocolViolation }
         }
         let enriched=OwnerMutationRequest(operation:request.operation,subject:request.subject,proposed:proposed,
-                                         expectedRevision:request.expectedRevision,registrationDetails:request.registrationDetails,previous:previous)
+                                         expectedRevision:request.expectedRevision,registrationDetails:request.registrationDetails,previous:previous,bindingRevision:retainedRevision(initial,request.subject))
         let operationID=newID(), expiry=try deadline(clock())
         let prepared=try await ownerRegistry.prepareMutation(enriched,operationID:operationID,sessionID:session.id,expiresAt:expiry)
         let review=prepared.review
         guard review.operationID==operationID,review.operation==request.operation,review.subject==request.subject,
               review.domain==proposed.domain,review.publicKey==proposed.publicKey,review.credentialRef==proposed.credentialRef,
-              review.bindingRevision==(previous?.revision ?? 0),review.previousDomain==previous?.domain,
+              review.bindingRevision==retainedRevision(initial,request.subject),review.previousDomain==previous?.domain,
               review.previousPublicKey==previous?.publicKey,review.sessionID==session.id,review.expiresAt<=expiry,clock()<review.expiresAt else { throw HostFailure.protocolViolation }
         if let canonical=review.canonical { guard review.canonicalDigest == (try checkedDigest(hasher,canonical)) else { throw HostFailure.protocolViolation } }
         let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()}
@@ -73,7 +73,7 @@ public actor NativeOwnerCoordinator {
         guard current.ownerOperations.count<8,clock()<review.expiresAt else { throw HostFailure.timeout }
         let intent=ProtectedOwnerOperation(id:operationID,sessionID:session.id,operation:request.operation,subject:request.subject,
                                           proposed:proposed,previous:previous,expiresAt:review.expiresAt,credentialRef:proposed.credentialRef,
-                                          registrationDetails:request.registrationDetails,requestedDomain:proposed.domain)
+                                          registrationDetails:request.registrationDetails,requestedDomain:proposed.domain,previousBindingRevision:retainedRevision(initial,request.subject))
         var reserved=current;reserved.ownerOperations.append(intent);reserved.pending.removeAll {$0.subject==request.subject}
         try ticket.validate(review);try saveState(store,previous:current,updated:reserved)
         // An exception after this point leaves the durable intent. Never resubmit a proof automatically.
@@ -90,19 +90,19 @@ public actor NativeOwnerCoordinator {
         appendRecovery(&completed,id:operationID,subject:request.subject,operation:request.operation,status:"completed",now:clock())
         try ticket.validate(review);try saveState(store,previous:latest,updated:completed);return PublicAgentLink(linked)
     }
-    public func createCredential(subject: AgentSubject,domain: String) async throws -> CredentialDescriptor {
-        guard isValidAgentSubject(subject),validDomain(domain) else { throw HostFailure.protocolViolation }
+    public func createCredential(subject: AgentSubject,domain: String? = nil) async throws -> CredentialDescriptor {
+        guard isValidAgentSubject(subject),domain == nil || validDomain(domain!) else { throw HostFailure.protocolViolation }
         let initial=try loadState(store);try ensureUnblocked(initial,subject:subject)
         let id=newID(),expiry=try deadline(clock())
         let review=NativeOwnerReview(operationID:id,operation:.createCredential,subject:subject,domain:domain,publicKey:nil,
-                                    credentialRef:id,bindingRevision:initial.links.first(where:{$0.subject==subject})?.revision ?? 0,
+                                    credentialRef:id,bindingRevision:retainedRevision(initial,subject),
                                     expiresAt:expiry,sessionID:session.id)
         let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()}
         try ticket.validate(review);try Task.checkCancellation()
         let latest=try unchanged(initial,subject:subject,previous:initial.links.first(where:{$0.subject==subject}));try ensureUnblocked(latest,subject:subject)
         guard latest.ownerOperations.count<8,latest.credentials.count<256,clock()<expiry else { throw HostFailure.timeout }
         let intent=ProtectedOwnerOperation(id:id,sessionID:session.id,operation:.createCredential,subject:subject,proposed:nil,
-                                          previous:latest.links.first(where:{$0.subject==subject}),expiresAt:expiry,credentialRef:id,requestedDomain:domain)
+                                          previous:latest.links.first(where:{$0.subject==subject}),expiresAt:expiry,credentialRef:id,requestedDomain:domain,previousBindingRevision:retainedRevision(initial,subject))
         var reserved=latest;reserved.ownerOperations.append(intent)
         try ticket.validate(review);try saveState(store,previous:latest,updated:reserved)
         try ticket.validate(review)
@@ -118,25 +118,27 @@ public actor NativeOwnerCoordinator {
     public func recoverInterrupted(operationID: String,subject: AgentSubject) async throws {
         let initial=try loadState(store)
         if let pending=initial.pending.first(where:{$0.id==operationID && $0.subject==subject}) {
+            guard retainedRevision(initial,subject)==pending.link.revision else { throw HostFailure.bindingChanged }
             let review=NativeOwnerReview(operationID:operationID,operation:.recover,subject:subject,domain:pending.link.domain,
                                         publicKey:pending.link.publicKey,credentialRef:pending.link.credentialRef,bindingRevision:pending.link.revision,
                                         canonicalDigest:pending.canonicalDigest,expiresAt:try deadline(clock()),sessionID:session.id)
             let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()}
             try ticket.validate(review)
             let latest=try loadState(store)
-            guard latest.ledgerID==initial.ledgerID,latest.pending.contains(pending),clock()<review.expiresAt else { throw HostFailure.bindingChanged }
+            guard latest.ledgerID==initial.ledgerID,retainedRevision(latest,subject)==retainedRevision(initial,subject),latest.pending.contains(pending),clock()<review.expiresAt else { throw HostFailure.bindingChanged }
             var recovered=latest;recovered.pending.removeAll {$0.id==operationID}
             appendRecovery(&recovered,id:operationID,subject:subject,operation:.recover,status:"unknown-signature-abandoned",now:clock())
             try ticket.validate(review);try saveState(store,previous:latest,updated:recovered);return
         }
         guard let intent=initial.ownerOperations.first(where:{$0.id==operationID && $0.subject==subject}) else { throw HostFailure.cancelled }
+        guard retainedRevision(initial,subject)==intent.previousBindingRevision else { throw HostFailure.bindingChanged }
         let descriptor: CredentialDescriptor?
         if intent.operation == .createCredential { descriptor=try credentials.publicDescriptors().first(where:{$0.credentialRef==intent.credentialRef}) }
         else { descriptor=nil }
         let reviewedLink=intent.proposed ?? intent.previous
         let review=NativeOwnerReview(operationID:operationID,operation:.recover,subject:subject,domain:intent.requestedDomain ?? reviewedLink?.domain,
                                     publicKey:descriptor?.publicKey ?? reviewedLink?.publicKey,credentialRef:intent.credentialRef,
-                                    bindingRevision:intent.previous?.revision ?? 0,expiresAt:try deadline(clock()),sessionID:session.id)
+                                    bindingRevision:retainedRevision(initial,subject),expiresAt:try deadline(clock()),sessionID:session.id)
         let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()};try ticket.validate(review)
         if intent.operation == .createCredential {
             guard let descriptor=descriptor else { throw HostFailure.unavailable };try validateCredential(descriptor)
@@ -147,7 +149,7 @@ public actor NativeOwnerCoordinator {
         }
         try ticket.validate(review)
         let latest=try loadState(store)
-        guard latest.ledgerID==initial.ledgerID,latest.ownerOperations.contains(intent),latest.links.first(where:{$0.subject==subject})==intent.previous,
+        guard latest.ledgerID==initial.ledgerID,retainedRevision(latest,subject)==retainedRevision(initial,subject),latest.ownerOperations.contains(intent),latest.links.first(where:{$0.subject==subject})==intent.previous,
               clock()<review.expiresAt else { throw HostFailure.bindingChanged }
         try ensureUnblocked(latest,subject:subject,excludingOwnerID:operationID)
         var completed=latest
@@ -163,12 +165,12 @@ public actor NativeOwnerCoordinator {
         guard let intent=initial.ownerOperations.first(where:{$0.id==operationID && $0.subject==subject}) else { throw HostFailure.cancelled }
         let link=intent.proposed ?? intent.previous
         let review=NativeOwnerReview(operationID:operationID,operation:.recover,subject:subject,domain:intent.requestedDomain ?? link?.domain,
-                                    publicKey:link?.publicKey,credentialRef:intent.credentialRef,bindingRevision:intent.previous?.revision ?? 0,
+                                    publicKey:link?.publicKey,credentialRef:intent.credentialRef,bindingRevision:retainedRevision(initial,subject),
                                     message:"Abandon only the local recovery intent. The external operation may have completed; no proof, registration, key or binding will be retried or removed.",
                                     expiresAt:try deadline(clock()),sessionID:session.id)
         let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()};try ticket.validate(review)
         let latest=try loadState(store)
-        guard latest.ledgerID==initial.ledgerID,latest.ownerOperations.contains(intent),clock()<review.expiresAt else { throw HostFailure.bindingChanged }
+        guard latest.ledgerID==initial.ledgerID,retainedRevision(latest,subject)==retainedRevision(initial,subject),latest.ownerOperations.contains(intent),clock()<review.expiresAt else { throw HostFailure.bindingChanged }
         // Orphan credential creation cannot be hidden by abandoning its recovery record.
         guard intent.operation != .createCredential else { throw HostFailure.unavailable }
         var updated=latest;updated.ownerOperations.removeAll {$0.id==operationID}
@@ -177,7 +179,7 @@ public actor NativeOwnerCoordinator {
     }
     private func unchanged(_ initial: ProtectedStateDocument,subject: AgentSubject,previous: AgentLink?) throws -> ProtectedStateDocument {
         let current=try loadState(store)
-        guard current.ledgerID==initial.ledgerID,current.links.first(where:{$0.subject==subject})==previous else { throw HostFailure.bindingChanged };return current
+        guard current.ledgerID==initial.ledgerID,retainedRevision(current,subject)==retainedRevision(initial,subject),current.links.first(where:{$0.subject==subject})==previous else { throw HostFailure.bindingChanged };return current
     }
     private func newID() -> String { UUID().uuidString.lowercased() }
     private func reviewFor(operation: OwnerOperation,id: String,subject: AgentSubject,link: AgentLink,previous: AgentLink?) -> NativeOwnerReview {
@@ -199,4 +201,8 @@ private func setLink(_ state: inout ProtectedStateDocument,proposed: AgentLink) 
     let link=AgentLink(subject:proposed.subject,domain:proposed.domain,publicKey:proposed.publicKey,credentialRef:proposed.credentialRef,revision:revision)
     state.links.removeAll {$0.subject==proposed.subject};state.links.append(link);state.pending.removeAll {$0.subject==proposed.subject}
     return link
+}
+
+private func retainedRevision(_ state: ProtectedStateDocument,_ subject: AgentSubject) -> Int {
+    state.bindingRevisions.first(where:{$0.subject==subject})?.revision ?? 0
 }

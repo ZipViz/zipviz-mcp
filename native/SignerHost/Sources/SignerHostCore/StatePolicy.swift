@@ -35,6 +35,7 @@ public extension ProtectedStateDocument {
         }
         for operation in ownerOperations {
             guard safeReference(operation.id), UUID(uuidString: operation.sessionID) != nil, isValidAgentSubject(operation.subject),
+                  operation.previousBindingRevision >= 0, operation.previousBindingRevision <= maximumBindingRevision,
                   [.link,.register,.rebind,.createCredential].contains(operation.operation) else { throw HostFailure.unavailable }
             if let proposed = operation.proposed { guard isValidAgentLink(proposed), proposed.subject == operation.subject else { throw HostFailure.unavailable } }
         }

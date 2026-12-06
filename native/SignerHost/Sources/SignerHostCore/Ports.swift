@@ -96,8 +96,9 @@ public struct OwnerMutationRequest: Equatable {
     public let expectedRevision: Int?
     public let registrationDetails: OwnerRegistrationDetails?
     public let previous: AgentLink?
-    public init(operation: OwnerOperation, subject: AgentSubject, proposed: AgentLink?, expectedRevision: Int?, registrationDetails: OwnerRegistrationDetails? = nil, previous: AgentLink? = nil) {
-        self.operation=operation; self.subject=subject; self.proposed=proposed; self.expectedRevision=expectedRevision; self.registrationDetails=registrationDetails; self.previous=previous
+    public let bindingRevision: Int?
+    public init(operation: OwnerOperation, subject: AgentSubject, proposed: AgentLink?, expectedRevision: Int?, registrationDetails: OwnerRegistrationDetails? = nil, previous: AgentLink? = nil, bindingRevision: Int? = nil) {
+        self.operation=operation; self.subject=subject; self.proposed=proposed; self.expectedRevision=expectedRevision; self.registrationDetails=registrationDetails; self.previous=previous; self.bindingRevision=bindingRevision
     }
 }
 public protocol OwnerRegistryPreparation: AnyObject { var review: NativeOwnerReview { get } }

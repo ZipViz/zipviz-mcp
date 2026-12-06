@@ -69,7 +69,7 @@ final class FakeRegistry: RegistryOwner, NativeOwnerRegistry {
         guard let link = request.proposed else { throw HostFailure.protocolViolation }
         return Preparation(NativeOwnerReview(operationID: operationID, operation: request.operation, subject: request.subject,
             domain: link.domain, publicKey: link.publicKey, credentialRef: link.credentialRef,
-            bindingRevision: request.expectedRevision ?? 0, expiresAt: expiresAt, sessionID: sessionID))
+            bindingRevision: request.bindingRevision ?? request.expectedRevision ?? 0, previousDomain: request.previous?.domain, previousPublicKey: request.previous?.publicKey, expiresAt: expiresAt, sessionID: sessionID))
     }
     func completeMutation(_ preparation: any OwnerRegistryPreparation, authorization: any OwnerAuthorizationTicket) async throws -> RegistryIdentity {
         completions += 1
