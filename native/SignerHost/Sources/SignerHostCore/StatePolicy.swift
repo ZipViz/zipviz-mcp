@@ -2,8 +2,8 @@ import Foundation
 import SignerContracts
 
 let maximumBindingRevision = 9_007_199_254_740_991
-func safeReference(_ value: String) -> Bool { value.range(of: "^[A-Za-z0-9._-]{1,128}$", options: .regularExpression) != nil }
-func validPublicKey(_ value: String) -> Bool { value.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil }
+func safeReference(_ value: String) -> Bool { matchesEntireSignerPattern(value, pattern: "^[A-Za-z0-9._-]{1,128}$") }
+func validPublicKey(_ value: String) -> Bool { matchesEntireSignerPattern(value, pattern: "^[0-9a-f]{64}$") }
 func validDigest(_ value: String) -> Bool { validPublicKey(value) }
 func validDomain(_ value: String) -> Bool { schemaPropertyMatches(value, definition: "Prepare", property: "expectedDomain") }
 func validateCredential(_ value: CredentialDescriptor) throws {

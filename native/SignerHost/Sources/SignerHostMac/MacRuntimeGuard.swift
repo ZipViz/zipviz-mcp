@@ -4,6 +4,7 @@ import Foundation
 import Security
 import SystemConfiguration
 import SignerHostCore
+import SignerContracts
 
 struct RuntimeFacts {
     var executableURL: URL
@@ -45,7 +46,7 @@ public final class MacRuntimeGuard: MacRuntimeChecking {
         let team = facts.teamIdentifier
         let keys: Set<String> = ["com.apple.application-identifier", "com.apple.developer.team-identifier", "keychain-access-groups"]
         guard facts.signatureValidated, facts.identifier == "ai.zipviz.signer",
-              team.range(of: "^[A-Z0-9]{10}$", options: .regularExpression) != nil,
+              matchesEntireSignerPattern(team, pattern: "^[A-Z0-9]{10}$"),
               facts.flags & 0x10000 != 0, facts.flags & 0x2 == 0,
               Set(facts.entitlements.keys) == keys,
               facts.entitlements["com.apple.application-identifier"] as? String == team + ".ai.zipviz.signer",

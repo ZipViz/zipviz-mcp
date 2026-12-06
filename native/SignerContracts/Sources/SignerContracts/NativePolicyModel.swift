@@ -190,7 +190,7 @@ public struct KeychainCustodyPolicy {
     public let publicReadRequiresUserPresence: Bool
     public let mutationRequiresReviewAndLAContext: Bool
     public init(teamID: String) throws {
-        guard teamID.range(of: "^[A-Z0-9]{10}$", options: .regularExpression) != nil else { throw SignerContractError.unauthorized }
+        guard matchesEntireSignerPattern(teamID, pattern: "^[A-Z0-9]{10}$") else { throw SignerContractError.unauthorized }
         let policy = SignerWireSchema.metadata["custody"] as! [String: Any]
         accessGroup = teamID + (policy["accessGroupSuffix"] as! String)
         dataProtectionKeychain = policy["dataProtectionKeychain"] as! Bool

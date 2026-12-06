@@ -10,3 +10,8 @@ public enum SignerPolicy {
         return properties["message"]!["x-maxUtf8Bytes"] as! Int
     }
 }
+
+/// Shared syntax boundary for native signer identifiers and credentials.
+public func matchesEntireSignerPattern(_ value: String, pattern: String) -> Bool {
+    value.range(of: pattern, options: .regularExpression) != nil
+}
