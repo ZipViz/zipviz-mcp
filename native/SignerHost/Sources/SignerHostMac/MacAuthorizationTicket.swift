@@ -23,28 +23,38 @@ final class MacOwnerAuthorizationTicket: OwnerAuthorizationTicket {
     private var secretClaimed = false
     private var stateClaimed = false
     private var invalidated = false
-    private var completion: (() -> Void)?
+    private let now: () -> Int64
+    private let completion: (() async -> Void)?
+    private var completionTask: Task<Void, Never>?
+    private var invalidationFinished = false
+    private var completionWaiters: [CheckedContinuation<Task<Void, Never>, Never>] = []
 
-    convenience init(review: NativeOwnerReview, context: LAContext) {
+    convenience init(review: NativeOwnerReview, context: LAContext,
+                     now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
+                     completion: (() async -> Void)? = nil) {
         let scope: MacAuthorizationScope = review.operation == .signMessage ? .sign :
             (review.operation == .createCredential ? .createCredential : .stateMutation)
         self.init(operationID: review.operationID, scope: scope, credentialRef: review.credentialRef,
                   expectedPublicKey: review.publicKey, canonicalDigest: review.canonicalDigest,
                   bindingRevision: review.bindingRevision, expiresAtMilliseconds: review.expiresAt,
                   sessionID: review.sessionID, authenticationContext: SystemAuthenticationContext(context),
-                  operation: review.operation, reviewedOperation: review)
+                  operation: review.operation, reviewedOperation: review, now: now, completion: completion)
     }
     convenience init(operationID: String, scope: MacAuthorizationScope, credentialRef: String?, expectedPublicKey: String?,
                      canonicalDigest: String?, bindingRevision: Int?, expiresAtMilliseconds: Int64, sessionID: String,
-                     context: LAContext) {
+                     context: LAContext, now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
+                     completion: (() async -> Void)? = nil) {
         self.init(operationID: operationID, scope: scope, credentialRef: credentialRef, expectedPublicKey: expectedPublicKey,
                   canonicalDigest: canonicalDigest, bindingRevision: bindingRevision, expiresAtMilliseconds: expiresAtMilliseconds,
-                  sessionID: sessionID, authenticationContext: SystemAuthenticationContext(context))
+                  sessionID: sessionID, authenticationContext: SystemAuthenticationContext(context), now: now, completion: completion)
     }
     init(operationID: String, scope: MacAuthorizationScope, credentialRef: String?, expectedPublicKey: String?,
          canonicalDigest: String?, bindingRevision: Int?, expiresAtMilliseconds: Int64, sessionID: String,
          authenticationContext: any MacAuthenticationContext, operation: OwnerOperation? = nil,
-         reviewedOperation: NativeOwnerReview? = nil) {
+         reviewedOperation: NativeOwnerReview? = nil,
+         now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
+         completion: (() async -> Void)? = nil) {
+        self.now = now; self.completion = completion
         self.operationID = operationID; self.scope = scope; self.credentialRef = credentialRef
         self.expectedPublicKey = expectedPublicKey; self.canonicalDigest = canonicalDigest
         self.bindingRevision = bindingRevision; self.expiresAtMilliseconds = expiresAtMilliseconds
@@ -55,24 +65,37 @@ final class MacOwnerAuthorizationTicket: OwnerAuthorizationTicket {
     func validate(_ review: NativeOwnerReview) throws {
         lock.lock(); defer { lock.unlock() }
         guard !invalidated, reviewedOperation == review,
-              Int64(Date().timeIntervalSince1970 * 1000) < expiresAtMilliseconds else {
+              now() < expiresAtMilliseconds else {
             throw HostFailure.ownerDenied
         }
-    }
-    func setCompletion(_ value: @escaping () -> Void) {
-        lock.lock()
-        if invalidated { lock.unlock(); value(); return }
-        if completion == nil { completion = value; lock.unlock() }
-        else { lock.unlock(); value() }
     }
     func invalidate() {
         lock.lock()
         if invalidated { lock.unlock(); return }
         invalidated = true
-        let value = completion; completion = nil
         lock.unlock()
+        // Stop private access synchronously. A concurrent waiter must not return
+        // between this step and publication of the one UI-completion task.
         context.invalidate()
-        value?()
+        lock.lock()
+        let callback = completion
+        let task = Task { if let callback { await callback() } }
+        completionTask = task; invalidationFinished = true
+        let waiters = completionWaiters; completionWaiters.removeAll()
+        lock.unlock()
+        for waiter in waiters { waiter.resume(returning: task) }
+    }
+    func invalidateAndDismiss() async {
+        invalidate()
+        let task = await withCheckedContinuation { (waiter: CheckedContinuation<Task<Void, Never>, Never>) in
+            lock.lock()
+            if invalidationFinished, let task = completionTask {
+                lock.unlock(); waiter.resume(returning: task)
+            } else {
+                completionWaiters.append(waiter); lock.unlock()
+            }
+        }
+        await task.value
     }
     deinit { invalidate() }
     private func claim(credential: String?, publicKey: String?, canonical: Data?, now: Int64,

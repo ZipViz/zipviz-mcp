@@ -233,10 +233,12 @@ public actor NativeOwnerCoordinator {
         try ticket.validate(review);try saveState(store,previous:current,updated:reserved)
         try ticket.validate(review)
         let actual=try await ownerRegistry.completeMutation(prepared,authorization:ticket)
+        // Proof authorization ended at submission. Browser approval and live
+        // reads do not extend it or make it authority for the actual binding.
+        ticket.invalidate()
         try Task.checkCancellation()
         try await retainRegistrationIdentity(operationID:id,subject:request.subject,identity:actual)
-        // Close phase one before presenting a different review for the same signup ID.
-        try ticket.validate(review);ticket.invalidate()
+        try Task.checkCancellation()
         return try await bindRegistration(operationID:id,subject:request.subject,identity:actual)
     }
     private func registrationIntent(_ state: ProtectedStateDocument,operationID: String,subject: AgentSubject) throws -> ProtectedOwnerOperation {

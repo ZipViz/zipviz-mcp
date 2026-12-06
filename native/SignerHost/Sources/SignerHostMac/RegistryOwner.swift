@@ -12,6 +12,7 @@ public struct NativeRegistrationApproval {
 }
 @MainActor public protocol RegistryApprovalPresenting: AnyObject {
     func show(_ approval: NativeRegistrationApproval)
+    func dismiss(signupID: String)
 }
 
 private enum RegistryValue {
@@ -164,14 +165,28 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
             return identity
         }
         guard let proof = preparation.start, let details = preparation.request.registrationDetails else { throw HostFailure.protocolViolation }
-        let receipt = try await object("/v1/signup/start", .post, try proof.request(signature: signature))
+        let receipt: [String: Any]
+        do { receipt = try await object("/v1/signup/start", .post, try proof.request(signature: signature)) }
+        catch { await finishProofAuthorization(authorization); throw error }
+        // No private operation follows submission. Close its review before
+        // showing browser approval or waiting on public registry status.
+        await finishProofAuthorization(authorization)
+        try Task.checkCancellation()
         let invitation = try parseApproval(receipt, id: preparation.review.operationID, requestedName: details.name)
-        await approval?.show(invitation)
+        return try await pollWithApproval(invitation, publicKey: credential.publicKey)
+    }
+    private func finishProofAuthorization(_ authorization: any OwnerAuthorizationTicket) async {
+        if let native = authorization as? MacOwnerAuthorizationTicket { await native.invalidateAndDismiss() }
+        else { authorization.invalidate() }
+    }
+    @MainActor private func pollWithApproval(_ invitation: NativeRegistrationApproval, publicKey: String) async throws -> RegistryIdentity {
+        approval?.show(invitation)
+        defer { approval?.dismiss(signupID: invitation.signupID) }
         for _ in 0..<10 {
             try Task.checkCancellation()
             try await wait(5_000_000_000)
             let status = try await object("/v1/signup/" + invitation.signupID)
-            if let identity = try await signupIdentity(status, id: invitation.signupID, publicKey: credential.publicKey) { return identity }
+            if let identity = try await signupIdentity(status, id: invitation.signupID, publicKey: publicKey) { return identity }
         }
         throw HostFailure.timeout
     }

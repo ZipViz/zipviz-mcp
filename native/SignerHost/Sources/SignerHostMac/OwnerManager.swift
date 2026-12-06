@@ -4,11 +4,13 @@ import Foundation
 import SignerContracts
 import SignerHostCore
 
-@MainActor public final class AppKitRegistrationPresenter: NSObject, RegistryApprovalPresenting {
-    private var panels: [NSPanel] = []
+@MainActor public final class AppKitRegistrationPresenter: NSObject, RegistryApprovalPresenting, NSWindowDelegate {
+    private struct PanelRecord { let panel: NSPanel; let button: NSButton }
+    private var panels: [String: PanelRecord] = [:]
     private var links: [ObjectIdentifier: URL] = [:]
     public override init() { super.init() }
     public func show(_ approval: NativeRegistrationApproval) {
+        dismiss(signupID: approval.signupID)
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 230),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         panel.title = "Approve ZipViz registration"
@@ -22,7 +24,8 @@ import SignerHostCore
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -20)])
-        panel.isReleasedWhenClosed = false; panels.append(panel)
+        panel.isReleasedWhenClosed = false; panel.delegate = self
+        panels[approval.signupID] = PanelRecord(panel: panel, button: open)
         panel.center(); panel.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
     }
     @objc private func openApproval(_ sender: NSButton) {
@@ -30,7 +33,19 @@ import SignerHostCore
               url.path.hasPrefix("/approve/"), url.query == nil, url.fragment == nil else { return }
         NSWorkspace.shared.open(url)
     }
-    public func closeAll() { for panel in panels { panel.close() }; panels.removeAll(); links.removeAll() }
+    public func dismiss(signupID: String) {
+        guard let record = panels.removeValue(forKey: signupID) else { return }
+        links.removeValue(forKey: ObjectIdentifier(record.button))
+        record.panel.close()
+    }
+    public func windowWillClose(_ notification: Notification) {
+        guard let panel = notification.object as? NSPanel,
+              let id = panels.first(where: { $0.value.panel === panel })?.key,
+              let record = panels.removeValue(forKey: id) else { return }
+        links.removeValue(forKey: ObjectIdentifier(record.button))
+    }
+    public func closeAll() { for id in Array(panels.keys) { dismiss(signupID: id) } }
+
 }
 
 @MainActor public final class OwnerManagerController: NSObject, NSWindowDelegate {

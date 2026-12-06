@@ -223,18 +223,18 @@ import LocalAuthentication
                 throw HostFailure.ownerDenied
             }
             try Task.checkCancellation()
-            let ticket = MacOwnerAuthorizationTicket(review: review, context: context)
             let operationID = review.operationID
-            tickets[operationID] = WeakTicket(ticket)
-            ticket.setCompletion { [weak self, context] in
-                Task { @MainActor in
+            // Cleanup is attached before this native capability is published.
+            let ticket = MacOwnerAuthorizationTicket(review: review, context: context, completion: { [weak self, context] in
+                await MainActor.run {
                     if self?.contexts[operationID] === context {
                         self?.contexts.removeValue(forKey: operationID)
                         self?.tickets.removeValue(forKey: operationID)
                     }
                     self?.presenter?.finish(review: review)
                 }
-            }
+            })
+            tickets[operationID] = WeakTicket(ticket)
             return ticket
         } catch {
             contexts.removeValue(forKey: review.operationID); context.invalidate()
