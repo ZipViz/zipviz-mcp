@@ -35,6 +35,8 @@ node scripts/macos-signer/package.mjs verify \
 The native input must already be built for the requested architecture without
 a linker ad-hoc signature (for Swift, pass `-Xlinker -no_adhoc_codesign`). Packaging
 does not execute it, invoke an interpreter or download another executable.
+The app root, internal directories and executable use distribution mode `0755`;
+public plist/metadata files use `0644`, while the staging parent remains private.
 The resulting bundle contains `Contents/Info.plist`,
 `Contents/MacOS/zipviz-signer` and packaging metadata in `Contents/Resources`.
 Production metadata uses `ai.zipviz.signer`, `LSUIElement=true` and the
@@ -95,7 +97,8 @@ node scripts/macos-signer/package.mjs notarize \
 
 The signing stage requests a secure timestamp and Hardened Runtime with
 `codesign --options runtime --timestamp --entitlements`, then verifies the
-actual signature, Team and signed entitlements. It does not use `--deep` signing.
+actual signature, exact code identifier, Team, Hardened Runtime CodeDirectory,
+secure timestamp and signed entitlements. A local `Signed Time=` is insufficient. It does not use `--deep` signing.
 The native bundle has no embedded Node or Python interpreter; these are
 packaging tools outside the app.
 
@@ -108,6 +111,9 @@ Keychain access and native owner-consent behavior remain integration gates.
 Notarization uses only `--keychain-profile NAME`, waits for a terminal result
 and requires `Accepted`. It staples and validates the **app**, assesses it with
 Gatekeeper, then recreates the distribution ZIP to include the stapled ticket.
+The assessment must explicitly accept the app as `Notarized Developer ID`;
+disabled assessments, local overrides and plain `Developer ID` do not qualify.
+Archive output must remain outside the app under case-insensitive path comparison.
 ZIP files cannot themselves be stapled. A timeout or unknown submission outcome
 must be reconciled with Apple before another submission; the tool does not
 blindly retry.
@@ -137,6 +143,9 @@ checks the bundle with the production unsigned verifier, `plutil`, `lipo` and
 the real plist decoder with synthetic date/data values. It never launches the
 fixture or invokes signing, submission or Keychain operations. Scratch output
 and compiler caches are removed on exit.
+
+The macOS CI job also runs the packaging unit suite with `TMPDIR=/tmp`, forcing
+the symlinked temporary-directory case rather than relying on Linux-only paths.
 
 Unit tests exercise release-tool command construction and failure paths through
 fake command runners. These checks cannot establish a valid Developer ID

@@ -57,11 +57,13 @@ describe("macOS packaging portability and profile preflight", () => {
         await writeFile(join(bundle, "Contents/MacOS/zipviz-signer"), macho(true));
         return { stdout: "", stderr: "" };
       }
-      // This profile-policy runner supports both reviewed and corrected argument
-      // forms. Dedicated command-construction tests enforce the attached form.
+      // Model the macOS optional argument exactly in every release-tool fake.
+      if (file === "/usr/bin/codesign" && args.includes("--extract-certificates"))
+        throw new Error("Certificate extraction requires the attached argument form");
       const extraction = args.find(arg => arg.startsWith("--extract-certificates="));
-      if (file === "/usr/bin/codesign" && (extraction || args.includes("--extract-certificates"))) {
-        const prefix = extraction ? extraction.slice("--extract-certificates=".length) : args[args.indexOf("--extract-certificates") + 1];
+      if (file === "/usr/bin/codesign" && extraction) {
+        const prefix = extraction.slice("--extract-certificates=".length);
+        if (!prefix || args.length !== 3) throw new Error("Invalid attached certificate extraction arguments");
         await writeFile(prefix + "0", certificate);
         return { stdout: "", stderr: "" };
       }
