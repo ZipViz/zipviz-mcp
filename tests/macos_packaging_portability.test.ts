@@ -72,6 +72,10 @@ describe("macOS packaging portability and profile preflight", () => {
       throw new Error("Unexpected fake packaging command");
     });
   }
+  it("rejects split certificate extraction arguments in the profile-policy fake", async () => {
+    const run = profileRunner(validProfile);
+    await expect(run("/usr/bin/codesign", ["--display", "--extract-certificates", join(dir, "leaf"), bundle])).rejects.toThrow("attached");
+  });
   it("canonicalizes a symlinked temporary root before creating packaging stage paths", async () => {
     const physical = join(dir, "physical"), alias = join(dir, "alias");
     await mkdir(physical, { mode: 0o700 });
