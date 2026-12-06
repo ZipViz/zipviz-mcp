@@ -11,6 +11,10 @@ public func runValidationChecks() throws -> Int {
     func require(_ value:Bool,_ label:String) throws {
         guard value else {throw ExactValidationFailure.assertion(label)};checks+=1
     }
+    let referencePattern="[A-Za-z0-9._-]+"
+    try require(matchesEntireSignerPattern("cred-1",pattern:referencePattern),"a complete pattern match is accepted")
+    try require(!matchesEntireSignerPattern("cred-1\n",pattern:referencePattern),"a valid prefix must not authorize the complete input")
+    try require(!matchesEntireSignerPattern("\ncred-1",pattern:referencePattern),"a valid suffix must not authorize the complete input")
     let validReferences=["a","cred-1","cred_1.v1",String(repeating:"a",count:128)]
     let validKeys=[String(repeating:"a",count:64),String(repeating:"0",count:64),String(repeating:"0123456789abcdef",count:4)]
     for value in validReferences {try require(safeReference(value),"valid complete credential reference")}
