@@ -4,7 +4,8 @@ import SignerHostCore
 
 public enum CoreScenarios {
     public static func run() async throws -> Int {
-        var count = try await creationRecoveryAssertions()
+        var count = try await registrationAuthorizationLifetimeAssertions()
+        count += try await creationRecoveryAssertions()
         count += try await registrationAssertions()
         count += try await tombstoneAssertions()
         count += try await boundaryAssertions()
@@ -256,6 +257,57 @@ public enum CoreScenarios {
             try await coordinator.initialize()
             _ = try await coordinator.createCredential(subject:alpha)
             try check(owner.reviews.last?.domain==nil && store.document!.links.isEmpty,"unbound credential needs no invented identity")
+        }
+        return checks
+    }
+
+    public static func registrationAuthorizationLifetimeAssertions() async throws -> Int {
+        var checks = 0
+        func check(_ value: Bool, _ label: String) throws {
+            guard value else { throw NSError(domain: "Registration authorization lifetime: " + label, code: 1) }; checks += 1
+        }
+        let subject = AgentSubject(platformId: "buzz", platformOwnerRef: "owner", platformAgentRef: "existing-agent")
+        let descriptor = CredentialDescriptor(credentialRef: "existing-credential", publicKey: String(repeating: "a", count: 64))
+        let assigned = RegistryIdentity(domain: "allocated-0042.example.viz", publicKey: descriptor.publicKey)
+        for expireStage in ["none", "proof", "association"] {
+            let store = FakeStore(ProtectedStateDocument(revision: 1, credentials: [descriptor]))
+            let owner = FakeOwner(), registry = FakeRegistry(), credentials = FakeCredentials(), clock = FakeClock()
+            owner.now = { clock.now }
+            credentials.descriptors = [descriptor]
+            registry.registrationIdentity = assigned; registry.identities[assigned.domain] = assigned
+            owner.hook = {
+                if owner.reviews.last?.operation == .register { clock.now += expireStage == "proof" ? 60001 : 15000 }
+                if owner.reviews.last?.operation == .link, expireStage == "association" { clock.now += 60001 }
+            }
+            registry.registrationProofHook = { ticket in
+                guard let review = owner.reviews.first else { throw HostFailure.protocolViolation }
+                try ticket.validate(review)
+            }
+            registry.registrationPollHook = {
+                try check(owner.tickets.first?.invalidated == true, "proof ticket closes before browser polling")
+                clock.now += 50000
+            }
+            let coordinator = NativeOwnerCoordinator(store: store, owner: owner, registry: registry, ownerRegistry: registry,
+                credentials: credentials, hasher: FakeHasher(), clock: { clock.now })
+            let request = OwnerMutationRequest(operation: .register, subject: subject, proposed: nil, expectedRevision: nil,
+                registrationDetails: OwnerRegistrationDetails(name: "allocated", ownerEmail: "owner@example.com", runtime: "buzz"),
+                registrationCredential: descriptor)
+            do {
+                let result = try await coordinator.mutate(request)
+                try check(expireStage == "none" && result?.domain == assigned.domain, "only fresh association authorization commits")
+            } catch let failure as HostFailure {
+                if expireStage == "none" {
+                    throw NSError(domain: "Registration authorization lifetime: expired phase-one proof cannot gate fresh phase-two consent", code: 1)
+                }
+                try check(failure == .ownerDenied, "expired private or association authorization remains refused")
+            }
+            if expireStage == "none" {
+                try check(owner.reviews.count == 2 && (owner.reviews.last?.expiresAt ?? 0) > clock.now, "association gets a new deadline after more than sixty seconds")
+                try check(store.document!.links.first?.domain == assigned.domain, "long browser approval still binds reviewed allocation")
+            } else {
+                try check(store.document!.links.isEmpty, "expired authorization never creates a binding")
+                try check(registry.completions == (expireStage == "proof" ? 0 : 1), "expiry still gates proof submission")
+            }
         }
         return checks
     }

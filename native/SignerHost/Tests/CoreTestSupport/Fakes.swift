@@ -22,21 +22,26 @@ final class FakeStore: ProtectedStateStore {
 }
 final class FakeTicket: OwnerAuthorizationTicket {
     let review: NativeOwnerReview
-    private var invalidated = false
-    init(_ review: NativeOwnerReview) { self.review = review }
-    func validate(_ review: NativeOwnerReview) throws { guard !invalidated, self.review == review else { throw HostFailure.cancelled } }
+    private(set) var invalidated = false
+    private let now: (() -> Int64)?
+    init(_ review: NativeOwnerReview, now: (() -> Int64)? = nil) { self.review = review; self.now = now }
+    func validate(_ review: NativeOwnerReview) throws {
+        guard !invalidated, self.review == review else { throw HostFailure.cancelled }
+        if let now, now() >= review.expiresAt { throw HostFailure.ownerDenied }
+    }
     func invalidate() { invalidated = true }
 }
 final class FakeOwner: OwnerConsent {
     var reviews: [NativeOwnerReview] = []
     var tickets: [FakeTicket] = []
+    var now: (() -> Int64)?
     var deny = false
     var hook: (() async throws -> Void)?
     func reviewAndAuthenticate(_ review: NativeOwnerReview) async throws -> any OwnerAuthorizationTicket {
         reviews.append(review)
         try await hook?()
         if deny { throw HostFailure.ownerDenied }
-        let ticket=FakeTicket(review);tickets.append(ticket);return ticket
+        let ticket=FakeTicket(review,now:now);tickets.append(ticket);return ticket
     }
 }
 final class FakeHasher: CanonicalHasher {
@@ -59,6 +64,8 @@ final class FakeRegistry: RegistryOwner, NativeOwnerRegistry {
     var completions = 0
     var recoveries = 0
     var registrationIdentity: RegistryIdentity?
+    var registrationProofHook: (((any OwnerAuthorizationTicket)) async throws -> Void)?
+    var registrationPollHook: (() async throws -> Void)?
     func checkIdentity(domain: String) async throws -> RegistryIdentity {
         try await hook?()
         guard let identity = identities[domain] else { throw HostFailure.unavailable }
@@ -83,7 +90,12 @@ final class FakeRegistry: RegistryOwner, NativeOwnerRegistry {
     }
     func completeMutation(_ preparation: any OwnerRegistryPreparation, authorization: any OwnerAuthorizationTicket) async throws -> RegistryIdentity {
         completions += 1
-        if preparation.review.operation == .register, let identity=registrationIdentity { return identity }
+        if preparation.review.operation == .register, let identity=registrationIdentity {
+            try await registrationProofHook?(authorization)
+            authorization.invalidate()
+            try await registrationPollHook?()
+            return identity
+        }
         guard authorization is FakeTicket, let domain = preparation.review.domain else { throw HostFailure.ownerDenied }
         return try await checkIdentity(domain: domain)
     }
