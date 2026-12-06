@@ -28,6 +28,7 @@ jobs:
       - run: npm run check:buzz
       - run: node scripts/generate-signer-contracts.mjs --check
       - run: node scripts/generate-owner-proof-contracts.mjs --check
+      - run: node scripts/generate-owner-setup-contracts.mjs --check
       - run: npm test
 
   native-contracts:

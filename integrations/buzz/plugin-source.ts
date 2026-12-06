@@ -1,7 +1,8 @@
 // Buzz API v1 adapter. Shared behavior and protocol validation live in the core.
 import {
   createZipVizCore, ZIPVIZ_TOOLS, VERIFY_PEER_INSTRUCTIONS,
-  createSignerClient, createJsonLineChannel,
+  createSignerClient, createJsonLineChannel, createOwnerSetup, inspectSignerInstallation, OWNER_SETUP_CONTRACT,
+  type OwnerSetupState,
   type AgentSubject, type SignerPort,
 } from '../../src/core/index.js';
 
@@ -27,7 +28,12 @@ type Context = {
     snapshot(): { status: string; running: readonly Agent[] };
     memberships(pubkey: string): readonly { key: string; origin: string; connected: boolean; deleting?: true }[];
   };
-  react: { createElement(type: string, props: Args | null, ...children: unknown[]): unknown };
+  react: {
+    createElement(type: string, props: Args | null, ...children: unknown[]): unknown;
+    useState?<T>(initial: T | (() => T)): [T, (value: T) => void];
+    useMemo?<T>(factory: () => T, dependencies: readonly unknown[]): T;
+    useEffect?(effect: () => void | (() => void), dependencies: readonly unknown[]): void;
+  };
   effect(start: () => () => void): void;
 };
 type Artifact = Readonly<{ target: string; id: string }>;
@@ -84,11 +90,11 @@ export function apply(ctx: Context): void {
   const signer: SignerPort = {
     async signMessage(request, options) {
       if (!active || options.signal?.aborted || !__ZIPVIZ_SIGNER_ARTIFACTS__.length || !ctx.host.runCommand || !ctx.host.spawn) return unavailable();
-      const target = await ctx.host.runCommand('zipviz-platform').catch(() => null);
-      // The fixed uname command is a compatibility hint, never authorization.
-      if (typeof target !== 'string' || new TextEncoder().encode(target).byteLength > 128) return unavailable();
-      const artifacts = __ZIPVIZ_SIGNER_ARTIFACTS__.filter(artifact => artifact.target === target.trim());
-      if (artifacts.length !== 1 || !active || options.signal?.aborted) return unavailable();
+      const installation = await inspectSignerInstallation(ctx.host, __ZIPVIZ_SIGNER_ARTIFACTS__, {
+        signal: options.signal,
+        revalidate: async () => active && (options.revalidate ? await options.revalidate() : true),
+      });
+      if (installation.state !== 'ready' || !active || options.signal?.aborted) return unavailable();
       let process: Process | undefined;
       let killed = false;
       const stopProcess = () => { if (process && !killed) { killed = true; void process.kill().catch(() => {}); } };
@@ -99,7 +105,7 @@ export function apply(ctx: Context): void {
       const stop = () => channel.close();
       pending.add(stop);
       try {
-        process = await ctx.host.spawn(artifacts[0].id, {
+        process = await ctx.host.spawn(installation.artifact.id, {
           args: ["--stdio"],
           onStdout: chunk => channel.receive(chunk),
           // Defense in depth only. Native hardening/protected service principals
@@ -139,9 +145,69 @@ export function apply(ctx: Context): void {
   ctx.agents.registerTab({
     id: 'identity', title: 'ZipViz',
     when: agent => agent.place === 'here' && !agent.deleting && !agent.unfinished,
-    component: () => ctx.react.createElement('section', null,
-      ctx.react.createElement('p', null, 'ZipViz links an existing agent to an identity its owner holds. A link applies across this agent’s communities on this device.'),
-      ctx.react.createElement('p', null, 'Public lookup, verification and standing are available. Signing setup is unavailable until a reviewed native signer release is installed.'),
-      ctx.react.createElement('p', null, 'Opening this tab does not access a private key or request authentication. This plugin has not linked or registered an identity.')),
+    component: function OwnerIdentity({ agent }) {
+      const React = ctx.react;
+      const intro = 'ZipViz links an existing agent to an identity its owner holds. A link applies across this agent’s communities on this device.';
+      const privacy = 'Opening this tab does not access a private key or request authentication. Public verification is already available.';
+      if (!React.useMemo || !React.useState || !React.useEffect) return React.createElement('section', null,
+        React.createElement('p', null, intro), React.createElement('p', null, privacy));
+      const controller = React.useMemo(() => {
+        const client = Object.freeze({ key: agent.key, owner: agent.owner, pubkey: agent.pubkey });
+        const original = resolve(client);
+        return createOwnerSetup({ host: ctx.host, artifacts: __ZIPVIZ_SIGNER_ARTIFACTS__,
+          subject: { platformId: 'buzz', platformOwnerRef: agent.owner, platformAgentRef: agent.pubkey },
+          revalidate: () => {
+            const current = resolve(client);
+            return !!original && !!current && original.key === current.key && original.relay === current.relay &&
+              original.subject.platformOwnerRef === current.subject.platformOwnerRef && original.subject.platformAgentRef === current.subject.platformAgentRef;
+          },
+        });
+      }, [agent.key, agent.owner, agent.pubkey]);
+      const [view, setView] = React.useState({ controller, state: controller.snapshot() });
+      const state: OwnerSetupState = view.controller === controller ? view.state : controller.snapshot();
+      React.useEffect(() => {
+        setView({ controller, state: controller.snapshot() });
+        const unsubscribe = controller.subscribe(() => setView({ controller, state: controller.snapshot() }));
+        const stop = () => { unsubscribe(); controller.dispose(); pending.delete(stop); };
+        pending.add(stop);
+        return stop;
+      }, [controller]);
+      const messages: Record<OwnerSetupState['state'], string> = {
+        unchecked: 'Check installation to set up this existing agent.',
+        checking: 'Checking ZipVizSigner installation and public identity.',
+        opening: 'Checking ZipVizSigner before opening owner review.',
+        'owner-open': 'Continue in the native owner window. After closing it, check installation again to refresh the identity.',
+        missing: 'Install the signed ZipVizSigner app to set up signing.',
+        'not-runnable': 'ZipVizSigner is present but cannot run. Install the matching signed app.',
+        untrusted: 'ZipVizSigner’s signature or approved publisher could not be verified. Install the matching signed app.',
+        unsupported: 'Native ZipViz signing setup is unavailable on this platform. Public verification remains available.',
+        'release-unavailable': 'The app signature is valid, but this plugin has no matching reviewed signer release enabled yet.',
+        unavailable: 'ZipVizSigner is unavailable or its store is locked. Check the app in macOS, then try again.',
+        ineligible: 'Setup is unavailable for this agent’s current local membership. Reopen the agent when it is ready.',
+        cancelled: 'Setup was cancelled. Nothing is linked by opening this tab.',
+        uninitialized: 'ZipVizSigner is ready. Its native owner window will ask before initializing the store or creating a credential.',
+        unlinked: 'ZipVizSigner is ready. Choose how to link this existing agent.',
+        linked: 'This existing agent has a linked ZipViz identity on this device.',
+      };
+      const busy = ['checking', 'opening', 'owner-open'].includes(state.state);
+      const button = (label: string, action: () => Promise<unknown>) => React.createElement('button',
+        { type: 'button', disabled: busy, onClick: action }, label);
+      return React.createElement('section', { style: { display: 'grid', gap: 'var(--space-2)' } },
+        React.createElement('p', null, intro),
+        React.createElement('p', null, 'Existing agent public reference: ', React.createElement('code', { style: { overflowWrap: 'anywhere' } }, agent.pubkey)),
+        React.createElement('p', null, privacy),
+        React.createElement('p', { role: 'status', 'aria-live': 'polite' }, messages[state.state]),
+        state.state === 'linked' ? React.createElement('div', null,
+          React.createElement('p', null, 'Linked identity: ', state.link.viz_domain),
+          React.createElement('p', null, 'Public key fingerprint: ', React.createElement('code', { style: { overflowWrap: 'anywhere' } }, state.link.publicKey))) : null,
+        button('Check installation', () => controller.check()),
+        React.createElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' } },
+          button('Link a .viz I already hold', () => controller.open('link')),
+          button('Register a .viz for this agent', () => controller.open('register')),
+          button('Choose or switch identity', () => controller.open('choose'))),
+        React.createElement('p', null, 'The native owner window lets you choose among held credentials. Creating a credential and linking or changing an identity each require your explicit approval. Requested registration names are subject to registry allocation.'),
+        React.createElement('a', { href: OWNER_SETUP_CONTRACT.macOS.releaseUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Install signed ZipVizSigner'),
+        React.createElement('p', null, 'Install only the matching signed app from the official release page. This plugin never downloads or installs it for you.'));
+    },
   });
 }
