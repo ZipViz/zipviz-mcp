@@ -1,0 +1,124 @@
+# Native macOS signer host
+
+`native/SignerHost` builds the Swift/AppKit `zipviz-signer` executable used by
+`ZipVizSigner.app`. It uses Apple Security, LocalAuthentication and CryptoKit,
+and depends on the local `SignerContracts` package. It embeds no interpreter.
+
+| Layer | Responsibility |
+| --- | --- |
+| Pure TypeScript core | Public tools, verification, canonical message format, bounded signing client |
+| Buzz adapter | Existing-agent subject resolution, tool registration, host transport and cancellation |
+| Generated contracts | The existing message-v1 bytes and owner-only check/signup format constants and vectors |
+| SignerHostCore | Protected links, revisions, pending operations, one-use state and owner coordination |
+| SignerHostMac | Verified runtime, Data Protection Keychain, native review/authentication and fixed-origin registry HTTPS |
+| ZipVizSigner | AppKit owner manager by default; closed JSONL agent plane with `--stdio` |
+
+The production Buzz catalog remains empty until a signed installed artifact has
+been reviewed and pinned. Compiling this source does not enable signing or create
+an identity.
+
+## Custody and authorization
+
+The runtime verifies its Developer ID signature, Hardened Runtime, exact private
+entitlements and protected installation before accessing Keychain. The access
+group is derived from the verified signed identity; there is no environment,
+stdio or settings override. Unsigned, ad-hoc, injected, remotely launched or
+incorrectly installed hosts refuse operations.
+
+The only persistent secret store is the Data Protection Keychain. Seed entries
+use `WhenUnlockedThisDeviceOnly`, disable synchronization and require
+`userPresence`. Public descriptors and the protected ledger are separate from
+seed values, so listing identities and reading state do not request private-key
+access. The ledger contains links, credential references, revisions and recovery
+metadata, never seeds or serialized authentication contexts.
+
+A native review shows the stable existing-agent subject, identity, public key,
+purpose, timestamp and complete immutable message. Control and direction-changing
+characters are visible. Native authentication is tied to the same operation,
+digest, revision, expiry and session. Neither `approved: true` nor a caller label
+can authorize anything. Each operation requires fresh owner review.
+
+The Security provider retrieves a seed only inside a synchronous signing scope.
+Application-owned mutable buffers are explicitly wiped on every exit, with no
+seed string, export API, cache, settings value, log or IPC field. CryptoKit creates
+the Ed25519 signature; this is a standard-provider binding. Opaque Security and
+CryptoKit copies cannot be proven erased by releasing a variable. Signed-host
+integration and memory review remain necessary; this is not a claim of
+nonexportability or Secure Enclave Ed25519.
+
+## Existing-agent owner flows
+
+The owner manager uses the existing platform ID, owner public reference and agent
+public reference. Display names and the selected Buzz community are not binding
+authority. It never creates a platform agent or changes its platform keys.
+
+- **Link:** choose an existing ZipViz credential, enter the held identity, review
+  the association, authenticate, and prove ownership directly to the registry.
+- **Register:** use the same existing agent and a selected credential, review the
+  public registration details, then authenticate before signup. Creating an
+  additional credential is a separate explicit owner action.
+- **Unlink, rebind and revoke:** review the affected association and authenticate.
+  Revisions advance and stale pending approvals are invalidated. Existing keys
+  are retained.
+- **Recovery:** reconcile a retained operation explicitly after an unknown outcome.
+  There is no automatic proof resubmission or signature retry.
+
+All owner registry traffic goes directly to `https://api.zipviz.ai` using system
+TLS. Redirects, alternate origins and proxy overrides are refused. Native owner
+proofs use the existing check/signup wire formats and stay on this management
+plane. Raw check/signup proofs never return to Buzz.
+
+Each agent signs through its protected subject-specific link. An optional domain
+in an agent request is only an assertion; it cannot select a different identity.
+A fresh native registry lookup must still match the protected key before signing.
+
+## One-use state and process boundary
+
+The stdio plane accepts only `prepare-message`, `commit-message` and
+`cancel-message` under `contracts/signer-v1.json`. Frames are bounded before JSON
+decoding, duplicate members and unknown fields are rejected, timestamps are
+canonical and within five minutes, and at most eight unexpired requests are
+pending. No owner-management, arbitrary-purpose or key operation exists on it.
+
+Protected state uses Keychain compare-and-swap with a ledger lineage and monotonic
+revision, including the expected revision in the Keychain query itself.
+Conflicts never become an upsert or retry. A pending record persists its public
+digest, byte count, binding, session and expiry; the full message and native
+authorization remain in process memory. Commit consumes the pending operation
+before seed access. Session loss, cancellation, expiry and binding changes
+invalidate approval. An interrupted committing operation remains an unknown
+outcome requiring explicit owner recovery.
+
+The initial ledger may be created only through a native reviewed setup with an
+empty credential inventory. A missing ledger alongside retained credentials is
+an error, not permission to reset links.
+
+## Build and validation
+
+On macOS with Swift 5.9 or later and Node.js 22.13 or later:
+
+```sh
+swift test --package-path native/SignerContracts --disable-keychain --disable-netrc
+swift test --package-path native/SignerHost --disable-keychain --disable-netrc
+node scripts/generate-signer-contracts.mjs --check
+node scripts/generate-owner-proof-contracts.mjs --check
+node scripts/check-native-signer.mjs
+```
+
+The last command builds the real arm64 executable with
+`--configuration release --disable-get-task-allow-entitlement` and
+`-Xlinker -no_adhoc_codesign` in a private canonical temporary directory. It runs
+`package.mjs build` and `verify`, validates the plist and architecture, checks that
+there is no `LC_CODE_SIGNATURE`, and removes its stage and compiler caches. It
+does not execute or install the host, access Keychain, open owner UI, sign code or
+submit anything to Apple. Its placeholder Team metadata authorizes no access.
+
+Tests use fake state, Security, authentication, runtime and HTTP providers.
+CryptoKit tests use ephemeral in-memory material; no seed fixtures are committed.
+Contract vectors contain public data only. Full Xcode is needed for XCTest;
+Command Line Tools can compile the executable without providing XCTest.
+
+The later reviewed GUI run must establish actual entitlement/profile
+authorization, Keychain custody and denial behavior, native consent, protected
+installation, cancellation and crash recovery. See
+[macOS packaging](macos-packaging.md) for signing and notarization inputs.

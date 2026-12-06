@@ -4,11 +4,11 @@ The packaging tools assemble an explicitly supplied native Mach-O executable int
 `ZipVizSigner.app`. They do not implement the SignerHost, create credentials,
 change agent bindings, install software or modify the Buzz artifact catalog.
 
-The current native target in this repository is a contract and policy test
-library. **There is no production SignerHost executable in this checkout.**
-A production build therefore requires a separately implemented and reviewed
-executable via `--executable`; there is no default, fallback stub or substitution
-of the contract test runner.
+The production source is the Swift/AppKit host in `native/SignerHost`. See
+[native host architecture and tests](native-signer-host.md). Build its explicit
+`zipviz-signer` product for arm64 with `--configuration release`,
+`--disable-get-task-allow-entitlement` and `-Xlinker -no_adhoc_codesign` before
+packaging; there is no fallback stub or substitution of a contract test runner.
 
 The unsigned smoke test uses the distinct `ZipVizSignerFixture.app` and
 `ai.zipviz.signer.fixture` identifier. It is marked non-distributable, never
@@ -33,7 +33,8 @@ node scripts/macos-signer/package.mjs verify \
 ```
 
 The native input must already be built for the requested architecture without
-a linker ad-hoc signature (for Swift, pass `-Xlinker -no_adhoc_codesign`). Packaging
+a linker ad-hoc signature (for Swift, pass `-Xlinker -no_adhoc_codesign`). The linker flag alone does not disable SwiftPM's separate debug entitlement signing
+step; the host check disables that step and rejects any signature. Packaging
 does not execute it, invoke an interpreter or download another executable.
 The app root, internal directories and executable use distribution mode `0755`;
 public plist/metadata files use `0644`, while the staging parent remains private.
@@ -134,6 +135,9 @@ npm run check:buzz
 
 # macOS only: builds and inspects a non-distributable unsigned fixture
 node scripts/check-macos-packaging.mjs
+
+# macOS only: compiles the real arm64 host, packages and verifies without running it
+node scripts/check-native-signer.mjs
 ```
 
 The macOS smoke test compiles a dedicated test fixture with
@@ -151,6 +155,8 @@ Unit tests exercise release-tool command construction and failure paths through
 fake command runners. These checks cannot establish a valid Developer ID
 signature, approved entitlements, notarization or production-host functionality.
 Those results must come from the later reviewed GUI release and integration run.
+The real-host unsigned check establishes compilation, architecture and bundle
+structure only; it does not establish live Keychain or consent behavior.
 
 ## Deployment boundary
 
