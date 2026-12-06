@@ -81,4 +81,50 @@ final class SeedVaultTests: XCTestCase {
                                           authorization:ticket(scope:.sign,operation:"operation",ref:"credential",key:key,canonical:canonical)))
         XCTAssertEqual(wipes,0) // no owned secret buffer exists when Keychain denies
     }
+    func testCancellationAfterSecretCopyAndRandomFailureWipeAllOwnedBytes() throws {
+        let ephemeral = Curve25519.Signing.PrivateKey()
+        let key = ephemeral.publicKey.rawRepresentation.map { String(format:"%02x",$0) }.joined()
+        let bytes = Data("review".utf8)
+        let items = FakeSecItems(); items.readStatus = errSecSuccess; items.readValue = ephemeral.rawRepresentation
+        var cancellationChecks = 0, wipes = 0
+        let vault = MacSeedVault(runtime:MacRuntimeGuard(reader:FakeRuntimeReader()),items:items,accessControl:FakeAccessControl(),
+                                 random:FakeRandomBytes(ephemeral.rawRepresentation),now:{1000},
+                                 cancelled:{ cancellationChecks += 1; return cancellationChecks > 1 },
+                                 didWipe:{ memory in XCTAssertTrue(memory.allSatisfy{$0 == 0});wipes += 1 })
+        XCTAssertThrowsError(try vault.sign(credentialRef:"credential",expectedPublicKey:key,canonical:bytes,
+                                          authorization:ticket(scope:.sign,operation:"operation",ref:"credential",key:key,canonical:bytes)))
+        XCTAssertEqual(wipes,1)
+        let failing = MacSeedVault(runtime:MacRuntimeGuard(reader:FakeRuntimeReader()),items:items,accessControl:FakeAccessControl(),
+                                   random:FailingRandomBytes(),now:{1000},
+                                   didWipe:{ memory in XCTAssertTrue(memory.allSatisfy{$0 == 0});wipes += 1 })
+        XCTAssertThrowsError(try failing.create(operationID:"create-operation",
+                                                authorization:ticket(scope:.createCredential,operation:"create-operation",ref:nil,key:nil,canonical:nil)))
+        XCTAssertEqual(wipes,2)
+        XCTAssertTrue(items.adds.isEmpty)
+    }
+    func testPublicInventoryNeverRequestsSecretDataOrAuthentication() throws {
+        let items = FakeSecItems()
+        items.readStatus = errSecSuccess
+        items.readValue = [[kSecAttrAccount as String:"existing-credential",
+                            kSecAttrLabel as String:"zipviz-ed25519:" + String(repeating:"a",count:64)]]
+        let ephemeral = Curve25519.Signing.PrivateKey()
+        let vault = MacSeedVault(runtime:MacRuntimeGuard(reader:FakeRuntimeReader()),items:items,accessControl:FakeAccessControl(),
+                                 random:FakeRandomBytes(ephemeral.rawRepresentation),makeContext:{FakeAuthenticationContext()})
+        let descriptors = try vault.publicInventory()
+        XCTAssertEqual(descriptors.first?.credentialRef,"existing-credential")
+        let query = try XCTUnwrap(items.reads.first)
+        XCTAssertNil(query[kSecReturnData as String])
+        XCTAssertEqual(query[kSecReturnAttributes as String] as? Bool,true)
+        XCTAssertTrue((query[kSecUseAuthenticationContext as String] as? FakeAuthenticationContext)?.interactionNotAllowed == true)
+        XCTAssertTrue(items.adds.isEmpty && items.updates.isEmpty)
+    }
+
+}
+
+
+private struct FailingRandomBytes: RandomByteFilling {
+    func fill(_ buffer: UnsafeMutableRawBufferPointer) throws {
+        buffer[0] = 1
+        throw MacAdapterError.cryptoFailure
+    }
 }
