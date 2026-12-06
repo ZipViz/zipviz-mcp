@@ -2,6 +2,7 @@ import XCTest
 import SignerHostOwnerTestSupport
 
 final class OwnerInterfaceTests: XCTestCase {
+    @MainActor func testRegistrationReviewPhaseIsolation() async throws { try await OwnerScenarios.reviewPhaseIsolation() }
     @MainActor func testEOFWhileReviewsAreBlocked() async throws { try await OwnerScenarios.stdioEOF() }
     @MainActor func testCommittingMessageRecoverySelection() async throws { try await OwnerScenarios.messageRecoverySelection() }
     @MainActor func testCommandLineIsClosedAndHelpNeedsNoRuntime() async throws { try await OwnerScenarios.commandLine() }

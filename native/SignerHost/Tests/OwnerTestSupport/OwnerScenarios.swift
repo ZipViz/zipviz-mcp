@@ -223,8 +223,9 @@ private enum RegistryOwnerFlowScenarios {
         let signer = FakeOwnerSeedSigner()
         let approval = FakeApproval()
         let registry = NativeRegistryOwner(http: http, signer: signer, clock: { ownerNow }, approval: approval, wait: { _ in })
-        let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: ownerLink("fixture-agent.z.viz"), expectedRevision: nil,
-            registrationDetails: OwnerRegistrationDetails(name: "fixture-agent", ownerEmail: " Owner@Example.org ", runtime: "buzz"))
+        let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: nil, expectedRevision: nil,
+            registrationDetails: OwnerRegistrationDetails(name: "fixture-agent", ownerEmail: " Owner@Example.org ", runtime: "buzz"),
+            registrationCredential: CredentialDescriptor(credentialRef: "existing-keychain-reference", publicKey: ownerKey))
         let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
         try ownerEqual(prepared.review.domain, nil, "A requested signup name is not an allocated identity")
         try ownerTrue(prepared.review.message?.contains("owner@example.org") == true)
@@ -243,16 +244,18 @@ private enum RegistryOwnerFlowScenarios {
         let signer = FakeOwnerSeedSigner()
         let badHTTP = FakeRegistryHTTP([try response(invalid)])
         let registry = NativeRegistryOwner(http: badHTTP, signer: signer, clock: { ownerNow }, wait: { _ in })
-        let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: ownerLink("fixture-agent.z.viz"), expectedRevision: nil,
-            registrationDetails: OwnerRegistrationDetails(name: "fixture-agent", ownerEmail: "owner@example.org", runtime: "buzz"))
+        let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: nil, expectedRevision: nil,
+            registrationDetails: OwnerRegistrationDetails(name: "fixture-agent", ownerEmail: "owner@example.org", runtime: "buzz"),
+            registrationCredential: CredentialDescriptor(credentialRef: "existing-keychain-reference", publicKey: ownerKey))
         let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
         do { _ = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket()); throw OwnerScenarioFailure.assertion("wrong approval origin") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
 
         let recoverHTTP = FakeRegistryHTTP([try response(signupLive()), try response(liveBody(allocatedFixtureDomain))])
         let recover = NativeRegistryOwner(http: recoverHTTP, signer: signer, clock: { ownerNow })
         let retained = ProtectedOwnerOperation(id: ownerID, sessionID: "old-session", operation: .register, subject: ownerSubject,
-            proposed: ownerLink("fixture-agent.z.viz"), previous: nil, expiresAt: ownerNow - 1, credentialRef: "existing-keychain-reference")
-        let result = try await recover.recoverMutation(retained, authorization: FakeOwnerTicket())
+            proposed: nil, previous: nil, expiresAt: ownerNow - 1, credentialRef: "existing-keychain-reference",
+            registrationCredential: CredentialDescriptor(credentialRef: "existing-keychain-reference", publicKey: ownerKey))
+        let result = try await recover.recoverMutation(retained)
         try ownerEqual(result.domain, allocatedFixtureDomain)
         try ownerEqual(recoverHTTP.requests.map(\.method), [.get, .get])
         try ownerEqual(signer.calls, 1) // Only the original request signed.
@@ -299,6 +302,22 @@ private enum OwnerConsentBoundaryScenarios {
 }
 
 private enum OwnerTransportScenarios {
+    @MainActor static func testRegistrationReviewCompletionCannotCloseAssociationReview() throws {
+        let first = NativeOwnerReview(operationID: ownerID, operation: .register, subject: ownerSubject, domain: nil,
+            publicKey: ownerKey, credentialRef: "existing-keychain-reference", bindingRevision: 0,
+            expiresAt: ownerNow + 60000, sessionID: "session")
+        let second = NativeOwnerReview(operationID: ownerID, operation: .link, subject: ownerSubject, domain: allocatedFixtureDomain,
+            publicKey: ownerKey, credentialRef: "existing-keychain-reference", bindingRevision: 0,
+            expiresAt: ownerNow + 120000, sessionID: "session")
+        let phases = OwnerReviewPhases()
+        try ownerTrue(phases.begin(first))
+        try ownerTrue(phases.begin(second))
+        try ownerFalse(phases.finish(first), "completion from the signup proof cannot close the allocated-identity review")
+        try ownerTrue(phases.isActive(second))
+        try ownerTrue(phases.finish(second))
+    }
+
+
     static func testEOFAndOverloadRemainResponsiveWhileEightReviewsAreBlocked() throws {
         let limit = SignerPolicy.maxPending
         var completions: [() -> Void] = []
@@ -349,6 +368,7 @@ private enum OwnerTransportScenarios {
     public static func freshConsent() async throws { try await OwnerConsentBoundaryScenarios.testReviewDenialDoesNotAuthenticate() }
     public static func stdioEOF() async throws { try OwnerTransportScenarios.testEOFAndOverloadRemainResponsiveWhileEightReviewsAreBlocked() }
     public static func messageRecoverySelection() async throws { try OwnerTransportScenarios.testCommittingMessageIsSelectableAlongsideOwnerIntents() }
+    public static func reviewPhaseIsolation() async throws { try OwnerTransportScenarios.testRegistrationReviewCompletionCannotCloseAssociationReview() }
     public static func run() async throws -> Int {
         try await commandLine()
         try await fullReview()
@@ -362,6 +382,7 @@ private enum OwnerTransportScenarios {
         try await freshConsent()
         try await stdioEOF()
         try await messageRecoverySelection()
-        return 12
+        try await reviewPhaseIsolation()
+        return 13
     }
 }
