@@ -66,7 +66,11 @@ public final class NativeRegistryTransport: NSObject, RegistryHTTP, URLSessionDa
     }
     private let lock = NSLock()
     private var pending: [Int: Pending] = [:]
-    private lazy var session: URLSession = {
+    // Initialized once before publication: concurrent first requests must share
+    // one session and its task-identifier namespace for the pending dictionary.
+    private var session: URLSession!
+    public override init() {
+        super.init()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
@@ -75,9 +79,8 @@ public final class NativeRegistryTransport: NSObject, RegistryHTTP, URLSessionDa
         configuration.connectionProxyDictionary = [:]
         configuration.timeoutIntervalForRequest = 10
         configuration.timeoutIntervalForResource = 15
-        return URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-    }()
-    public override init() { super.init() }
+        session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+    }
     public func request(path: String, method: RegistryHTTPMethod, body: Data?) async throws -> RegistryHTTPResponse {
         let request = try RegistryHTTPPolicy.request(path: path, method: method, body: body)
         let cancellation = Cancellation()
