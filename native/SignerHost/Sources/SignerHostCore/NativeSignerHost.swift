@@ -113,6 +113,13 @@ public actor NativeSignerHost {
         let id=request.pendingId!, state=try loadState(store)
         let operation=try currentOperation(id,subject:request.subject,state:state)
         guard operation.phase == .ready, let cached=local[id],let ticket=cached.authorization else { throw HostFailure.cancelled }
+        var consumedCapability=false, delivered=false
+        defer {
+            if !delivered {
+                ticket.invalidate();local.removeValue(forKey:id)
+                if !consumedCapability { try? removePending(id,subject:request.subject) }
+            }
+        }
         if clock() >= operation.expiresAt || !isLiveSignerTimestamp(operation.timestamp,now:clock()) {
             ticket.invalidate();local.removeValue(forKey:id);try removePending(id,subject:request.subject);throw HostFailure.timeout
         }
@@ -131,6 +138,7 @@ public actor NativeSignerHost {
         consumed.pending[consumed.pending.firstIndex(where:{$0.id==id})!].phase = .committing
         try ticket.validate(cached.review)
         try saveState(store,previous:latest,updated:consumed) // one process wins before any seed retrieval
+        consumedCapability=true
         local.removeValue(forKey:id)
         defer { ticket.invalidate() }
         do {
@@ -146,6 +154,7 @@ public actor NativeSignerHost {
             var completed=completing;completed.pending.removeAll {$0.id==id}
             appendRecovery(&completed,id:id,subject:request.subject,operation:.signMessage,status:"completed",now:clock())
             try saveState(store,previous:completing,updated:completed)
+            delivered=true
             return ["viz_domain":operation.link.domain,"signature":signature.base64EncodedString(),"timestamp":operation.timestamp,"signing_version":1]
         } catch {
             // The durable committing record remains an unknown outcome. Never sign it again.
