@@ -105,8 +105,19 @@ final class FakeRegistryHTTP: RegistryHTTP {
     }
 }
 final class FakeOwnerTicket: OwnerAuthorizationTicket {
-    func validate(_ review: NativeOwnerReview) throws {}
-    func invalidate() {}
+    private let review: NativeOwnerReview?
+    private let now: (() -> Int64)?
+    private let completion: (() -> Void)?
+    private(set) var invalidated = false
+    private(set) var invalidations = 0
+    init(review: NativeOwnerReview? = nil, now: (() -> Int64)? = nil, completion: (() -> Void)? = nil) {
+        self.review = review; self.now = now; self.completion = completion
+    }
+    func validate(_ review: NativeOwnerReview) throws {
+        guard !invalidated, self.review == nil || self.review == review else { throw HostFailure.ownerDenied }
+        if let now, now() >= review.expiresAt { throw HostFailure.ownerDenied }
+    }
+    func invalidate() { guard !invalidated else { return }; invalidated = true; invalidations += 1; completion?() }
 }
 final class FakeOwnerSeedSigner: SeedSigner, OwnerProofSigner {
     var calls = 0
@@ -166,6 +177,48 @@ private func signupLive(_ domain: String = allocatedFixtureDomain) throws -> [St
 }
 
 private enum RegistryOwnerFlowScenarios {
+    @MainActor static func testRegistrationEndsProofConsentAndDismissesApprovalOnEveryExit() async throws {
+        for outcome in ["success", "timeout", "cancel", "error"] {
+            var now = ownerNow
+            let poll: [String: Any] = ["schema_version": "1.0", "signup_id": ownerID, "state": "pending",
+                "proposed_domain": allocatedFixtureDomain, "expires_at_ms": ownerNow + 600000, "poll_interval_ms": 5000]
+            let replies: [RegistryHTTPResponse]
+            switch outcome {
+            case "success": replies = [try response(pendingReceipt()), try response(signupLive()), try response(liveBody(allocatedFixtureDomain))]
+            case "timeout": replies = [try response(pendingReceipt())] + (0..<10).map { _ in try! response(poll) }
+            default: replies = [try response(pendingReceipt()), try response(["code": "E_SIGNUP_UNAVAILABLE"], status: 503)]
+            }
+            let http = FakeRegistryHTTP(replies), signer = FakeOwnerSeedSigner(), approval = FakeApproval()
+            var proofPanelOpen = true
+            var ticket: FakeOwnerTicket!
+            var polls = 0
+            let registry = NativeRegistryOwner(http: http, signer: signer, clock: { now }, approval: approval, wait: { _ in
+                try ownerTrue(ticket.invalidated, "proof authorization ends before browser polling")
+                try ownerFalse(proofPanelOpen, "phase-one review panel closes before browser polling")
+                polls += 1; now += polls == 1 ? 50000 : 5000
+                if outcome == "cancel" { throw CancellationError() }
+            })
+            let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: nil, expectedRevision: nil,
+                registrationDetails: OwnerRegistrationDetails(name: "fixture-agent", ownerEmail: "owner@example.org", runtime: "buzz"),
+                registrationCredential: CredentialDescriptor(credentialRef: "existing-keychain-reference", publicKey: ownerKey))
+            let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+            ticket = FakeOwnerTicket(review: prepared.review, now: { now }, completion: { proofPanelOpen = false })
+            now += 15000 // Native review and authentication consume part of phase one's deadline.
+            do {
+                let identity = try await registry.completeMutation(prepared, authorization: ticket)
+                try ownerTrue(outcome == "success" && identity.domain == allocatedFixtureDomain)
+            } catch {
+                if let assertion = error as? OwnerScenarioFailure { throw assertion }
+                try ownerTrue(outcome != "success", "browser approval can complete after the proof ticket expires")
+            }
+            try ownerEqual(ticket.invalidations, 1)
+            try ownerEqual(approval.dismissed, [ownerID], "every polling exit dismisses its approval panel")
+            try ownerTrue(approval.active.isEmpty, "no native approval panel or link entry is retained")
+            try ownerEqual(signer.calls, 1)
+        }
+    }
+
+
     static func testExistingAgentExistingKeyLinkKeepsProofNativeAndOneUse() async throws {
         let http = FakeRegistryHTTP([try response(liveBody()), try response(issuedBody()), try response(checkedBody()), try response(liveBody())])
         let signer = FakeOwnerSeedSigner()
@@ -268,7 +321,10 @@ private final class DeniedOwnerTicket: OwnerAuthorizationTicket {
 }
 @MainActor private final class FakeApproval: RegistryApprovalPresenting {
     var values: [NativeRegistrationApproval] = []
-    func show(_ approval: NativeRegistrationApproval) { values.append(approval) }
+    var active: Set<String> = []
+    var dismissed: [String] = []
+    func show(_ approval: NativeRegistrationApproval) { values.append(approval); active.insert(approval.signupID) }
+    func dismiss(signupID: String) { active.remove(signupID); dismissed.append(signupID) }
 }
 @MainActor private final class FakeReviewPresenter: OwnerReviewPresenting {
     var allow = false
@@ -389,6 +445,7 @@ private enum OwnerTransportScenarios {
     public static func messageRecoverySelection() async throws { try OwnerTransportScenarios.testCommittingMessageIsSelectableAlongsideOwnerIntents() }
     public static func reviewPhaseIsolation() async throws { try OwnerTransportScenarios.testRegistrationReviewCompletionCannotCloseAssociationReview() }
     public static func registryCredentialIsolation() async throws { try OwnerTransportScenarios.testRegistryNeverUsesHTTPOrClientCertificateCredentials() }
+    public static func registrationPresentationLifecycle() async throws { try await RegistryOwnerFlowScenarios.testRegistrationEndsProofConsentAndDismissesApprovalOnEveryExit() }
     public static func run() async throws -> Int {
         try await commandLine()
         try await fullReview()
@@ -404,6 +461,7 @@ private enum OwnerTransportScenarios {
         try await messageRecoverySelection()
         try await reviewPhaseIsolation()
         try await registryCredentialIsolation()
-        return 14
+        try await registrationPresentationLifecycle()
+        return 15
     }
 }
