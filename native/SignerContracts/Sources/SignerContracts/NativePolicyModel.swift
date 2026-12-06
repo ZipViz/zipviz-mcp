@@ -21,7 +21,7 @@ public struct OwnerReview: Equatable {
 public enum OwnerMutation: String, CaseIterable {
     case link, register, unlink, rebind, revoke, createCredential
 }
-public struct AgentLink: Equatable {
+public struct AgentLink: Codable, Equatable {
     public let subject: AgentSubject
     public let domain: String
     public let publicKey: String
@@ -69,7 +69,7 @@ public final class NativePolicyModel {
 
     public func mutate(_ operation: OwnerMutation, proposed: AgentLink, expectedRevision: Int?) throws {
         try locked {
-            guard validLink(proposed) else { throw SignerContractError.invalidRequest }
+            guard isValidAgentLink(proposed) else { throw SignerContractError.invalidRequest }
             let current = links[proposed.subject]
             guard current?.revision == expectedRevision else { throw SignerContractError.bindingChanged }
             switch operation {
@@ -99,12 +99,12 @@ public final class NativePolicyModel {
         try locked {
             guard isValidAgentSubject(subject),
                   schemaPropertyMatches(message, definition: "Prepare", property: "message"),
-                  liveTimestamp(timestamp, now: now),
+                  isLiveSignerTimestamp(timestamp, now: now),
                   expectedDomain == nil || schemaPropertyMatches(expectedDomain!, definition: "Prepare", property: "expectedDomain") else {
                 throw SignerContractError.invalidRequest
             }
             guard let link = links[subject] else { throw SignerContractError.unlinked }
-            guard validLink(link), !requester.isEmpty, expectedDomain == nil || expectedDomain == link.domain else {
+            guard isValidAgentLink(link), !requester.isEmpty, expectedDomain == nil || expectedDomain == link.domain else {
                 throw SignerContractError.unauthorized
             }
             // Reject malformed input before any queue change or owner prompt.
@@ -115,7 +115,7 @@ public final class NativePolicyModel {
             }
             let review = OwnerReview(operation: "sign-message", subject: subject, domain: link.domain, publicKey: link.publicKey,
                                      revision: link.revision, previousDomain: nil, previousPublicKey: nil, message: message, messageBytes: message.utf8.count,
-                                     visibleMessage: visible(message))
+                                     visibleMessage: visibleSignerMessage(message))
             guard try owner.reviewAndAuthenticate(review) else { throw SignerContractError.ownerDenied }
             let ready = ReadyMessage(pendingId: UUID().uuidString.replacingOccurrences(of: "-", with: "_"),
                                      subject: subject, domain: link.domain, timestamp: timestamp, bindingRevision: link.revision,
@@ -135,7 +135,7 @@ public final class NativePolicyModel {
             guard operation.requester == requester, operation.link.subject == subject else { throw SignerContractError.unauthorized }
             pending.removeValue(forKey: pendingId) // consume before every terminal outcome
             guard now < operation.ready.expiresAt else { throw SignerContractError.timeout }
-            guard liveTimestamp(operation.ready.timestamp, now: now) else { throw SignerContractError.timeout }
+            guard isLiveSignerTimestamp(operation.ready.timestamp, now: now) else { throw SignerContractError.timeout }
             guard links[subject] == operation.link else { throw SignerContractError.bindingChanged }
             count += 1
             return AuthorizedMessage(domain: operation.link.domain, canonical: operation.canonical,
@@ -154,14 +154,14 @@ public final class NativePolicyModel {
     }
 }
 
-private func liveTimestamp(_ timestamp: String, now: Int64) -> Bool {
+public func isLiveSignerTimestamp(_ timestamp: String, now: Int64) -> Bool {
     guard let signedAt = canonicalTimestampMilliseconds(timestamp) else { return false }
     let (delta, overflow) = signedAt.subtractingReportingOverflow(now)
     let skew = Int64(SignerWireSchema.metadata["maxClockSkewMs"] as! Int)
     return !overflow && delta >= -skew && delta <= skew
 }
 
-private func validLink(_ link: AgentLink) -> Bool {
+public func isValidAgentLink(_ link: AgentLink) -> Bool {
     guard isValidAgentSubject(link.subject),
           schemaPropertyMatches(link.domain, definition: "Prepare", property: "expectedDomain"),
           link.publicKey.utf8.count == 64,
@@ -171,7 +171,7 @@ private func validLink(_ link: AgentLink) -> Bool {
     return true
 }
 
-private func visible(_ value: String) -> String {
+public func visibleSignerMessage(_ value: String) -> String {
     value.unicodeScalars.map { scalar in
         if scalar.value < 0x20 || (0x7f...0x9f).contains(scalar.value) || scalar.value == 0x061c ||
            (0x2028...0x202e).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value) ||
@@ -190,7 +190,7 @@ public struct KeychainCustodyPolicy {
     public let publicReadRequiresUserPresence: Bool
     public let mutationRequiresReviewAndLAContext: Bool
     public init(teamID: String) throws {
-        guard teamID.range(of: "^[A-Z0-9]{10}$", options: .regularExpression) != nil else { throw SignerContractError.unauthorized }
+        guard matchesEntireSignerPattern(teamID, pattern: "^[A-Z0-9]{10}$") else { throw SignerContractError.unauthorized }
         let policy = SignerWireSchema.metadata["custody"] as! [String: Any]
         accessGroup = teamID + (policy["accessGroupSuffix"] as! String)
         dataProtectionKeychain = policy["dataProtectionKeychain"] as! Bool

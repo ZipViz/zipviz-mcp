@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "audience": "api.zipviz.ai",
+  "prefixes": {
+    "check": "ZipViz check v1",
+    "start": "ZipViz signup-start v1",
+    "cancel": "ZipViz signup-cancel v1"
+  },
+  "types": {
+    "check": "zipviz.check.response",
+    "start": "zipviz.signup.start",
+    "cancel": "zipviz.signup.cancel"
+  },
+  "fields": {
+    "check": [
+      "schema_version",
+      "type",
+      "domain",
+      "challenge",
+      "audience",
+      "signed_at_ms"
+    ],
+    "start": [
+      "schema_version",
+      "type",
+      "signup_id",
+      "public_key",
+      "audience",
+      "issued_at_ms",
+      "bound_digest"
+    ],
+    "cancel": [
+      "schema_version",
+      "type",
+      "signup_id",
+      "audience",
+      "nonce",
+      "issued_at_ms"
+    ]
+  },
+  "runtimes": [
+    "claude",
+    "codex",
+    "buzz",
+    "openclaw",
+    "hermes",
+    "other"
+  ],
+  "subjectIDPrefix": "ZipViz subject-id v1"
+}

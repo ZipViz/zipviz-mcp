@@ -766,6 +766,7 @@ function apply(ctx) {
       pending.add(stop);
       try {
         process = await ctx.host.spawn(artifacts[0].id, {
+          args: ["--stdio"],
           onStdout: (chunk) => channel.receive(chunk),
           // Defense in depth only. Native hardening/protected service principals
           // are the boundary, including environment inherited from login shells.

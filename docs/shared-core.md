@@ -28,16 +28,17 @@ The MCP server reuses the same canonical format and signature validator.
 ## Current build boundary
 
 This source build provides the portable core, a Buzz adapter, a second-adapter
-canary and native contract/unit tests. It does not provide an installable OS signer.
-The Buzz production manifest contains no invented helper paths or hashes. Signing
-returns an unavailable result until a matching pinned native host is released.
-Read-only tools do not require a helper, credentials or an agent binding.
+canary, native contract tests, and the Swift/AppKit SignerHost source.
+The production manifest contains no placeholder helper paths or hashes. Signing
+returns unavailable until a matching signed installed host is reviewed and pinned.
+Read-only tools require no helper, credentials or agent binding.
 
-The native Swift package is a contract and policy test library with fake storage
-and authentication ports. Passing its tests does not establish Keychain isolation,
-native consent UI security, buffer erasure, hardened runtime, protected installation
-or Linux principal separation. Those require the packaged-host integration tests
-below.
+The [native host](native-signer-host.md) implements protected state, Keychain
+provider binding and native consent. Fake-provider tests and an unsigned build
+do not establish live Keychain isolation, owner UI security, opaque framework
+buffer erasure, signed runtime authorization or protected installation. Those
+remain gates for the packaged-host GUI integration run. Linux principal
+separation remains a separate rollout.
 
 ## Agent and owner boundaries
 
@@ -65,7 +66,7 @@ protected binding revision and expiry and consumes the authorization once.
 Cancellation, stale membership, revision changes, expiry and replay must not
 produce a signature. A caller-provided approval flag is never authority.
 
-The native policy model checks canonical UTC millisecond timestamps against the
+The native host and reference policy check canonical UTC millisecond timestamps against the
 live clock within five minutes, limits messages to 1 MiB of UTF-8 and admits at
 most eight pending operations after sweeping expired entries. Link mutations
 validate the identity, public key and opaque credential reference before owner
@@ -118,7 +119,9 @@ npm run typecheck
 npm run build
 npm run check:buzz
 npm test
-swift test --package-path native/SignerContracts
+swift test --package-path native/SignerContracts --disable-keychain --disable-netrc
+swift test --package-path native/SignerHost --disable-keychain --disable-netrc
+node scripts/check-native-signer.mjs
 ```
 
 The native XCTest suite needs a full Xcode installation; the macOS CI job runs it

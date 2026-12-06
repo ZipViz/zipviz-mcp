@@ -117,7 +117,7 @@ describe('Buzz lazy native host adapter', () => {
     await h.sign();
     expect(h.runCommand).toHaveBeenCalledExactlyOnceWith('zipviz-platform');
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({
-      onStdout: expect.any(Function), env: expect.objectContaining({ NODE_OPTIONS: null, LD_PRELOAD: null }),
+      args: ["--stdio"], onStdout: expect.any(Function), env: expect.objectContaining({ NODE_OPTIONS: null, LD_PRELOAD: null }),
     }));
     expect(h.spawn.mock.calls[0][1]).not.toHaveProperty('agentCredential');
     expect(h.spawn.mock.calls[0][1]).not.toHaveProperty('secrets');
