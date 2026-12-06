@@ -815,25 +815,13 @@ function parseOwnerStatus(text, subject) {
   if (!exact2(link, OWNER_SETUP_CONTRACT.linkKeys) || !isValidVizDomain(link.viz_domain) || VIZ_DOMAIN_RE.exec(link.viz_domain)?.[0] !== link.viz_domain || typeof link.publicKey !== "string" || !/^[0-9a-f]{64}$/.test(link.publicKey) || link.publicKey.length !== 64 || !Number.isSafeInteger(link.bindingRevision) || link.bindingRevision < 1 || link.bindingRevision > OWNER_SETUP_CONTRACT.maxBindingRevision) throw new SetupFailure("unavailable");
   return { state: "linked", link: Object.freeze({ viz_domain: link.viz_domain, publicKey: link.publicKey, bindingRevision: link.bindingRevision }) };
 }
-async function inspectSignerInstallation(host, artifacts, options = {}) {
+async function selectSignerArtifact(host, artifacts, options = {}) {
   try {
     await eligible(options);
     if (!host.runCommand) return { state: "unavailable" };
-    const command = async (id) => {
-      await eligible(options);
-      const result = await host.runCommand(id);
-      await eligible(options);
-      return result;
-    };
-    const target = await command("zipviz-platform");
+    const target = await host.runCommand("zipviz-platform");
+    await eligible(options);
     if (typeof target !== "string" || bytes(target) > 128 || !["Darwin arm64", "Darwin x86_64"].includes(target.trim())) return { state: "unsupported" };
-    const installed = await command("zipviz-signer-installed");
-    if (installed === null) return { state: "missing" };
-    if (installed !== "") return { state: "unavailable" };
-    const runnable = await command("zipviz-signer-runnable");
-    if (runnable === null) return { state: "not-runnable" };
-    if (runnable !== "") return { state: "unavailable" };
-    if (await command("zipviz-signer-signature") !== "") return { state: "untrusted" };
     const expectedId = target.trim() === "Darwin arm64" ? "zipviz-signer-darwin-arm64" : "zipviz-signer-darwin-x64";
     const matching = artifacts.filter((item) => item.target === target.trim() && item.id === expectedId);
     if (matching.length !== 1 || artifacts.filter((item) => item.target === target.trim()).length !== 1) return { state: "release-unavailable" };
@@ -843,12 +831,35 @@ async function inspectSignerInstallation(host, artifacts, options = {}) {
     return failure(error);
   }
 }
+async function inspectSignerInstallation(host, options = {}) {
+  try {
+    await eligible(options);
+    if (!host.runCommand) return { state: "unavailable" };
+    const command = async (id) => {
+      await eligible(options);
+      const result = await host.runCommand(id);
+      await eligible(options);
+      return result;
+    };
+    const installed = await command("zipviz-signer-installed");
+    if (installed === null) return { state: "reported-missing" };
+    if (installed !== "") return { state: "unavailable" };
+    const runnable = await command("zipviz-signer-runnable");
+    if (runnable === null) return { state: "reported-not-runnable" };
+    if (runnable !== "") return { state: "unavailable" };
+    if (await command("zipviz-signer-signature") !== "") return { state: "signature-unconfirmed" };
+    return { state: "reported-present" };
+  } catch {
+    return { state: "unavailable" };
+  }
+}
 function createOwnerSetup(input) {
   const subject = Object.freeze({ ...input.subject });
   const controller = new AbortController();
   const stops = /* @__PURE__ */ new Set();
   const listeners = /* @__PURE__ */ new Set();
   let state = { state: "unchecked" };
+  let advice;
   let busy = false;
   const options = { signal: controller.signal, revalidate: input.revalidate };
   function publish(next) {
@@ -883,8 +894,13 @@ function createOwnerSetup(input) {
       if (!isAgentSubject(subject)) throw new SetupFailure("ineligible");
       if (action !== void 0) ownerLaunchArguments(subject, action);
       await eligible(options);
+      advice = void 0;
       publish({ state: action ? "opening" : "checking" });
-      const installation = await inspectSignerInstallation(input.host, input.artifacts, options);
+      const installation = await selectSignerArtifact(input.host, input.artifacts, options);
+      if (!action && (installation.state === "ready" || installation.state === "release-unavailable")) {
+        advice = await inspectSignerInstallation(input.host, options);
+        await eligible(options);
+      }
       if (installation.state !== "ready") return publish(installation);
       await eligible(options);
       const args = action ? ownerLaunchArguments(subject, action) : Object.freeze([OWNER_SETUP_CONTRACT.statusArgument, subject.platformId, subject.platformOwnerRef, subject.platformAgentRef]);
@@ -965,6 +981,7 @@ function createOwnerSetup(input) {
   }
   return {
     snapshot: () => state,
+    adviceSnapshot: () => advice,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -1025,7 +1042,7 @@ function apply(ctx) {
   const signer = {
     async signMessage(request, options) {
       if (!active || options.signal?.aborted || !define_ZIPVIZ_SIGNER_ARTIFACTS_default.length || !ctx.host.runCommand || !ctx.host.spawn) return unavailable();
-      const installation = await inspectSignerInstallation(ctx.host, define_ZIPVIZ_SIGNER_ARTIFACTS_default, {
+      const installation = await selectSignerArtifact(ctx.host, define_ZIPVIZ_SIGNER_ARTIFACTS_default, {
         signal: options.signal,
         revalidate: async () => active && (options.revalidate ? await options.revalidate() : true)
       });
@@ -1131,20 +1148,25 @@ function apply(ctx) {
       }, [holder]);
       const messages = {
         unchecked: "Check installation to set up this existing agent.",
-        checking: "Checking ZipVizSigner installation and public identity.",
-        opening: "Checking ZipVizSigner before opening owner review.",
+        checking: "Reading native public identity and advisory installation diagnostics.",
+        opening: "Selecting the pinned ZipVizSigner release before opening owner review.",
         "owner-open": "Continue in the native owner window. After closing it, check installation again to refresh the identity.",
-        missing: "Install the signed ZipVizSigner app to set up signing.",
-        "not-runnable": "ZipVizSigner is present but cannot run. Install the matching signed app.",
-        untrusted: "ZipVizSigner\u2019s signature or approved publisher could not be verified. Install the matching signed app.",
         unsupported: "Native ZipViz signing setup is unavailable on this platform. Public verification remains available.",
-        "release-unavailable": "The app signature is valid, but this plugin has no matching reviewed signer release enabled yet.",
+        "release-unavailable": "This plugin has no matching reviewed signer release enabled yet. Install the matching signed app when a release is available.",
         unavailable: "ZipVizSigner is unavailable or its store is locked. Check the app in macOS, then try again.",
         ineligible: "Setup is unavailable for this agent\u2019s current local membership. Reopen the agent when it is ready.",
         cancelled: "Setup was cancelled. Nothing is linked by opening this tab.",
         uninitialized: "ZipVizSigner is ready. Its native owner window will ask before initializing the store or creating a credential.",
         unlinked: "ZipVizSigner is ready. Choose how to link this existing agent.",
         linked: "This existing agent has a linked ZipViz identity on this device."
+      };
+      const advice = holder.current?.adviceSnapshot();
+      const adviceMessages = {
+        "reported-present": "Advisory checks report the app and requested signature requirement present.",
+        "reported-missing": "Advisory checks could not find the app. Use the official release page if installation is needed.",
+        "reported-not-runnable": "Advisory checks could not confirm that the app can run.",
+        "signature-unconfirmed": "Advisory checks could not confirm the requested signature and publisher requirement.",
+        unavailable: "Advisory installation checks were unavailable."
       };
       const busy = ["checking", "opening", "owner-open"].includes(state.state);
       const button = (label, action) => React.createElement(
@@ -1159,6 +1181,7 @@ function apply(ctx) {
         React.createElement("p", null, "Existing agent public reference: ", React.createElement("code", { style: { overflowWrap: "anywhere" } }, agent.pubkey)),
         React.createElement("p", null, privacy),
         React.createElement("p", { role: "status", "aria-live": "polite" }, messages[state.state]),
+        advice ? React.createElement("p", null, adviceMessages[advice.state], " These diagnostics can be spoofed. Signing uses only the reviewed app and its native security checks and approval.") : null,
         state.state === "linked" ? React.createElement(
           "div",
           null,

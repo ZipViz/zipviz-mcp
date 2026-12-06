@@ -7,7 +7,7 @@ and depends on the local `SignerContracts` package. It embeds no interpreter.
 | Layer | Responsibility |
 | --- | --- |
 | Pure TypeScript core | Public tools, verification, canonical message format, bounded signing client and owner setup orchestration |
-| Buzz adapter | Existing-agent subject resolution, tool/tab registration, fixed host wiring and cancellation |
+| Buzz adapter | Existing-agent subject resolution, tool/tab registration, declared host wiring and cancellation |
 | Generated contracts | The existing message-v1 bytes and owner-only check/signup format constants and vectors |
 | SignerHostCore | Protected links, revisions, pending operations, one-use state and owner coordination |
 | SignerHostMac | Verified runtime, Data Protection Keychain, native review/authentication and fixed-origin registry HTTPS |
@@ -59,10 +59,25 @@ The owner manager uses the existing platform ID, owner public reference and agen
 public reference. Display names and the selected Buzz community are not binding
 authority. It never creates a platform agent or changes its platform keys.
 
-The Buzz tab checks installation and the fixed Developer ID/Team requirement before
-starting the pinned executable. It can open the native manager with a frozen
-existing-agent subject and one of three action hints. A hint grants no authority
-and starts no enrollment, initialization or key creation:
+The Buzz tab offers advisory installation diagnostics through bare `test` and
+`codesign` host commands. Released Buzz resolves them through PATH, including
+user-writable directories; their results can be spoofed. The diagnostic requests
+Developer ID, `ai.zipviz.signer` and Team `WGUXMG2GU6`, but never establishes
+trust or gates signing, owner management or public native status.
+
+All actual launches instead select an exact reviewed `host.processes` artifact.
+Buzz checks its literal path and SHA-256 before execution without helper PATH
+resolution. `MacRuntimeGuard` and `MacInstallationVerifier` then validate the
+signed native runtime and protected installation before any Keychain access.
+The PATH-resolved, output-capped `uname` probe is a compatibility hint only:
+unknown targets or absent/ambiguous reviewed pins refuse selection, without trying
+an arbitrary helper. Positive advisory output cannot create a pin or authorize an
+operation; negative or unavailable advisory output cannot block an otherwise
+matching pinned native launch. Native consent and state checks remain authority.
+
+The tab can open the native manager with a frozen existing-agent subject and one
+of three action hints. A hint grants no authority and starts no enrollment,
+initialization or key creation:
 
 ```sh
 SIGNER_EXECUTABLE="/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer"

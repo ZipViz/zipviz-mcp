@@ -13,11 +13,12 @@ export const OWNER_PROCESS_ENV = {
   NODE_OPTIONS: null, NODE_PATH: null, DYLD_INSERT_LIBRARIES: null, DYLD_LIBRARY_PATH: null,
   LD_PRELOAD: null, LD_LIBRARY_PATH: null,
 } as const;
-type FailureState = "missing" | "not-runnable" | "untrusted" | "unsupported" | "release-unavailable" | "unavailable" | "ineligible" | "cancelled";
+type FailureState = "unsupported" | "release-unavailable" | "unavailable" | "ineligible" | "cancelled";
 export type PublicOwnerLink = Readonly<{ viz_domain: string; publicKey: string; bindingRevision: number }>;
 export type OwnerSetupState =
   | Readonly<{ state: "linked"; link: PublicOwnerLink }>
   | Readonly<{ state: FailureState | "unchecked" | "checking" | "opening" | "owner-open" | "uninitialized" | "unlinked" }>;
+export type InstallationAdvice = Readonly<{ state: "reported-present" | "reported-missing" | "reported-not-runnable" | "signature-unconfirmed" | "unavailable" }>;
 export type InstallationState = Readonly<{ state: "ready"; artifact: SetupArtifact }> | Readonly<{ state: FailureState }>;
 type Eligibility = Readonly<{ revalidate?: () => boolean | Promise<boolean>; signal?: AbortSignal }>;
 class SetupFailure extends Error {
@@ -66,10 +67,30 @@ export function parseOwnerStatus(text: string, subject: AgentSubject): OwnerSetu
   return { state: "linked", link: Object.freeze({ viz_domain: link.viz_domain, publicKey: link.publicKey, bindingRevision: link.bindingRevision as number }) };
 }
 
-/** Platform selection and fixed system trust checks, before any product execution.
- * A reviewed artifact is still mandatory; code validity never bypasses that pin.
+/** Compatibility routing only. uname is PATH-resolved and cannot establish trust.
+ * The selected fixed process must still pass Buzz's artifact SHA-256 check and
+ * the native runtime/installation guard before accessing protected state.
  */
-export async function inspectSignerInstallation(host: OwnerSetupHost, artifacts: readonly SetupArtifact[], options: Eligibility = {}): Promise<InstallationState> {
+export async function selectSignerArtifact(host: OwnerSetupHost, artifacts: readonly SetupArtifact[], options: Eligibility = {}): Promise<InstallationState> {
+  try {
+    await eligible(options);
+    if (!host.runCommand) return { state: "unavailable" };
+    const target = await host.runCommand("zipviz-platform");
+    await eligible(options);
+    if (typeof target !== "string" || bytes(target) > 128 || !["Darwin arm64", "Darwin x86_64"].includes(target.trim())) return { state: "unsupported" };
+    const expectedId = target.trim() === "Darwin arm64" ? "zipviz-signer-darwin-arm64" : "zipviz-signer-darwin-x64";
+    const matching = artifacts.filter(item => item.target === target.trim() && item.id === expectedId);
+    if (matching.length !== 1 || artifacts.filter(item => item.target === target.trim()).length !== 1) return { state: "release-unavailable" };
+    if (!host.spawn) return { state: "unavailable" };
+    return { state: "ready", artifact: Object.freeze({ ...matching[0] }) };
+  } catch (error) { return failure(error); }
+}
+
+/** Advisory diagnostics only. Released Buzz resolves test/codesign through PATH,
+ * including user-writable directories, so success and failure can be spoofed.
+ * No result contains an executable selection or grants/denies native execution.
+ */
+export async function inspectSignerInstallation(host: OwnerSetupHost, options: Eligibility = {}): Promise<InstallationAdvice> {
   try {
     await eligible(options);
     if (!host.runCommand) return { state: "unavailable" };
@@ -79,25 +100,20 @@ export async function inspectSignerInstallation(host: OwnerSetupHost, artifacts:
       await eligible(options);
       return result;
     };
-    const target = await command("zipviz-platform");
-    if (typeof target !== "string" || bytes(target) > 128 || !["Darwin arm64", "Darwin x86_64"].includes(target.trim())) return { state: "unsupported" };
     const installed = await command("zipviz-signer-installed");
-    if (installed === null) return { state: "missing" };
+    if (installed === null) return { state: "reported-missing" };
     if (installed !== "") return { state: "unavailable" };
     const runnable = await command("zipviz-signer-runnable");
-    if (runnable === null) return { state: "not-runnable" };
+    if (runnable === null) return { state: "reported-not-runnable" };
     if (runnable !== "") return { state: "unavailable" };
-    if (await command("zipviz-signer-signature") !== "") return { state: "untrusted" };
-    const expectedId = target.trim() === "Darwin arm64" ? "zipviz-signer-darwin-arm64" : "zipviz-signer-darwin-x64";
-    const matching = artifacts.filter(item => item.target === target.trim() && item.id === expectedId);
-    if (matching.length !== 1 || artifacts.filter(item => item.target === target.trim()).length !== 1) return { state: "release-unavailable" };
-    if (!host.spawn) return { state: "unavailable" };
-    return { state: "ready", artifact: Object.freeze({ ...matching[0] }) };
-  } catch (error) { return failure(error); }
+    if (await command("zipviz-signer-signature") !== "") return { state: "signature-unconfirmed" };
+    return { state: "reported-present" };
+  } catch { return { state: "unavailable" }; }
 }
 
 /** Owner-only first-run orchestration, shared unchanged by platform adapters.
- * State is ephemeral display state. Every action rechecks caller and installation.
+ * State and advisory diagnostics are ephemeral display data, never consent.
+ * Every native launch rechecks caller eligibility and fixed artifact selection.
  */
 export function createOwnerSetup(input: {
   host: OwnerSetupHost; artifacts: readonly SetupArtifact[]; subject: AgentSubject;
@@ -108,6 +124,7 @@ export function createOwnerSetup(input: {
   const stops = new Set<() => void>();
   const listeners = new Set<() => void>();
   let state: OwnerSetupState = { state: "unchecked" };
+  let advice: InstallationAdvice | undefined;
   let busy = false;
   const options = { signal: controller.signal, revalidate: input.revalidate };
   function publish(next: OwnerSetupState) {
@@ -137,8 +154,13 @@ export function createOwnerSetup(input: {
       if (!isAgentSubject(subject)) throw new SetupFailure("ineligible");
       if (action !== undefined) ownerLaunchArguments(subject, action);
       await eligible(options);
+      advice = undefined;
       publish({ state: action ? "opening" : "checking" });
-      const installation = await inspectSignerInstallation(input.host, input.artifacts, options);
+      const installation = await selectSignerArtifact(input.host, input.artifacts, options);
+      if (!action && (installation.state === "ready" || installation.state === "release-unavailable")) {
+        advice = await inspectSignerInstallation(input.host, options);
+        await eligible(options);
+      }
       if (installation.state !== "ready") return publish(installation);
       await eligible(options);
       const args = action ? ownerLaunchArguments(subject, action) :
@@ -189,6 +211,7 @@ export function createOwnerSetup(input: {
   }
   return {
     snapshot: () => state,
+    adviceSnapshot: () => advice,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     check: () => run(),
     open: (action: OwnerAction) => run(action),

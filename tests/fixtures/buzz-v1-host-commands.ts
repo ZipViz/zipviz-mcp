@@ -5,18 +5,18 @@
 type Row = Record<string, unknown>;
 const row = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value);
 const bytes = (value: string) => new TextEncoder().encode(value).byteLength;
-const validId = (id: unknown) => typeof id === 'string' && /^[a-z][a-z0-9.-]{0,79}$/.test(id) &&
+const validId = (id: unknown) => typeof id === 'string' && id.length >= 1 && id.length <= 80 && /^[a-z]/.test(id) && !/[^a-z0-9.-]/.test(id) &&
   id.split(/[.-]/).every(segment => segment.length > 0);
-const validHash = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) && value.length === 64;
+const validHash = (value: unknown) => typeof value === 'string' && value.length === 64 && !/[^a-f0-9]/.test(value);
 function validArtifact(value: unknown): boolean {
   if (!row(value) || Object.keys(value).some(key => !['path','sha256','siblings'].includes(key)) ||
       typeof value.path !== 'string' || !(value.path.startsWith('/') || value.path.startsWith('~/')) ||
       bytes(value.path) > 4096 || value.path.includes('\0') || !validHash(value.sha256)) return false;
-  const siblings = value.siblings ?? [];
+  const siblings = value.siblings === undefined ? [] : value.siblings;
   if (!Array.isArray(siblings) || siblings.length > 16) return false;
   const names = new Set();
   return siblings.every(sibling => row(sibling) && Object.keys(sibling).every(key => ['name','sha256'].includes(key)) &&
-    typeof sibling.name === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(sibling.name) &&
+    typeof sibling.name === 'string' && sibling.name.length >= 1 && sibling.name.length <= 80 && !/[^A-Za-z0-9._-]/.test(sibling.name) &&
     sibling.name !== '.' && sibling.name !== '..' && validHash(sibling.sha256) && !names.has(sibling.name) && !!names.add(sibling.name));
 }
 export function validateBuzzV1HostCommands(commands: unknown): void {
@@ -30,7 +30,7 @@ export function validateBuzzV1HostCommands(commands: unknown): void {
     const id = command.id as string;
     const limit = (value: unknown, max: number) => value === undefined || value === null ||
       typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= max;
-    if (ids.has(id) || typeof command.program !== 'string' || !/^[A-Za-z0-9._-]{1,80}$/.test(command.program) ||
+    if (ids.has(id) || typeof command.program !== 'string' || command.program.length < 1 || command.program.length > 80 || /[^A-Za-z0-9._-]/.test(command.program) ||
         !Array.isArray(command.args) || command.args.length > 16 ||
         !command.args.every(arg => typeof arg === 'string' && bytes(arg) <= 1024 && !arg.includes('\0')) ||
         !limit(command.maxInputBytes, 65536) || !limit(command.maxOutputBytes, 1048576) ||

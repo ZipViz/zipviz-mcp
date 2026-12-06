@@ -40,7 +40,7 @@ describe('second owner setup adapter canary', () => {
       artifacts: [{ id: 'zipviz-signer-darwin-arm64', target: 'Darwin arm64' }] });
     expect((await controller.open(action)).state).toBe('owner-open');
     expect(spawn.mock.calls[0][1].args).toEqual(['--owner-agent', 'canary', 'owner-public', 'agent-public', action]);
-    expect(runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform','zipviz-signer-installed','zipviz-signer-runnable','zipviz-signer-signature']);
+    expect(runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
     controller.dispose(); expect(kill).toHaveBeenCalledOnce();
   });
 });

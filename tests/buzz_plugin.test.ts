@@ -11,7 +11,7 @@ const args = { domain, message: 'Original message 🦊', timestamp: '2026-12-04T
 const reputation = { entropy_score: 0.7, z_score: 0.2, drift_detected: false, calibration_stage: 'full' };
 const success = { verified: true, identity: domain, signing_version: 1, freshness_checked: true, blue_tick: true, reputation };
 function response(body: unknown, status = 200) { return { status, headers: {}, body: JSON.stringify(body) }; }
-function host(replies: any[] = [], route = { relay: local.relay, origin: 'https://background.example' }) {
+function host(replies: any[] = [], route = { relay: local.relay, origin: 'https://background.example' }, hostPorts: Record<string, unknown> = {}) {
   const tools = new Map<string, any>();
   const instructions: any[] = [];
   const request = vi.fn(async () => {
@@ -20,7 +20,7 @@ function host(replies: any[] = [], route = { relay: local.relay, origin: 'https:
     if (!next) throw new Error('Unexpected request');
     return next;
   });
-  apply({ host: { request }, react: { createElement() { return null; } }, effect(start: any) { start(); }, agents: {
+  apply({ host: { request, ...hostPorts }, react: { createElement() { return null; } }, effect(start: any) { start(); }, agents: {
     registerTab() {}, snapshot() { return { status: 'ready', running: [{ ...local, relay: route.relay }] }; }, memberships() { return [{ key: local.key, origin: route.origin, connected: true }]; },
     addTool(tool: any) { expect(tools.has(tool.name)).toBe(false); tools.set(tool.name, tool); },
     addInstructions(value: any) { instructions.push(value); },
@@ -37,6 +37,14 @@ describe('Buzz distributed plugin with a fake host', () => {
     const h = host();
     expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'exact' }))).toMatchObject({ error: 'E_SIGNER_UNAVAILABLE' });
     expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it('never starts an unpinned production signer even if every advisory would report success', async () => {
+    const runCommand = vi.fn(async (id: string) => id === 'zipviz-platform' ? 'Darwin arm64' : '');
+    const spawn = vi.fn(async () => { throw new Error('Unpinned executable must never start'); });
+    const h = host([], undefined, { runCommand, spawn });
+    expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'Exact fixture' })).error).toBe('E_SIGNER_UNAVAILABLE');
+    expect(spawn).not.toHaveBeenCalled(); expect(runCommand).not.toHaveBeenCalled();
   });
 
   it.each([

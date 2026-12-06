@@ -45,7 +45,7 @@ agent-creation, hook or collector grants.
 2. In Settings → Plugins → Manage plugins → Add → Add from Git, use
    `https://github.com/ZipViz/zipviz-mcp`.
 3. Choose the reviewed branch/tag and folder `integrations/buzz`, then Find.
-4. Review ZipViz's API origin and fixed commands, then confirm. An update adding
+4. Review ZipViz's API origin and declared commands, then confirm. An update adding
    process grants needs explicit owner approval through Settings; reload cannot
    apply a changed host grant.
 5. Verify the five tools with `plugin_status`. Try public lookup and exact-message
@@ -61,19 +61,35 @@ installation infers links or changes agent keys or accounts.
 The existing agent's ZipViz tab offers an owner-initiated installation check.
 Opening the tab or enabling the plugin does not authenticate or read a seed.
 
-On macOS, the shared setup core requests fixed host commands to check the
-canonical bundle and executable, then verify the complete code signature before
-any signer executable is started. The requirement names Developer ID,
-`ai.zipviz.signer` and **Team `WGUXMG2GU6`**. A missing app, non-executable target,
-failed signature/Team check, unsupported target, missing reviewed pin or failed
-native startup is reported separately from a usable installed signer. No
-unverified helper is executed to ask whether it is trustworthy.
+On macOS, installation diagnostics run the declared bare commands `test` and
+`codesign`. Released Buzz requires bare program names and resolves them through
+its command PATH, including user-writable directories ahead of system tools.
+**These checks are advisory and can be spoofed.** The signature diagnostic asks
+for Developer ID, `ai.zipviz.signer` and **Team `WGUXMG2GU6`**, but its output
+cannot prove publisher trust, authorize signing, select an executable or prevent
+a matching pinned app from starting. Missing/failed diagnostic results guide
+installation or troubleshooting only.
+
+Every actual helper launch—message signing, owner management and public native
+status—uses a reviewed `host.processes` artifact with a literal path and
+SHA-256. Buzz verifies those bytes before execution without a PATH search for the
+helper. The app then validates its own signature, Hardened Runtime, exact
+entitlements and protected installation through `MacRuntimeGuard` and
+`MacInstallationVerifier` before touching Keychain. Native review and owner
+authentication remain required for every signing or state mutation. Advisory
+success is never a substitute for these checks; diagnostic failure does not gate
+them.
+
+The capped `uname -sm` command is also PATH-resolved. It supplies only a
+compatibility hint for exact supported-target/catalog selection, never identity,
+permission or signature authority. An unknown target or absent/ambiguous reviewed
+pin gives no executable route; the plugin tries no arbitrary helper or fallback.
 
 If installation is needed, the owner follows the
 [official release page](https://github.com/ZipViz/zipviz-mcp/releases), selects a
 reviewed signed/notarized release matching the plugin's artifact pin, and
 explicitly installs it through the reviewed installer procedure. There is no
-automatic download, permission repair, unsigned fallback, PATH search or app
+automatic download, permission repair, unsigned fallback, helper PATH search or app
 replacement. If no matching release has been published, setup stays unavailable.
 
 The protected canonical location is:
@@ -141,7 +157,7 @@ npm test
 
 `plugin-source.ts` imports only the shared core facade. The adapter supplies Buzz
 registration, host calls, lifecycle, membership resolution and UI. The core owns
-setup state, public contracts, parsing, trust policy, verification and signing
+setup state, public contracts, parsing, advisory diagnostics, artifact routing, verification and signing
 transport. A second thin adapter exercises the same setup core unchanged.
 
 `contracts/owner-setup.json` generates shared TypeScript and Swift owner contract

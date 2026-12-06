@@ -1,7 +1,7 @@
 // Buzz API v1 adapter. Shared behavior and protocol validation live in the core.
 import {
   createZipVizCore, ZIPVIZ_TOOLS, VERIFY_PEER_INSTRUCTIONS,
-  createSignerClient, createJsonLineChannel, createOwnerSetup, inspectSignerInstallation, OWNER_SETUP_CONTRACT,
+  createSignerClient, createJsonLineChannel, createOwnerSetup, selectSignerArtifact, OWNER_SETUP_CONTRACT,
   type OwnerSetupState,
   type AgentSubject, type SignerPort,
 } from '../../src/core/index.js';
@@ -90,7 +90,7 @@ export function apply(ctx: Context): void {
   const signer: SignerPort = {
     async signMessage(request, options) {
       if (!active || options.signal?.aborted || !__ZIPVIZ_SIGNER_ARTIFACTS__.length || !ctx.host.runCommand || !ctx.host.spawn) return unavailable();
-      const installation = await inspectSignerInstallation(ctx.host, __ZIPVIZ_SIGNER_ARTIFACTS__, {
+      const installation = await selectSignerArtifact(ctx.host, __ZIPVIZ_SIGNER_ARTIFACTS__, {
         signal: options.signal,
         revalidate: async () => active && (options.revalidate ? await options.revalidate() : true),
       });
@@ -186,20 +186,25 @@ export function apply(ctx: Context): void {
       }, [holder]);
       const messages: Record<OwnerSetupState['state'], string> = {
         unchecked: 'Check installation to set up this existing agent.',
-        checking: 'Checking ZipVizSigner installation and public identity.',
-        opening: 'Checking ZipVizSigner before opening owner review.',
+        checking: 'Reading native public identity and advisory installation diagnostics.',
+        opening: 'Selecting the pinned ZipVizSigner release before opening owner review.',
         'owner-open': 'Continue in the native owner window. After closing it, check installation again to refresh the identity.',
-        missing: 'Install the signed ZipVizSigner app to set up signing.',
-        'not-runnable': 'ZipVizSigner is present but cannot run. Install the matching signed app.',
-        untrusted: 'ZipVizSigner’s signature or approved publisher could not be verified. Install the matching signed app.',
         unsupported: 'Native ZipViz signing setup is unavailable on this platform. Public verification remains available.',
-        'release-unavailable': 'The app signature is valid, but this plugin has no matching reviewed signer release enabled yet.',
+        'release-unavailable': 'This plugin has no matching reviewed signer release enabled yet. Install the matching signed app when a release is available.',
         unavailable: 'ZipVizSigner is unavailable or its store is locked. Check the app in macOS, then try again.',
         ineligible: 'Setup is unavailable for this agent’s current local membership. Reopen the agent when it is ready.',
         cancelled: 'Setup was cancelled. Nothing is linked by opening this tab.',
         uninitialized: 'ZipVizSigner is ready. Its native owner window will ask before initializing the store or creating a credential.',
         unlinked: 'ZipVizSigner is ready. Choose how to link this existing agent.',
         linked: 'This existing agent has a linked ZipViz identity on this device.',
+      };
+      const advice = holder.current?.adviceSnapshot();
+      const adviceMessages = {
+        'reported-present': 'Advisory checks report the app and requested signature requirement present.',
+        'reported-missing': 'Advisory checks could not find the app. Use the official release page if installation is needed.',
+        'reported-not-runnable': 'Advisory checks could not confirm that the app can run.',
+        'signature-unconfirmed': 'Advisory checks could not confirm the requested signature and publisher requirement.',
+        unavailable: 'Advisory installation checks were unavailable.',
       };
       const busy = ['checking', 'opening', 'owner-open'].includes(state.state);
       const button = (label: string, action: () => Promise<unknown>) => React.createElement('button',
@@ -209,6 +214,7 @@ export function apply(ctx: Context): void {
         React.createElement('p', null, 'Existing agent public reference: ', React.createElement('code', { style: { overflowWrap: 'anywhere' } }, agent.pubkey)),
         React.createElement('p', null, privacy),
         React.createElement('p', { role: 'status', 'aria-live': 'polite' }, messages[state.state]),
+        advice ? React.createElement('p', null, adviceMessages[advice.state], ' These diagnostics can be spoofed. Signing uses only the reviewed app and its native security checks and approval.') : null,
         state.state === 'linked' ? React.createElement('div', null,
           React.createElement('p', null, 'Linked identity: ', state.link.viz_domain),
           React.createElement('p', null, 'Public key fingerprint: ', React.createElement('code', { style: { overflowWrap: 'anywhere' } }, state.link.publicKey))) : null,

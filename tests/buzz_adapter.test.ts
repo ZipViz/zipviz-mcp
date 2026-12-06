@@ -90,7 +90,7 @@ describe('Buzz lazy native host adapter', () => {
   ])('normalizes released secure relay origins %s / %s', async (relay, memberOrigin) => {
     const h = fakeHost({ rows: [{ ...local, relay }], memberships: [{ key: local.key, origin: memberOrigin, connected: true }] });
     await h.sign();
-    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({ onStdout: expect.any(Function) }));
   });
 
@@ -124,7 +124,7 @@ describe('Buzz lazy native host adapter', () => {
   it('resolves a background membership without selected-community lookup', async () => {
     const h = fakeHost();
     await h.sign();
-    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({
       args: ["--stdio"], onStdout: expect.any(Function), env: expect.objectContaining({ NODE_OPTIONS: null, LD_PRELOAD: null }),
     }));

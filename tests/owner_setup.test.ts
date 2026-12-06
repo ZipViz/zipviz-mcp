@@ -75,7 +75,7 @@ describe('portable owner first-run setup', () => {
     expect((await h.setup.check()).state).toBe('unsupported');
     expect(h.host.trace).toEqual(['zipviz-platform']); h.setup.dispose();
   });
-  it('checks installed signature but never starts an app without a reviewed artifact pin', async () => {
+  it('never treats successful advisory reports as authority to start an unpinned app', async () => {
     const h = setup(fake(), { artifacts: [] });
     expect((await h.setup.check()).state).toBe('release-unavailable');
     expect(h.host.trace).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
@@ -98,7 +98,7 @@ describe('portable owner first-run setup', () => {
     expect(call[1]).not.toHaveProperty('envAgent');
     h.setup.dispose(); expect(h.host.kill).toHaveBeenCalledOnce();
   });
-  it('reports failure if the verified owner app exits unsuccessfully instead of claiming a window opened', async () => {
+  it('reports failure if the pinned owner app exits unsuccessfully instead of claiming a window opened', async () => {
     const host = fake();
     host.spawn.mockImplementation(async () => ({ kill: host.kill, write: vi.fn(), exited: Promise.resolve(2) }));
     const h = setup(host); await h.setup.open('link'); await Promise.resolve(); await Promise.resolve();
