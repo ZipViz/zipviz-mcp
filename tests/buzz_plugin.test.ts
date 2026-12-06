@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { validateRemoteSuccess, validateRemoteFailure, VERIFY_FAILURE_CODES_BY_STATUS } from '../src/lib/verify-contract.js';
 import { explainVerification } from '../src/tools/explain_verification.js';
+import { validateBuzzV1HostCommands } from './fixtures/buzz-v1-host-commands.js';
 import { apply, inject } from '../integrations/buzz/plugin.js';
 
 const domain = 'ticki.adkgo.viz';
@@ -74,6 +75,11 @@ describe('Buzz distributed plugin with a fake host', () => {
     // https://github.com/block/buzz-app/blob/v1.0.11/crates/plugin-manager/src/lib.rs#L35-L48
     const acceptedKeys = new Set(['id', 'name', 'apiVersion', 'description', 'updates', 'discovery', 'host']);
     expect(Object.keys(manifest).filter(key => !acceptedKeys.has(key))).toEqual([]);
+  });
+
+  it('passes released Buzz v1.0.11 HostCommand and valid_program validation', async () => {
+    const manifest = JSON.parse(await readFile(new URL('../integrations/buzz/manifest.json', import.meta.url), 'utf8'));
+    expect(() => validateBuzzV1HostCommands(manifest.host.commands)).not.toThrow();
   });
 
   it('declares the fixed HTTPS origin, capped lazy probe and unified tools', async () => {
