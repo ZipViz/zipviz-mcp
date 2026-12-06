@@ -1085,7 +1085,7 @@ function apply(ctx) {
   ctx.agents.registerTab({
     id: "identity",
     title: "ZipViz",
-    when: (agent) => agent.place === "here" && !agent.deleting && !agent.unfinished,
+    when: (agent) => agent.place === "here" && !agent.deleting && !agent.unfinished && !agent.executionBinding,
     component: function OwnerIdentity({ agent }) {
       const React = ctx.react;
       const intro = "ZipViz links an existing agent to an identity its owner holds. A link applies across this agent\u2019s communities on this device.";
