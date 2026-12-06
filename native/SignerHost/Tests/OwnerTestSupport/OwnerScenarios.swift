@@ -152,12 +152,14 @@ private func checkedBody() throws -> [String: Any] {
             "signature_valid": true, "challenge": ownerChallenge, "signed_at": timestamp, "verified_at": timestamp]
 }
 // Reuse the existing public signup fixture; the signup wire format issues only .z.viz.
-private func pendingReceipt(_ domain: String = "fixture-agent.z.viz") -> [String: Any] {
+// The existing public fixture name plus a synthetic server allocation suffix.
+private let allocatedFixtureDomain = "fixture-agent-1234.z.viz"
+private func pendingReceipt(_ domain: String = allocatedFixtureDomain) -> [String: Any] {
     ["schema_version": "1.0", "signup_id": ownerID, "state": "pending", "proposed_domain": domain,
      "user_code": "BCDF-GHJK", "approval_url": "https://zipviz.ai/approve/BCDF-GHJK",
      "expires_at_ms": ownerNow + 600000, "poll_interval_ms": 5000]
 }
-private func signupLive(_ domain: String = "fixture-agent.z.viz") throws -> [String: Any] {
+private func signupLive(_ domain: String = allocatedFixtureDomain) throws -> [String: Any] {
     ["schema_version": "1.0", "signup_id": ownerID, "state": "live", "domain": domain, "public_key": ownerKey,
      "incarnation": ownerIncarnation, "subject_agent_id": try OwnerProofCodec.subjectID(domain: domain, incarnation: ownerIncarnation),
      "live_at_ms": ownerNow]
@@ -217,17 +219,18 @@ private enum RegistryOwnerFlowScenarios {
     }
 
     @MainActor static func testRegisterExistingAgentUsesSameCredentialAndNativeApprovalThenLiveBinding() async throws {
-        let http = FakeRegistryHTTP([try response(pendingReceipt()), try response(signupLive()), try response(liveBody("fixture-agent.z.viz"))])
+        let http = FakeRegistryHTTP([try response(pendingReceipt()), try response(signupLive()), try response(liveBody(allocatedFixtureDomain))])
         let signer = FakeOwnerSeedSigner()
         let approval = FakeApproval()
         let registry = NativeRegistryOwner(http: http, signer: signer, clock: { ownerNow }, approval: approval, wait: { _ in })
         let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: ownerLink("fixture-agent.z.viz"), expectedRevision: nil,
             registrationDetails: OwnerRegistrationDetails(name: "fixture-agent", ownerEmail: " Owner@Example.org ", runtime: "buzz"))
         let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+        try ownerEqual(prepared.review.domain, nil, "A requested signup name is not an allocated identity")
         try ownerTrue(prepared.review.message?.contains("owner@example.org") == true)
         try ownerTrue(prepared.review.message?.contains("fixture-agent") == true)
         let identity = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket())
-        try ownerEqual(identity.domain, "fixture-agent.z.viz")
+        try ownerEqual(identity.domain, allocatedFixtureDomain)
         try ownerEqual(identity.publicKey, ownerKey)
         try ownerEqual(approval.values.count, 1)
         try ownerEqual(approval.values[0].approvalURL.absoluteString, "https://zipviz.ai/approve/BCDF-GHJK")
@@ -245,12 +248,12 @@ private enum RegistryOwnerFlowScenarios {
         let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
         do { _ = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket()); throw OwnerScenarioFailure.assertion("wrong approval origin") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
 
-        let recoverHTTP = FakeRegistryHTTP([try response(signupLive()), try response(liveBody("fixture-agent.z.viz"))])
+        let recoverHTTP = FakeRegistryHTTP([try response(signupLive()), try response(liveBody(allocatedFixtureDomain))])
         let recover = NativeRegistryOwner(http: recoverHTTP, signer: signer, clock: { ownerNow })
         let retained = ProtectedOwnerOperation(id: ownerID, sessionID: "old-session", operation: .register, subject: ownerSubject,
             proposed: ownerLink("fixture-agent.z.viz"), previous: nil, expiresAt: ownerNow - 1, credentialRef: "existing-keychain-reference")
         let result = try await recover.recoverMutation(retained, authorization: FakeOwnerTicket())
-        try ownerEqual(result.domain, "fixture-agent.z.viz")
+        try ownerEqual(result.domain, allocatedFixtureDomain)
         try ownerEqual(recoverHTTP.requests.map(\.method), [.get, .get])
         try ownerEqual(signer.calls, 1) // Only the original request signed.
     }
