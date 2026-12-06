@@ -11,6 +11,8 @@ function generate(catalog: unknown) {
   const folder = mkdtempSync(join(tmpdir(), 'zipviz-catalog-test-'));
   try {
     mkdirSync(join(folder, 'scripts'));
+    mkdirSync(join(folder, 'contracts'));
+    cpSync('contracts/owner-setup.json', join(folder, 'contracts/owner-setup.json'));
     mkdirSync(join(folder, 'integrations/buzz'), { recursive: true });
     writeFileSync(join(folder, 'scripts/build-buzz-plugin.mjs'), readFileSync('scripts/build-buzz-plugin.mjs'));
     writeFileSync(join(folder, 'integrations/buzz/signer-artifacts.json'), JSON.stringify(catalog));
@@ -26,7 +28,10 @@ describe('Buzz reviewed artifact catalog generator', () => {
   it('does not manufacture a process grant for an empty catalog', () => {
     const result = generate([]);
     expect(result.manifest.host).not.toHaveProperty('processes');
-    expect(result.manifest.host.commands).toEqual([{ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 }]);
+    expect(result.manifest.host.commands.map((command: any) => command.id)).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
+    expect(result.manifest.host.commands[0]).toEqual({ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 });
+    expect(result.manifest.host.commands.slice(1).every((command: any) => command.program.startsWith('/usr/bin/') && command.maxOutputBytes === 128)).toBe(true);
+    expect(result.manifest.host.commands[3].args).toContain('-R=anchor apple generic and identifier \"ai.zipviz.signer\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"WGUXMG2GU6\"');
   });
   it('pairs each exact target with a literal pin without conditional manifest fields', () => {
     const result = generate([mac]);
@@ -50,6 +55,8 @@ describe('Buzz reviewed artifact catalog generator', () => {
     const folder = mkdtempSync(join(tmpdir(), 'zipviz-input-allowlist-test-'));
     try {
       mkdirSync(join(folder, 'scripts'));
+    mkdirSync(join(folder, 'contracts'));
+    cpSync('contracts/owner-setup.json', join(folder, 'contracts/owner-setup.json'));
       mkdirSync(join(folder, 'integrations/buzz'), { recursive: true });
       writeFileSync(join(folder, 'scripts/build-buzz-plugin.mjs'), readFileSync('scripts/build-buzz-plugin.mjs'));
       cpSync('src', join(folder, 'src'), { recursive: true });

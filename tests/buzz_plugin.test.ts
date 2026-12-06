@@ -80,7 +80,10 @@ describe('Buzz distributed plugin with a fake host', () => {
     const manifest = JSON.parse(await readFile(new URL('../integrations/buzz/manifest.json', import.meta.url), 'utf8'));
     expect(manifest.apiVersion).toBe(1);
     expect(manifest.id).toBe('zipviz');
-    expect(manifest.host).toEqual({ networkOrigins: ['https://api.zipviz.ai'], commands: [{ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 }] });
+    expect(manifest.host.networkOrigins).toEqual(['https://api.zipviz.ai']);
+    expect(manifest.host.commands.map((command: any) => command.id)).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
+    expect(manifest.host).not.toHaveProperty('processes');
+    expect(manifest.host.commands[0]).toEqual({ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 });
     expect(inject).toEqual(['agents', 'host', 'react']);
     const h = host();
     expect([...h.tools.keys()]).toEqual(['zipviz_lookup', 'zipviz_verify', 'zipviz_explain_verification', 'zipviz_status', 'zipviz_sign_message']);
