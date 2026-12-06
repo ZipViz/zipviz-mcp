@@ -6,12 +6,12 @@ and depends on the local `SignerContracts` package. It embeds no interpreter.
 
 | Layer | Responsibility |
 | --- | --- |
-| Pure TypeScript core | Public tools, verification, canonical message format, bounded signing client |
-| Buzz adapter | Existing-agent subject resolution, tool registration, host transport and cancellation |
+| Pure TypeScript core | Public tools, verification, canonical message format, bounded signing client and owner setup orchestration |
+| Buzz adapter | Existing-agent subject resolution, tool/tab registration, fixed host wiring and cancellation |
 | Generated contracts | The existing message-v1 bytes and owner-only check/signup format constants and vectors |
 | SignerHostCore | Protected links, revisions, pending operations, one-use state and owner coordination |
 | SignerHostMac | Verified runtime, Data Protection Keychain, native review/authentication and fixed-origin registry HTTPS |
-| ZipVizSigner | AppKit owner manager by default; closed JSONL agent plane with `--stdio` |
+| ZipVizSigner | AppKit owner manager; scoped owner launch/public status; closed JSONL agent plane with `--stdio` |
 
 The production Buzz catalog remains empty until a signed installed artifact has
 been reviewed and pinned. Compiling this source does not enable signing or create
@@ -58,6 +58,33 @@ nonexportability or Secure Enclave Ed25519.
 The owner manager uses the existing platform ID, owner public reference and agent
 public reference. Display names and the selected Buzz community are not binding
 authority. It never creates a platform agent or changes its platform keys.
+
+The Buzz tab checks installation and the fixed Developer ID/Team requirement before
+starting the pinned executable. It can open the native manager with a frozen
+existing-agent subject and one of three action hints. A hint grants no authority
+and starts no enrollment, initialization or key creation:
+
+```sh
+SIGNER_EXECUTABLE="/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer"
+"$SIGNER_EXECUTABLE" --owner-agent buzz "$OWNER_PUBLIC_REF" "$AGENT_PUBLIC_REF" link
+"$SIGNER_EXECUTABLE" --owner-agent buzz "$OWNER_PUBLIC_REF" "$AGENT_PUBLIC_REF" register
+"$SIGNER_EXECUTABLE" --owner-agent buzz "$OWNER_PUBLIC_REF" "$AGENT_PUBLIC_REF" choose
+```
+
+These examples name the installed reviewed executable, not a PATH fallback used
+by Buzz. The native parser and runtime guard use the same closed argument
+contract. Public subject fields are frozen for a scoped launch. The owner must
+explicitly choose an existing credential; a refresh cannot silently switch it to
+another credential. All actual operations still use native review/authentication.
+
+`--owner-status buzz "$OWNER_PUBLIC_REF" "$AGENT_PUBLIC_REF"` is a separate
+one-shot owner display path. It validates the runtime, reads the protected ledger
+and returns only the requested subject and its public link (identity, public key,
+revision). It performs no writes, authentication, seed reads or network requests.
+A genuinely absent ledger is uninitialized; unreadable or invalid state is an
+error. This path exits before constructing GUI, consent or registry services.
+`contracts/owner-setup.json` is the shared source of the TypeScript/Swift setup
+contract. These owner arguments add no management RPC to agent stdio.
 
 - **Link:** choose an existing ZipViz credential, enter the held identity, review
   the association, authenticate, and prove ownership directly to the registry.
@@ -121,6 +148,7 @@ swift test --package-path native/SignerContracts --disable-keychain --disable-ne
 swift test --package-path native/SignerHost --disable-keychain --disable-netrc
 node scripts/generate-signer-contracts.mjs --check
 node scripts/generate-owner-proof-contracts.mjs --check
+node scripts/generate-owner-setup-contracts.mjs --check
 node scripts/check-native-signer.mjs
 ```
 
