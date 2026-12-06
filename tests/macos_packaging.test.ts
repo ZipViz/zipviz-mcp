@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile, chmod } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile, chmod, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -38,7 +38,7 @@ function macho(cpu = 0x0100000c, signed = false) {
 }
 describe("macOS packaging preparation", () => {
   let dir: string, executable: string, bundle: string, provisioningProfile: string;
-  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), "zipviz-package-")); await chmod(dir, 0o700); executable = join(dir, "native-host"); bundle = join(dir, "ZipVizSigner.app"); provisioningProfile = join(dir, "distribution.provisionprofile"); await writeFile(executable, macho(), { mode: 0o755 }); await writeFile(provisioningProfile, "synthetic profile", { mode: 0o644 }); });
+  beforeEach(async () => { dir = await mkdtemp(join(await realpath(tmpdir()), "zipviz-package-")); await chmod(dir, 0o700); executable = join(dir, "native-host"); bundle = join(dir, "ZipVizSigner.app"); provisioningProfile = join(dir, "distribution.provisionprofile"); await writeFile(executable, macho(), { mode: 0o755 }); await writeFile(provisioningProfile, "synthetic profile", { mode: 0o644 }); });
   afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
   const options = () => ({ executable, output: bundle, version, teamId, arch: "arm64" });
   const context = (run: any) => ({ run, platform: "darwin", env: {}, now: () => Date.parse("2026-12-06T00:00:00Z") });
