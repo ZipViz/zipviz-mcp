@@ -66,7 +66,10 @@ authority. It never creates a platform agent or changes its platform keys.
   allocates the actual identity; the host does not guess it from the requested
   name. It retains that result and requires fresh native review/authentication
   for the actual agent/identity/key association before linking. Creating an
-  additional credential is a separate explicit owner action.
+  additional credential is a separate explicit owner action. The enrollment
+  authorization and review panel end after submission, before the browser
+  approval wait. Approval panels are dismissed on success, timeout, cancellation
+  and error; binding uses its own fresh authorization deadline.
 - **Unlink, rebind and revoke:** review the affected association and authenticate.
   Revisions advance and stale pending approvals are invalidated. Existing keys
   are retained.
