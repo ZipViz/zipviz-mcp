@@ -40,4 +40,14 @@ final class RuntimeGuardTests: XCTestCase {
             XCTAssertThrowsError(try MacRuntimeGuard(reader: reader).validate())
         }
     }
+    func testNetworkDiagnosticAndProxyEnvironmentCannotExposeOwnerProofs() throws {
+        for key in ["CFNETWORK_DIAGNOSTICS", "CFNetwork_HTTP_TRACE", "NSURLSessionDebugLogLevel",
+                    "NSURLSESSION_DIAGNOSTICS", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+                    "http_proxy", "https_proxy", "all_proxy", "no_proxy"] {
+            let reader = FakeRuntimeReader(); reader.facts.environment[key] = "sensitive-value"
+            do { _ = try MacRuntimeGuard(reader: reader).validate(); XCTFail("network environment accepted") }
+            catch { XCTAssertFalse(String(describing: error).contains("sensitive-value")) }
+        }
+    }
+
 }

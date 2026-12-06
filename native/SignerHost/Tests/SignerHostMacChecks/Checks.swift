@@ -27,7 +27,7 @@ do {
     let runtime = MacRuntimeGuard(reader:reader)
     let identity = try runtime.validate()
     check(identity.accessGroup == syntheticTeam + ".ai.zipviz.signer","verified private group")
-    for key in ["DYLD_INSERT_LIBRARIES","NODE_OPTIONS","LD_PRELOAD","ZIPVIZ_KEY_PATH","SSH_CONNECTION"] {
+    for key in ["DYLD_INSERT_LIBRARIES","NODE_OPTIONS","LD_PRELOAD","ZIPVIZ_KEY_PATH","SSH_CONNECTION","CFNETWORK_DIAGNOSTICS","CFNetwork_HTTP_TRACE","NSURLSessionDebugLogLevel","HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","NO_PROXY","http_proxy","https_proxy","all_proxy","no_proxy"] {
         let invalid = FakeRuntimeReader(); invalid.facts.environment[key] = "sensitive-value"
         rejects("injected runtime") { _ = try MacRuntimeGuard(reader:invalid).validate() }
     }
