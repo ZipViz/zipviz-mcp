@@ -14,7 +14,8 @@ public enum OwnerProofCodec {
     static let audience = formats["audience"] as! String
     static let maximumInteger: Int64 = 9007199254740991
     static func matches(_ value: String, _ pattern: String) -> Bool {
-        value.range(of: pattern, options: .regularExpression) != nil
+        guard let range=value.range(of:pattern,options:.regularExpression) else { return false }
+        return range == value.startIndex..<value.endIndex
     }
     static func clock(_ value: Int64) throws { guard value >= 0 && value <= maximumInteger else { throw HostFailure.protocolViolation } }
     static func uuid(_ value: String) throws {
