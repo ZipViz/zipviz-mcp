@@ -302,6 +302,15 @@ private enum OwnerConsentBoundaryScenarios {
 }
 
 private enum OwnerTransportScenarios {
+    static func testRegistryNeverUsesHTTPOrClientCertificateCredentials() throws {
+        try ownerEqual(RegistryHTTPPolicy.challengeDisposition(authenticationMethod: NSURLAuthenticationMethodServerTrust), .performDefaultHandling)
+        for method in [NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest, NSURLAuthenticationMethodNTLM,
+                       NSURLAuthenticationMethodNegotiate, NSURLAuthenticationMethodClientCertificate, NSURLAuthenticationMethodDefault] {
+            try ownerEqual(RegistryHTTPPolicy.challengeDisposition(authenticationMethod: method), .cancelAuthenticationChallenge)
+        }
+    }
+
+
     @MainActor static func testRegistrationReviewCompletionCannotCloseAssociationReview() throws {
         let first = NativeOwnerReview(operationID: ownerID, operation: .register, subject: ownerSubject, domain: nil,
             publicKey: ownerKey, credentialRef: "existing-keychain-reference", bindingRevision: 0,
@@ -369,6 +378,7 @@ private enum OwnerTransportScenarios {
     public static func stdioEOF() async throws { try OwnerTransportScenarios.testEOFAndOverloadRemainResponsiveWhileEightReviewsAreBlocked() }
     public static func messageRecoverySelection() async throws { try OwnerTransportScenarios.testCommittingMessageIsSelectableAlongsideOwnerIntents() }
     public static func reviewPhaseIsolation() async throws { try OwnerTransportScenarios.testRegistrationReviewCompletionCannotCloseAssociationReview() }
+    public static func registryCredentialIsolation() async throws { try OwnerTransportScenarios.testRegistryNeverUsesHTTPOrClientCertificateCredentials() }
     public static func run() async throws -> Int {
         try await commandLine()
         try await fullReview()
@@ -383,6 +393,7 @@ private enum OwnerTransportScenarios {
         try await stdioEOF()
         try await messageRecoverySelection()
         try await reviewPhaseIsolation()
-        return 13
+        try await registryCredentialIsolation()
+        return 14
     }
 }
