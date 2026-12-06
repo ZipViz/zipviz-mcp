@@ -72,6 +72,15 @@ describe('Buzz lazy native host adapter', () => {
     expect(h.spawn).not.toHaveBeenCalled();
   });
 
+  it('does not expose the local identity tab for remote execution bindings', () => {
+    const h = fakeHost();
+    expect(h.tabs[0].when({ ...local, executionBinding: { mode: 'remote' } })).toBe(false);
+    expect(h.tabs[0].when({ ...local, executionBinding: true })).toBe(false);
+    expect(h.tabs[0].when(local)).toBe(true);
+    expect(h.runCommand).not.toHaveBeenCalled();
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['wss://background.example', 'https://background.example'],
     ['https://background.example', 'https://background.example'],
