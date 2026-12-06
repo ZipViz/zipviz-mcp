@@ -28,9 +28,10 @@ function hooks() {
   return { react, render(component: any, selected: any) { cursor = 0; const tree = component({ agent: selected });
     const pending = effects; effects = []; pending.forEach(effect => effect()); return tree; },
     replay() { slots.forEach(slot => { if (slot?.effect) { slot.cleanup?.(); slot.cleanup = slot.effect(); } }); },
-    unmount() { slots.forEach(slot => slot?.cleanup?.()); } };
+    unmount() { slots.forEach(slot => slot?.cleanup?.()); },
+    remount() { slots.forEach(slot => slot?.cleanup?.()); slots.length = 0; effects = []; } };
 }
-function host(options: { trust?: string | null; status?: any } = {}) {
+function host(options: { trust?: string | null; status?: any; statusExit?: Promise<number | null> } = {}) {
   const h = hooks(); let tab: any; let unload = () => {}; let selected = agent;
   const state = { rows: [agent] as any[], memberships: [{ key: agent.key, origin: 'https://one.example', connected: true }] as any[] };
   const tools: any[] = [];
@@ -40,7 +41,7 @@ function host(options: { trust?: string | null; status?: any } = {}) {
   const spawn = vi.fn(async (_id, input) => {
     if (input.args[0] === '--owner-status') input.onStdout(JSON.stringify(options.status ?? { protocol: 1,
       subject: { platformId: 'buzz', platformOwnerRef: selected.owner, platformAgentRef: selected.pubkey }, state: 'unlinked', link: null }) + '\n');
-    return { write: vi.fn(), kill, exited: input.args[0] === '--owner-status' ? Promise.resolve(0) : new Promise(() => {}) };
+    return { write: vi.fn(), kill, exited: input.args[0] === '--owner-status' ? (options.statusExit ?? Promise.resolve(0)) : new Promise(() => {}) };
   });
   const request = vi.fn(async () => { throw new Error('Unexpected network'); });
   apply({ host: { runCommand, spawn, request }, react: h.react, effect(start: any) { unload = start(); },
@@ -52,7 +53,7 @@ function host(options: { trust?: string | null; status?: any } = {}) {
     if (tree.type === 'button' && tree.children.includes(label)) return tree;
     return tree.children?.map((child: any) => find(child, label)).find(Boolean);
   };
-  return { tab, tools, runCommand, spawn, kill, request, state, render, unload, unmount: h.unmount, replay: h.replay,
+  return { tab, tools, runCommand, spawn, kill, request, state, render, unload, unmount: h.unmount, replay: h.replay, remount: h.remount,
     select(next: any) { selected = next; },
     async click(label: string) { const button = find(render(), label); expect(button, label).toBeDefined(); await button.props.onClick(); return render(); } };
 }
@@ -103,6 +104,29 @@ describe('Buzz existing-agent owner tab', () => {
     expect(h.runCommand).not.toHaveBeenCalled(); expect(h.spawn).not.toHaveBeenCalled();
     const tree = JSON.stringify(await h.click('Check installation'));
     expect(tree).toContain('ZipVizSigner is ready'); expect(h.spawn).toHaveBeenCalledOnce();
+    h.unmount(); h.unload();
+  });
+  it('can retry after a not-ready membership becomes ready without remounting', async () => {
+    const h = host(); h.state.rows = []; h.render(); h.state.rows = [agent];
+    expect(JSON.stringify(await h.click('Check installation'))).toContain('ZipVizSigner is ready');
+    h.unmount(); h.unload();
+  });
+  it('owns a fresh controller after an actual unmount and remount', async () => {
+    const h = host(); await h.click('Choose or switch identity'); h.remount();
+    expect(h.kill).toHaveBeenCalledOnce();
+    expect(JSON.stringify(await h.click('Check installation'))).toContain('ZipVizSigner is ready');
+    h.unmount(); h.unload();
+  });
+  it('never paints an old asynchronous link result into a newly selected agent', async () => {
+    let finish!: (code: number) => void;
+    const statusExit = new Promise<number>(resolve => { finish = resolve; });
+    const h = host({ statusExit, status: { protocol: 1, subject: { platformId: 'buzz', platformOwnerRef: agent.owner, platformAgentRef: agent.pubkey },
+      state: 'linked', link: { viz_domain: 'old.example.viz', publicKey: 'c'.repeat(64), bindingRevision: 1 } } });
+    const reading = h.click('Check installation'); await vi.waitFor(() => expect(h.spawn).toHaveBeenCalledOnce());
+    const next = { ...agent, pubkey: 'd'.repeat(64), key: 'd'.repeat(64) + '@one.example' };
+    h.state.rows = [next]; h.state.memberships = [{ key: next.key, origin: 'https://one.example', connected: true }]; h.select(next); h.render();
+    finish(0); await reading;
+    expect(JSON.stringify(h.render())).not.toContain('old.example.viz'); expect(h.kill).toHaveBeenCalledOnce();
     h.unmount(); h.unload();
   });
   it('kills an owner window on plugin unload even while the tab is mounted', async () => {
