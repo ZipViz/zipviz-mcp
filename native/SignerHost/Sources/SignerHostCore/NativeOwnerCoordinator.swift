@@ -53,7 +53,9 @@ public actor NativeOwnerCoordinator {
             try ticket.validate(review);try saveState(store,previous:latest,updated:updated);return nil
         }
         guard let proposed=request.proposed, proposed.subject==request.subject, isValidAgentLink(proposed),
-              safeReference(proposed.credentialRef), initial.credentials.contains(CredentialDescriptor(credentialRef:proposed.credentialRef,publicKey:proposed.publicKey)) else { throw HostFailure.protocolViolation }
+              safeReference(proposed.credentialRef) else { throw HostFailure.protocolViolation }
+        let selectedCredential=CredentialDescriptor(credentialRef:proposed.credentialRef,publicKey:proposed.publicKey)
+        try requireTrustedCredential(selectedCredential,state:initial)
         if request.operation == .rebind { guard previous != nil else { throw HostFailure.unlinked } }
         else { guard previous==nil else { throw HostFailure.bindingChanged } }
         let enriched=OwnerMutationRequest(operation:request.operation,subject:request.subject,proposed:proposed,
@@ -85,6 +87,10 @@ public actor NativeOwnerCoordinator {
         guard latest.ownerOperations.contains(intent),clock()<review.expiresAt else { throw HostFailure.bindingChanged }
         try ensureUnblocked(latest,subject:request.subject,excludingOwnerID:operationID)
         var completed=latest
+        // A late private Keychain item is adopted only after fresh consent,
+        // native ownership proof and the live registry/key checks above.
+        try requireTrustedCredential(selectedCredential,state:latest)
+        if !completed.credentials.contains(selectedCredential) { completed.credentials.append(selectedCredential) }
         let linked=try setLink(&completed,proposed:proposed);completed.ownerOperations.removeAll {$0.id==operationID}
         appendRecovery(&completed,id:operationID,subject:request.subject,operation:request.operation,status:"completed",now:clock())
         try ticket.validate(review);try saveState(store,previous:latest,updated:completed);return PublicAgentLink(linked)
@@ -169,19 +175,36 @@ public actor NativeOwnerCoordinator {
     public func abandonOwnerOperation(operationID: String,subject: AgentSubject) async throws {
         let initial=try loadState(store)
         guard let intent=initial.ownerOperations.first(where:{$0.id==operationID && $0.subject==subject}) else { throw HostFailure.cancelled }
+        let creation=intent.operation == .createCredential
+        if creation { try requireCreationAbsent(intent) }
         let link=intent.proposed ?? intent.previous
         let review=NativeOwnerReview(operationID:operationID,operation:.recover,subject:subject,domain:intent.requestedDomain ?? link?.domain,
                                     publicKey:link?.publicKey,credentialRef:intent.credentialRef,bindingRevision:retainedRevision(initial,subject),
-                                    message:"Abandon only the local recovery intent. The external operation may have completed; no proof, registration, key or binding will be retried or removed.",
+                                    message:creation ? "No matching private credential is currently visible. Confirm clearing only this creation intent after another inventory check. A late key remains available for fresh owner-approved recovery; no key or binding will be removed or replaced." : "Abandon only the local recovery intent. The external operation may have completed; no proof, registration, key or binding will be retried or removed.",
                                     expiresAt:try deadline(clock()),sessionID:session.id)
         let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()};try ticket.validate(review)
+        try Task.checkCancellation()
+        if creation { try requireCreationAbsent(intent) }
         let latest=try loadState(store)
         guard latest.ledgerID==initial.ledgerID,retainedRevision(latest,subject)==retainedRevision(initial,subject),latest.ownerOperations.contains(intent),clock()<review.expiresAt else { throw HostFailure.bindingChanged }
-        // Orphan credential creation cannot be hidden by abandoning its recovery record.
-        guard intent.operation != .createCredential else { throw HostFailure.unavailable }
         var updated=latest;updated.ownerOperations.removeAll {$0.id==operationID}
-        appendRecovery(&updated,id:operationID,subject:subject,operation:.recover,status:"explicitly-abandoned",now:clock())
+        appendRecovery(&updated,id:operationID,subject:subject,operation:.recover,status:creation ? "no-key-observed" : "explicitly-abandoned",now:clock())
         try ticket.validate(review);try saveState(store,previous:latest,updated:updated)
+    }
+    private func requireCreationAbsent(_ intent: ProtectedOwnerOperation) throws {
+        guard intent.credentialRef==intent.id,safeReference(intent.id) else { throw HostFailure.unavailable }
+        // Read failures are failures, never proof of absence. No seed data is read.
+        guard !(try credentials.publicDescriptors()).contains(where:{$0.credentialRef==intent.id}) else { throw HostFailure.unavailable }
+    }
+    private func requireTrustedCredential(_ selected: CredentialDescriptor,state: ProtectedStateDocument) throws {
+        try validateCredential(selected)
+        if let recorded=state.credentials.first(where:{$0.credentialRef==selected.credentialRef}) {
+            guard recorded==selected else { throw HostFailure.bindingChanged };return
+        }
+        guard state.credentials.count<256 else { throw HostFailure.unavailable }
+        // Only the protected native provider can attest an unrecorded local item.
+        // A proposed descriptor or public settings/cache is not inventory authority.
+        guard try credentials.publicDescriptors().contains(selected) else { throw HostFailure.protocolViolation }
     }
     private func register(_ request: OwnerMutationRequest,initial: ProtectedStateDocument) async throws -> PublicAgentLink {
         guard request.proposed == nil,initial.links.first(where:{$0.subject==request.subject}) == nil,

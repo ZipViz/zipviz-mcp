@@ -14,6 +14,8 @@ public enum OwnerRecoverySelector {
         let owner = ownerOperations.map { operation in
             OwnerRecoveryChoice(id: operation.id, subject: operation.subject,
                 label: operation.operation.rawValue + " " + (operation.assignedDomain ?? operation.proposed?.domain ?? "(unbound)") + " " + operation.id,
+                // This offers an attempt; the coordinator authenticates and
+                // checks private inventory before a creation intent can clear.
                 canAbandon: true)
         }
         let messages = messageRecoveries.filter { $0.phase == .committing }.map { message in
