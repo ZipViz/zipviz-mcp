@@ -9,12 +9,20 @@ const teamId = "ABCDE12345", version = "0.0.0", certificate = Buffer.from("publi
 const profile = { Name: "Synthetic distribution profile", UUID: "00000000-0000-4000-8000-000000000001", TeamIdentifier: [teamId], ApplicationIdentifierPrefix: [teamId], ProvisionsAllDevices: true, ExpirationDate: "2099-01-01T00:00:00Z", DeveloperCertificates: [certificate.toString("base64")], Entitlements: { "com.apple.application-identifier": teamId + ".ai.zipviz.signer", "com.apple.developer.team-identifier": teamId, "keychain-access-groups": [teamId + ".ai.zipviz.signer"] } };
 const entitlements = profile.Entitlements;
 const jobId = "00000000-0000-4000-8000-000000000002";
-function macho(cpu = 0x0100000c, signed = false) { const b = Buffer.alloc(signed ? 48 : 32); b.writeUInt32LE(0xfeedfacf, 0); b.writeUInt32LE(cpu, 4); b.writeUInt32LE(cpu === 0x01000007 ? 3 : 0, 8); b.writeUInt32LE(2, 12); if (signed) {
-  b.writeUInt32LE(1, 16);
-  b.writeUInt32LE(16, 20);
-  b.writeUInt32LE(0x1d, 32);
-  b.writeUInt32LE(16, 36);
-} return b; }
+function macho(cpu = 0x0100000c, signed = false) {
+  const b = Buffer.alloc(signed ? 48 : 32);
+  b.writeUInt32LE(0xfeedfacf, 0);
+  b.writeUInt32LE(cpu, 4);
+  b.writeUInt32LE(cpu === 0x01000007 ? 3 : 0, 8);
+  b.writeUInt32LE(2, 12);
+  if (signed) {
+    b.writeUInt32LE(1, 16);
+    b.writeUInt32LE(16, 20);
+    b.writeUInt32LE(0x1d, 32);
+    b.writeUInt32LE(16, 36);
+  }
+  return b;
+}
 describe("macOS packaging preparation", () => {
   let dir: string, executable: string, bundle: string, provisioningProfile: string;
   beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), "zipviz-package-")); await chmod(dir, 0o700); executable = join(dir, "native-host"); bundle = join(dir, "ZipVizSigner.app"); provisioningProfile = join(dir, "distribution.provisionprofile"); await writeFile(executable, macho(), { mode: 0o755 }); await writeFile(provisioningProfile, "synthetic profile", { mode: 0o644 }); });
@@ -237,8 +245,12 @@ describe("macOS packaging preparation", () => {
     await buildBundle(options());
     const run = fakeRunner();
     const base = run.getMockImplementation()!;
-    run.mockImplementation(async (file, args, input) => { const value = await base(file, args, input); if (file === "/usr/bin/codesign" && args.includes("--extract-certificates"))
-      await writeFile(args[2] + "0", "wrong public certificate"); return value; });
+    run.mockImplementation(async (file, args, input) => {
+      const value = await base(file, args, input);
+      if (file === "/usr/bin/codesign" && args.includes("--extract-certificates"))
+        await writeFile(args[2] + "0", "wrong public certificate");
+      return value;
+    });
     await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).rejects.toThrow(/fingerprint/i);
   });
   it.each(["not-a-uuid", undefined])("requires a valid accepted submission ID %s", async (id) => {
@@ -267,8 +279,11 @@ describe("macOS packaging preparation", () => {
     await signBundle({ bundle, identity, teamId, provisioningProfile }, context(run));
     run.mockClear();
     const base = run.getMockImplementation()!;
-    run.mockImplementation(async (file, args, input) => { if (file === "/usr/bin/xcrun" && args[0] === "stapler" && args[1] === "staple")
-      throw new Error("synthetic failure"); return base(file, args, input); });
+    run.mockImplementation(async (file, args, input) => {
+      if (file === "/usr/bin/xcrun" && args[0] === "stapler" && args[1] === "staple")
+        throw new Error("synthetic failure");
+      return base(file, args, input);
+    });
     const archive = join(dir, "release.zip");
     await expect(notarizeBundle({ bundle, identity, teamId, provisioningProfile, keychainProfile: "owner-notary", archive }, context(run))).rejects.toMatchObject({ submissionId: jobId });
     expect(run.mock.calls.some(([file]) => file === "/usr/sbin/spctl")).toBe(false);
@@ -280,13 +295,22 @@ describe("macOS packaging preparation", () => {
     await expect(notarizeBundle({ bundle, identity, teamId, provisioningProfile, keychainProfile: "owner-notary", archive: join(bundle, "Contents/Resources/release.zip") }, context(run))).rejects.toThrow(/outside/i);
     expect(run).not.toHaveBeenCalled();
   });
-  it("refuses a fixture marker at verification even if package metadata is rewritten",async()=>{
+  it("refuses a fixture marker at verification even if package metadata is rewritten", async () => {
     await buildBundle(options());
-    const bytes=Buffer.concat([macho(),Buffer.from("ZIPVIZ_NON_DISTRIBUTABLE_FIXTURE")]);
-    await writeFile(join(bundle,"Contents/MacOS/zipviz-signer"),bytes);
-    const path=join(bundle,"Contents/Resources/package-metadata.json");
-    const metadata=JSON.parse(await readFile(path,"utf8"));metadata.unsignedExecutableSha256=createHash("sha256").update(bytes).digest("hex");await writeFile(path,JSON.stringify(metadata));
-    const run=vi.fn();await expect(signBundle({bundle,identity,teamId,provisioningProfile},context(run))).rejects.toThrow(/fixture/i);expect(run).not.toHaveBeenCalled();
+    const bytes = Buffer.concat([macho(), Buffer.from("ZIPVIZ_NON_DISTRIBUTABLE_FIXTURE")]);
+    await writeFile(join(bundle, "Contents/MacOS/zipviz-signer"), bytes);
+    const path = join(bundle, "Contents/Resources/package-metadata.json");
+    const metadata = JSON.parse(await readFile(path, "utf8"));
+    metadata.unsignedExecutableSha256 = createHash("sha256").update(bytes).digest("hex");
+    await writeFile(path, JSON.stringify(metadata));
+    const run = vi.fn();
+    await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).rejects.toThrow(/fixture/i);
+    expect(run).not.toHaveBeenCalled();
+  });
+  it.each(["-p","--password",".profile","_profile"])("rejects option-shaped keychain profile name %s before any Apple command",async(keychainProfile)=>{
+    await buildBundle(options());const run=vi.fn();
+    await expect(notarizeBundle({bundle,identity,teamId,provisioningProfile,keychainProfile,archive:join(dir,"release.zip")},context(run))).rejects.toThrow(/profile name/i);
+    expect(run).not.toHaveBeenCalled();
   });
 
 });
