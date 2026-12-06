@@ -55,20 +55,20 @@ func schemaMatches(_ value: Any, definition: String) -> Bool {
     return matches(value, schema: definitions[definition]!, definitions: definitions)
 }
 
-func schemaPropertyMatches(_ value: Any, definition: String, property: String) -> Bool {
+public func schemaPropertyMatches(_ value: Any, definition: String, property: String) -> Bool {
     let definitions = SignerWireSchema.document["$defs"] as! [String: [String: Any]]
     let properties = definitions[definition]!["properties"] as! [String: [String: Any]]
     return matches(value, schema: properties[property]!, definitions: definitions)
 }
 
-func isValidAgentSubject(_ subject: AgentSubject) -> Bool {
+public func isValidAgentSubject(_ subject: AgentSubject) -> Bool {
     schemaMatches(["platformId": subject.platformId, "platformOwnerRef": subject.platformOwnerRef,
                    "platformAgentRef": subject.platformAgentRef], definition: "AgentSubject")
 }
 
 /// The wire schema owns syntax; Foundation round-trip validation rejects
 /// normalized dates and alternate timezone/fraction spellings.
-func canonicalTimestampMilliseconds(_ timestamp: String) -> Int64? {
+public func canonicalTimestampMilliseconds(_ timestamp: String) -> Int64? {
     guard schemaPropertyMatches(timestamp, definition: "Prepare", property: "timestamp") else { return nil }
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

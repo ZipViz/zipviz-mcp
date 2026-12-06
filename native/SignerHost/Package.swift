@@ -16,6 +16,7 @@ let package = Package(
         .executableTarget(name: "ZipVizSigner", dependencies: ["SignerHostCore", "SignerHostMac", .product(name: "SignerContracts", package: "SignerContracts")]),
         .testTarget(name: "SignerHostCoreTests", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], exclude: ["Checks.swift"]),
         .executableTarget(name: "SignerHostCoreChecks", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/SignerHostCoreTests", exclude: ["HostCoreTests.swift"], sources: ["Checks.swift", "Fakes.swift", "CoreScenarios.swift"]),
+        .testTarget(name: "SignerHostOwnerTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")]),
         .testTarget(name: "SignerHostMacTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")]),
     ]
 )
