@@ -23,6 +23,13 @@ public enum OwnerStorePresentationScenarios {
             let ready = OwnerStorePresentation(initialized: true, hasHeldCredentials: hasCredentials)
             try expect(ready == .ready && !ready.canInitialize && ready.canMutate, "valid store did not retain explicit existing owner operations")
         }
+        for outcome in ["E_OWNER_DENIED", "E_SIGNER_UNAVAILABLE"] {
+            try expect(OwnerStorePresentation.ready.display(operationStatus: outcome) == outcome, "refresh hid the native operation outcome")
+            let freshMessage = fresh.display(operationStatus: outcome)
+            try expect(freshMessage.contains(outcome) && freshMessage.contains("Initialize store"), "first-run guidance replaced an operation denial or unknown outcome")
+            let recoveryMessage = retained.display(operationStatus: outcome)
+            try expect(recoveryMessage.contains(outcome) && recoveryMessage.contains("recovery"), "missing-store guidance replaced the native operation outcome")
+        }
         return checks
     }
 }
