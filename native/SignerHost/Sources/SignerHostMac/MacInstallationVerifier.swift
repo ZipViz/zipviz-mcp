@@ -15,7 +15,7 @@ enum InstallationACLStatus {
     case empty, entries, invalid
     static func classifyRead(allocated: Bool, readError: Int32, validResult: Int32,
                              entryResult: Int32, entryError: Int32) -> Self {
-        guard allocated else { return .invalid }
+        guard allocated else { return readError == ENOENT ? .empty : .invalid }
         return classify(validResult: validResult, entryResult: entryResult, entryError: entryError)
     }
     static func classify(validResult: Int32, entryResult: Int32, entryError: Int32) -> Self {
