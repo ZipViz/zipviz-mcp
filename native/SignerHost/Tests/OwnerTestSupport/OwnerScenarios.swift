@@ -1,0 +1,319 @@
+// The XCTest target and unsigned Apple Swift interpreter run these same scenarios.
+import Foundation
+public enum OwnerScenarioFailure: Error { case assertion(String) }
+private func ownerTrue(_ value: @autoclosure () throws -> Bool, _ message: String = "expected true") throws {
+    guard try value() else { throw OwnerScenarioFailure.assertion(message) }
+}
+private func ownerFalse(_ value: @autoclosure () throws -> Bool, _ message: String = "expected false") throws {
+    guard try !value() else { throw OwnerScenarioFailure.assertion(message) }
+}
+private func ownerEqual<T: Equatable>(_ left: @autoclosure () throws -> T, _ right: @autoclosure () throws -> T, _ message: String = "values differ") throws {
+    guard try left() == right() else { throw OwnerScenarioFailure.assertion(message) }
+}
+private func ownerThrows<T>(_ operation: @autoclosure () throws -> T, _ message: String = "expected refusal") throws {
+    do { _ = try operation() } catch { return }
+    throw OwnerScenarioFailure.assertion(message)
+}
+private func ownerUnwrap<T>(_ value: T?) throws -> T {
+    guard let value else { throw OwnerScenarioFailure.assertion("missing value") }; return value
+}
+
+import Foundation
+import SignerContracts
+import SignerHostCore
+import SignerHostMac
+
+private enum OwnerInterfaceScenarios {
+    static func testCommandLineIsClosedAndHelpNeedsNoRuntime() throws {
+        try ownerEqual(try OwnerCommand.parse([]), .manager)
+        try ownerEqual(try OwnerCommand.parse(["--stdio"]), .stdio)
+        try ownerEqual(try OwnerCommand.parse(["--help"]), .help)
+        for args in [["--stdio", "--stdio"], ["--help", "--stdio"], ["--key"], ["--domain", "owner.example.viz"], ["--eval", "1"], ["--import-key"]] {
+            try ownerThrows(try OwnerCommand.parse(args))
+        }
+    }
+
+    static func testReviewShowsEntireMessageAndStableBindingWithVisibleControls() throws {
+        let message = "BEGIN" + String(repeating: "long exact message 🦊 ", count: 10000) + "\u{0000}\u{061C}\u{0085}\u{2028}\u{2029}\u{202E}END"
+        let subject = AgentSubject(platformId: "buzz", platformOwnerRef: "owner-public", platformAgentRef: "agent-public")
+        let review = NativeOwnerReview(operationID: "operation", operation: .signMessage, subject: subject, domain: "owner.example.viz",
+            publicKey: String(repeating: "a", count: 64), credentialRef: "opaque", bindingRevision: 7,
+            message: message, canonical: Data("canonical public payload".utf8), expiresAt: 2000, sessionID: "session")
+        let text = OwnerReviewRenderer.text(review)
+        try ownerTrue(text.contains("BEGIN"))
+        try ownerTrue(text.contains("END"))
+        try ownerTrue(text.contains("owner.example.viz"))
+        try ownerTrue(text.contains("owner-public"))
+        try ownerTrue(text.contains("agent-public"))
+        try ownerTrue(text.contains(String(message.utf8.count)))
+        for code in ["0000", "061C", "0085", "2028", "2029", "202E"] {
+            try ownerTrue(text.contains("U+" + code), code)
+        }
+        try ownerFalse(text.contains("\u{202E}"))
+        try ownerTrue(text.contains("canonical public payload"))
+    }
+
+    static func testRegistryPolicyAcceptsOnlyFixedClosedProductionRoutes() throws {
+        let request = try RegistryHTTPPolicy.request(path: "/v1/check/challenge", method: .post, body: Data("{}".utf8))
+        try ownerEqual(request.url?.absoluteString, "https://api.zipviz.ai/v1/check/challenge")
+        try ownerEqual(request.httpMethod, "POST")
+        try ownerEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        for path in ["https://evil.example/v1/check/challenge", "//evil.example/v1/check/challenge", "/v1/check/challenge?origin=evil",
+                     "/v1/check/challenge#", "/v1/check/../verify", "/v1/agent/owner.example.viz/../../secret", "/v1/sign", "/v1/signup/not-a-uuid"] {
+            try ownerThrows(try RegistryHTTPPolicy.request(path: path, method: .post, body: Data("{}".utf8)), path)
+        }
+        try ownerThrows(try RegistryHTTPPolicy.request(path: "/v1/check/challenge", method: .get, body: nil))
+        try ownerThrows(try RegistryHTTPPolicy.request(path: "/v1/signup/start", method: .post, body: Data(repeating: 0, count: 4097)))
+    }
+
+    static func testLiveIdentityLookupRejectsWrongNameKeyStatusAndDuplicateMembers() async throws {
+        let domain = "owner.example.viz"
+        let key = String(repeating: "a", count: 64)
+        let good: [String: Any] = ["domain": domain, "public_key": key, "incarnation": String(repeating: "b", count: 32),
+                                  "revision": 1, "status": "registered", "identity_status": "active"]
+        let http = FakeRegistryHTTP([try response(good)])
+        let registry = NativeRegistryOwner(http: http, signer: FakeOwnerSeedSigner(), clock: { 1000 })
+        let actualIdentity = try await registry.checkIdentity(domain: domain)
+        try ownerEqual(actualIdentity, RegistryIdentity(domain: domain, publicKey: key))
+        try ownerEqual(http.requests.map(\.path), ["/v1/agent/owner.example.viz"])
+        for changed in [["domain": "different.example.viz"], ["public_key": "not-key"], ["status": "unregistered"], ["identity_status": "revoked"]] {
+            let reply = good.merging(changed) { _, new in new }
+            do {
+                _ = try await NativeRegistryOwner(http: FakeRegistryHTTP([try response(reply)]), signer: FakeOwnerSeedSigner(), clock: { 1000 }).checkIdentity(domain: domain)
+                throw OwnerScenarioFailure.assertion("untrusted identity was accepted")
+            } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+        }
+        let duplicate = Data("{\"domain\":\"owner.example.viz\",\"domain\":\"owner.example.viz\",\"public_key\":\"\(key)\"}".utf8)
+        do {
+            _ = try await NativeRegistryOwner(http: FakeRegistryHTTP([RegistryHTTPResponse(status: 200, body: duplicate)]), signer: FakeOwnerSeedSigner(), clock: { 1000 }).checkIdentity(domain: domain)
+            throw OwnerScenarioFailure.assertion("duplicate fields were accepted")
+        } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+    }
+}
+
+struct CapturedRegistryRequest { let path: String; let method: RegistryHTTPMethod; let body: Data? }
+final class FakeRegistryHTTP: RegistryHTTP {
+    var responses: [RegistryHTTPResponse]
+    var requests: [CapturedRegistryRequest] = []
+    init(_ responses: [RegistryHTTPResponse]) { self.responses = responses }
+    func request(path: String, method: RegistryHTTPMethod, body: Data?) async throws -> RegistryHTTPResponse {
+        requests.append(CapturedRegistryRequest(path: path, method: method, body: body))
+        guard !responses.isEmpty else { throw HostFailure.unavailable }
+        return responses.removeFirst()
+    }
+}
+final class FakeOwnerTicket: OwnerAuthorizationTicket {
+    func validate(_ review: NativeOwnerReview) throws {}
+    func invalidate() {}
+}
+final class FakeOwnerSeedSigner: SeedSigner, OwnerProofSigner {
+    var calls = 0
+    var canonicals: [Data] = []
+    func signOwnerProof(credentialRef: String, expectedPublicKey: String, canonical: Data, authorization: any OwnerAuthorizationTicket) throws -> Data {
+        calls += 1; canonicals.append(canonical); return Data(repeating: 1, count: 64)
+    }
+    func sign(credentialRef: String, expectedPublicKey: String, canonical: Data, authorization: any OwnerAuthorizationTicket) throws -> Data {
+        calls += 1
+        return Data(repeating: 1, count: 64)
+    }
+}
+func response(_ value: [String: Any], status: Int = 200) throws -> RegistryHTTPResponse {
+    RegistryHTTPResponse(status: status, body: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]))
+}
+
+import Foundation
+import SignerContracts
+import SignerHostCore
+import SignerHostMac
+
+private let ownerNow: Int64 = 1796529600000
+private let ownerID = "11111111-1111-4111-8111-111111111111"
+private let ownerKey = String(repeating: "a", count: 64)
+private let ownerChallenge = String(repeating: "A", count: 43)
+private let ownerIncarnation = String(repeating: "b", count: 32)
+private let ownerSubject = AgentSubject(platformId: "buzz", platformOwnerRef: "existing-owner", platformAgentRef: "existing-agent")
+private func ownerLink(_ domain: String = "owner.example.viz") -> AgentLink {
+    AgentLink(subject: ownerSubject, domain: domain, publicKey: ownerKey, credentialRef: "existing-keychain-reference", revision: 1)
+}
+private func liveBody(_ domain: String = "owner.example.viz") -> [String: Any] {
+    ["domain": domain, "public_key": ownerKey, "incarnation": ownerIncarnation,
+     "revision": 1, "status": "registered", "identity_status": "active"]
+}
+private func issuedBody() -> [String: Any] {
+    ["v": 1, "domain": "owner.example.viz", "audience": "api.zipviz.ai", "challenge": ownerChallenge,
+     "expires_at_ms": ownerNow + 60000, "signing": ["domain": "ZipViz check v1", "schema_version": "1.0", "type": "zipviz.check.response"]]
+}
+private func checkedBody() throws -> [String: Any] {
+    let date = ISO8601DateFormatter(); date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let timestamp = date.string(from: Date(timeIntervalSince1970: Double(ownerNow) / 1000))
+    return ["v": 1, "verified": true, "domain": "owner.example.viz", "key_fingerprint": try OwnerProofCodec.keyID(publicKey: ownerKey),
+            "signature_valid": true, "challenge": ownerChallenge, "signed_at": timestamp, "verified_at": timestamp]
+}
+private func pendingReceipt(_ domain: String = "example.z.viz") -> [String: Any] {
+    ["schema_version": "1.0", "signup_id": ownerID, "state": "pending", "proposed_domain": domain,
+     "user_code": "BCDF-GHJK", "approval_url": "https://zipviz.ai/approve/BCDF-GHJK",
+     "expires_at_ms": ownerNow + 600000, "poll_interval_ms": 5000]
+}
+private func signupLive(_ domain: String = "example.z.viz") throws -> [String: Any] {
+    ["schema_version": "1.0", "signup_id": ownerID, "state": "live", "domain": domain, "public_key": ownerKey,
+     "incarnation": ownerIncarnation, "subject_agent_id": try OwnerProofCodec.subjectID(domain: domain, incarnation: ownerIncarnation),
+     "live_at_ms": ownerNow]
+}
+
+private enum RegistryOwnerFlowScenarios {
+    static func testExistingAgentExistingKeyLinkKeepsProofNativeAndOneUse() async throws {
+        let http = FakeRegistryHTTP([try response(liveBody()), try response(issuedBody()), try response(checkedBody()), try response(liveBody())])
+        let signer = FakeOwnerSeedSigner()
+        let registry = NativeRegistryOwner(http: http, signer: signer, clock: { ownerNow })
+        let request = OwnerMutationRequest(operation: .link, subject: ownerSubject, proposed: ownerLink(), expectedRevision: nil)
+        let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+        try ownerEqual(prepared.review.subject, ownerSubject)
+        try ownerEqual(prepared.review.canonical, try OwnerProofCodec.check(domain: "owner.example.viz", challenge: ownerChallenge, signedAtMS: ownerNow))
+        let result = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket())
+        try ownerEqual(result, RegistryIdentity(domain: "owner.example.viz", publicKey: ownerKey))
+        try ownerEqual(signer.calls, 1)
+        try ownerEqual(http.requests.map(\.path), ["/v1/agent/owner.example.viz", "/v1/check/challenge", "/v1/check/verify", "/v1/agent/owner.example.viz"])
+        let nativeProof = try ownerUnwrap(http.requests[2].body)
+        try ownerTrue(String(decoding: nativeProof, as: UTF8.self).contains("value_base64url"))
+        // The only return is public identity metadata, never the proof.
+        try ownerFalse(String(describing: result).contains("value_base64url"))
+        do { _ = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket()); throw OwnerScenarioFailure.assertion("proof replay") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+        try ownerEqual(signer.calls, 1)
+    }
+
+    static func testRefusesForgedChallengeBeforeAnyPrivateOperation() async throws {
+        for changed in [["domain": "different.example.viz"], ["audience": "evil.example"], ["challenge": "short"]] {
+            let body = issuedBody().merging(changed) { _, value in value }
+            let signer = FakeOwnerSeedSigner()
+            let registry = NativeRegistryOwner(http: FakeRegistryHTTP([try response(liveBody()), try response(body)]), signer: signer, clock: { ownerNow })
+            do {
+                _ = try await registry.prepareMutation(OwnerMutationRequest(operation: .link, subject: ownerSubject, proposed: ownerLink(), expectedRevision: nil),
+                    operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+                throw OwnerScenarioFailure.assertion("forged challenge")
+            } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+            try ownerEqual(signer.calls, 0)
+        }
+    }
+
+    static func testDeniedCapabilityNeverSignsAndUnknownSubmissionIsNeverRetried() async throws {
+        let deniedHTTP = FakeRegistryHTTP([try response(liveBody()), try response(issuedBody())])
+        let signer = FakeOwnerSeedSigner()
+        let registry = NativeRegistryOwner(http: deniedHTTP, signer: signer, clock: { ownerNow })
+        let request = OwnerMutationRequest(operation: .link, subject: ownerSubject, proposed: ownerLink(), expectedRevision: nil)
+        let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+        do { _ = try await registry.completeMutation(prepared, authorization: DeniedOwnerTicket()); throw OwnerScenarioFailure.assertion("denied") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+        try ownerEqual(signer.calls, 0)
+        try ownerEqual(deniedHTTP.requests.count, 2)
+
+        let uncertainHTTP = FakeRegistryHTTP([try response(liveBody()), try response(issuedBody())])
+        let uncertain = NativeRegistryOwner(http: uncertainHTTP, signer: signer, clock: { ownerNow })
+        let value = try await uncertain.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+        do { _ = try await uncertain.completeMutation(value, authorization: FakeOwnerTicket()); throw OwnerScenarioFailure.assertion("missing result") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+        try ownerEqual(uncertainHTTP.requests.filter { $0.path == "/v1/check/verify" }.count, 1)
+        try ownerEqual(signer.calls, 1)
+    }
+
+    @MainActor static func testRegisterExistingAgentUsesSameCredentialAndNativeApprovalThenLiveBinding() async throws {
+        let http = FakeRegistryHTTP([try response(pendingReceipt()), try response(signupLive()), try response(liveBody("example.z.viz"))])
+        let signer = FakeOwnerSeedSigner()
+        let approval = FakeApproval()
+        let registry = NativeRegistryOwner(http: http, signer: signer, clock: { ownerNow }, approval: approval, wait: { _ in })
+        let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: ownerLink("example.z.viz"), expectedRevision: nil,
+            registrationDetails: OwnerRegistrationDetails(name: "example", ownerEmail: " Owner@Example.org ", runtime: "buzz"))
+        let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+        try ownerTrue(prepared.review.message?.contains("owner@example.org") == true)
+        try ownerTrue(prepared.review.message?.contains("example") == true)
+        let identity = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket())
+        try ownerEqual(identity.domain, "example.z.viz")
+        try ownerEqual(identity.publicKey, ownerKey)
+        try ownerEqual(approval.values.count, 1)
+        try ownerEqual(approval.values[0].approvalURL.absoluteString, "https://zipviz.ai/approve/BCDF-GHJK")
+        try ownerEqual(http.requests.filter { $0.path == "/v1/signup/start" }.count, 1)
+        try ownerEqual(signer.calls, 1)
+    }
+
+    static func testRejectsApprovalOriginAndRecoversOnlyKnownSignupWithoutNewProof() async throws {
+        var invalid = pendingReceipt(); invalid["approval_url"] = "https://evil.example/approve/BCDF-GHJK"
+        let signer = FakeOwnerSeedSigner()
+        let badHTTP = FakeRegistryHTTP([try response(invalid)])
+        let registry = NativeRegistryOwner(http: badHTTP, signer: signer, clock: { ownerNow }, wait: { _ in })
+        let request = OwnerMutationRequest(operation: .register, subject: ownerSubject, proposed: ownerLink("example.z.viz"), expectedRevision: nil,
+            registrationDetails: OwnerRegistrationDetails(name: "example", ownerEmail: "owner@example.org", runtime: "buzz"))
+        let prepared = try await registry.prepareMutation(request, operationID: ownerID, sessionID: "session", expiresAt: ownerNow + 60000)
+        do { _ = try await registry.completeMutation(prepared, authorization: FakeOwnerTicket()); throw OwnerScenarioFailure.assertion("wrong approval origin") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+
+        let recoverHTTP = FakeRegistryHTTP([try response(signupLive()), try response(liveBody("example.z.viz"))])
+        let recover = NativeRegistryOwner(http: recoverHTTP, signer: signer, clock: { ownerNow })
+        let retained = ProtectedOwnerOperation(id: ownerID, sessionID: "old-session", operation: .register, subject: ownerSubject,
+            proposed: ownerLink("example.z.viz"), previous: nil, expiresAt: ownerNow - 1, credentialRef: "existing-keychain-reference")
+        let result = try await recover.recoverMutation(retained, authorization: FakeOwnerTicket())
+        try ownerEqual(result.domain, "example.z.viz")
+        try ownerEqual(recoverHTTP.requests.map(\.method), [.get, .get])
+        try ownerEqual(signer.calls, 1) // Only the original request signed.
+    }
+}
+
+private final class DeniedOwnerTicket: OwnerAuthorizationTicket {
+    func validate(_ review: NativeOwnerReview) throws { throw HostFailure.ownerDenied }
+    func invalidate() {}
+}
+@MainActor private final class FakeApproval: RegistryApprovalPresenting {
+    var values: [NativeRegistrationApproval] = []
+    func show(_ approval: NativeRegistrationApproval) { values.append(approval) }
+}
+@MainActor private final class FakeReviewPresenter: OwnerReviewPresenting {
+    var allow = false
+    var seen: [NativeOwnerReview] = []
+    func present(_ review: NativeOwnerReview) async -> Bool { seen.append(review); return allow }
+    func finish(operationID: String) {}
+    func cancel(operationID: String) {}
+    func cancelAll() {}
+}
+@MainActor private final class FakeOwnerAuthentication: OwnerAuthenticating {
+    var calls = 0
+    func authenticate(_ review: NativeOwnerReview) async throws -> any OwnerAuthorizationTicket { calls += 1; return FakeOwnerTicket() }
+    func cancel(operationID: String) {}
+    func cancelAll() {}
+}
+private enum OwnerConsentBoundaryScenarios {
+    @MainActor static func testReviewDenialDoesNotAuthenticate() async throws {
+        let presenter = FakeReviewPresenter()
+        let authentication = FakeOwnerAuthentication()
+        let owner = MacOwnerConsent(presenter: presenter, authentication: authentication)
+        let review = NativeOwnerReview(operationID: ownerID, operation: .link, subject: ownerSubject, domain: "owner.example.viz",
+            publicKey: ownerKey, credentialRef: "existing-keychain-reference", bindingRevision: 0, expiresAt: ownerNow + 60000, sessionID: "session")
+        do { _ = try await owner.reviewAndAuthenticate(review); throw OwnerScenarioFailure.assertion("owner denial") } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
+        try ownerEqual(authentication.calls, 0)
+        try ownerEqual(presenter.seen, [review])
+        presenter.allow = true
+        _ = try await owner.reviewAndAuthenticate(review)
+        _ = try await owner.reviewAndAuthenticate(review)
+        try ownerEqual(authentication.calls, 2) // No authentication caching between operations.
+    }
+}
+
+@MainActor public enum OwnerScenarios {
+    public static func commandLine() async throws { try OwnerInterfaceScenarios.testCommandLineIsClosedAndHelpNeedsNoRuntime() }
+    public static func fullReview() async throws { try OwnerInterfaceScenarios.testReviewShowsEntireMessageAndStableBindingWithVisibleControls() }
+    public static func fixedRoutes() async throws { try OwnerInterfaceScenarios.testRegistryPolicyAcceptsOnlyFixedClosedProductionRoutes() }
+    public static func identityValidation() async throws { try await OwnerInterfaceScenarios.testLiveIdentityLookupRejectsWrongNameKeyStatusAndDuplicateMembers() }
+    public static func existingKeyLink() async throws { try await RegistryOwnerFlowScenarios.testExistingAgentExistingKeyLinkKeepsProofNativeAndOneUse() }
+    public static func forgedChallenge() async throws { try await RegistryOwnerFlowScenarios.testRefusesForgedChallengeBeforeAnyPrivateOperation() }
+    public static func denialAndNoRetry() async throws { try await RegistryOwnerFlowScenarios.testDeniedCapabilityNeverSignsAndUnknownSubmissionIsNeverRetried() }
+    public static func registration() async throws { try await RegistryOwnerFlowScenarios.testRegisterExistingAgentUsesSameCredentialAndNativeApprovalThenLiveBinding() }
+    public static func recoveryAndOrigin() async throws { try await RegistryOwnerFlowScenarios.testRejectsApprovalOriginAndRecoversOnlyKnownSignupWithoutNewProof() }
+    public static func freshConsent() async throws { try await OwnerConsentBoundaryScenarios.testReviewDenialDoesNotAuthenticate() }
+    public static func run() async throws -> Int {
+        try await commandLine()
+        try await fullReview()
+        try await fixedRoutes()
+        try await identityValidation()
+        try await existingKeyLink()
+        try await forgedChallenge()
+        try await denialAndNoRetry()
+        try await registration()
+        try await recoveryAndOrigin()
+        try await freshConsent()
+        return 10
+    }
+}
