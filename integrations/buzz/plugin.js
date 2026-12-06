@@ -918,7 +918,7 @@ function createOwnerSetup(input) {
         void process.exited.then((code2) => {
           stops.delete(stop);
           busy = false;
-          if (!controller.signal.aborted) publish({ state: code2 === 0 ? "unchecked" : "unavailable" });
+          if (!controller.signal.aborted) publish({ state: !overflow && code2 === 0 ? "unchecked" : "unavailable" });
         }, () => {
           stops.delete(stop);
           busy = false;

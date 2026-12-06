@@ -163,7 +163,7 @@ export function createOwnerSetup(input: {
         keep = true;
         void process.exited.then(code => {
           stops.delete(stop); busy = false;
-          if (!controller.signal.aborted) publish({ state: code === 0 ? "unchecked" : "unavailable" });
+          if (!controller.signal.aborted) publish({ state: !overflow && code === 0 ? "unchecked" : "unavailable" });
         }, () => {
           stops.delete(stop); busy = false;
           if (!controller.signal.aborted) publish({ state: "unavailable" });
