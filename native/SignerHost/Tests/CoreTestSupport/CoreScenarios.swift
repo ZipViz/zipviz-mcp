@@ -4,7 +4,7 @@ import SignerHostCore
 
 public enum CoreScenarios {
     public static func run() async throws -> Int {
-        var count = 0
+        var count = try await tombstoneAssertions()
         func check(_ condition: Bool, _ label: String) throws {
             guard condition else { throw NSError(domain: "Core assertion: " + label, code: 1) }; count += 1
         }
@@ -113,4 +113,40 @@ public enum CoreScenarios {
         do {_ = try framer.append(Data(repeating:0x61,count:129));throw NSError(domain:"unbounded frame",code:1)} catch let failure as HostFailure {try check(failure == .protocolViolation,"bounded unterminated frame")}
         return count
     }
+    public static func tombstoneAssertions() async throws -> Int {
+        var checks=0
+        let subject=AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"aba-agent")
+        let proposed=AgentLink(subject:subject,domain:"aba.example.viz",publicKey:String(repeating:"a",count:64),credentialRef:"existing-credential",revision:1)
+        for operation in [OwnerOperation.link,.createCredential,.recover] {
+            let descriptor=CredentialDescriptor(credentialRef:proposed.credentialRef,publicKey:proposed.publicKey)
+            let store=FakeStore(ProtectedStateDocument(revision:1,credentials:[descriptor]))
+            let owner=FakeOwner(),registry=FakeRegistry(),credentials=FakeCredentials(),clock=FakeClock()
+            registry.identities[proposed.domain]=RegistryIdentity(domain:proposed.domain,publicKey:proposed.publicKey)
+            credentials.descriptors=[descriptor]
+            let coordinator=NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:FakeHasher(),clock:{clock.now})
+            let operationID=UUID().uuidString.lowercased()
+            if operation == .recover {
+                store.document!.ownerOperations=[ProtectedOwnerOperation(id:operationID,sessionID:HostSession().id,operation:.register,subject:subject,proposed:proposed,previous:nil,expiresAt:clock.now+60000,credentialRef:proposed.credentialRef)]
+            }
+            owner.hook = {
+                var changed=store.document!;changed.revision+=1
+                changed.bindingRevisions=[BindingRevision(subject:subject,revision:2)]
+                store.document=changed // models a completed concurrent Link + Unlink
+            }
+            do {
+                switch operation {
+                case .link: _ = try await coordinator.mutate(OwnerMutationRequest(operation:.link,subject:subject,proposed:proposed,expectedRevision:nil))
+                case .createCredential: _ = try await coordinator.createCredential(subject:subject,domain:proposed.domain)
+                case .recover: try await coordinator.recoverInterrupted(operationID:operationID,subject:subject)
+                default: throw NSError(domain:"unsupported scenario",code:1)
+                }
+                throw NSError(domain:"Stale native authorization survived a binding tombstone change",code:1)
+            } catch let failure as HostFailure {
+                guard failure == .bindingChanged else { throw failure };checks+=1
+            }
+            guard store.document!.links.isEmpty,registry.completions==0,credentials.creations==0 else { throw NSError(domain:"Stale authorization reached side effects",code:1) };checks+=1
+        }
+        return checks
+    }
+
 }
