@@ -24,6 +24,7 @@ final class FakeInstallationFileSystem: MacInstallationFileSystem {
                      MacInstallationPolicy.bundlePath + "/Contents/MacOS", MacInstallationPolicy.bundlePath + "/Contents/Resources"] {
             nodes[path] = .init(kind:.directory, owner:0,group:0,mode:0o755,links:2,size:0,acl:.empty)
         }
+        nodes["/Library/Application Support"]?.group = 80 // stock root:admin, nonwritable shared ancestor
         for path in [MacInstallationPolicy.executablePath, MacInstallationPolicy.bundlePath + "/Contents/Info.plist",
                      MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"] {
             nodes[path] = .init(kind:.regular,owner:0,group:0,mode:path == MacInstallationPolicy.executablePath ? 0o755 : 0o644,links:1,size:64,acl:.empty)
@@ -79,6 +80,7 @@ func runInstallationChecks() throws -> Int {
                          MacInstallationPolicy.bundlePath + "/Contents/MacOS"]
     for path in ancestorPaths {
         for failure in 0..<5 {
+            if failure == 1 && ["/", "/Library", "/Library/Application Support"].contains(path) { continue }
             let fs = FakeInstallationFileSystem()
             if failure == 0 { fs.nodes[path]?.owner = 501 }
             if failure == 1 { fs.nodes[path]?.group = 80 }
@@ -89,6 +91,15 @@ func runInstallationChecks() throws -> Int {
             try accept(fs.descriptors.isEmpty)
         }
     }
+    let stock = FakeInstallationFileSystem()
+    stock.nodes["/Library/Application Support"]?.group = 80
+    try MacInstallationVerifier(fileSystem:stock).validate(executableURL:url)
+    try accept(stock.descriptors.isEmpty)
+    let writableShared = FakeInstallationFileSystem()
+    writableShared.nodes["/Library/Application Support"]?.group = 80
+    writableShared.nodes["/Library/Application Support"]?.mode = 0o775
+    try reject { try MacInstallationVerifier(fileSystem:writableShared).validate(executableURL:url) }
+    try accept(writableShared.descriptors.isEmpty)
     for failure in 0..<7 {
         let fs = FakeInstallationFileSystem(), path = MacInstallationPolicy.bundlePath + "/Contents/Resources/policy.json"
         if failure == 0 { fs.nodes[path]?.owner = 501 }
