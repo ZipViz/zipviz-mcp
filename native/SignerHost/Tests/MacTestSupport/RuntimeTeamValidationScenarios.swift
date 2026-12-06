@@ -8,7 +8,7 @@ public enum RuntimeTeamValidationFailure: Error { case assertion(String) }
 /// No signature inspection, Keychain, authentication, GUI or filesystem call occurs.
 public func runRuntimeTeamValidationChecks() throws -> Int {
     var checks=0
-    let separators=["\n","\r","\r\n","\u{0085}","\u{2028}","\u{2029}","\u{0000}","\t"," "]
+    let separators=["\n","\r","\r\n","\u{0085}","\u{2028}","\u{2029}","\u{0000}","\u{000B}","\u{000C}","\t"," "]
     func reader(_ team:String) -> FakeRuntimeReader {
         let result=FakeRuntimeReader();result.facts.teamIdentifier=team
         // Keep all derived claims consistent so only team syntax can reject it.

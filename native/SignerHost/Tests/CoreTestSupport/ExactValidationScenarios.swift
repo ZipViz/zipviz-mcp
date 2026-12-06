@@ -25,7 +25,7 @@ public func runValidationChecks() throws -> Int {
         try require(!validPublicKey(value),"invalid public-key shape")
         try require(!validDigest(value),"invalid digest shape")
     }
-    let separators=["\n","\r","\r\n","\u{0085}","\u{2028}","\u{2029}","\u{0000}","\t"," "]
+    let separators=["\n","\r","\r\n","\u{0085}","\u{2028}","\u{2029}","\u{0000}","\u{000B}","\u{000C}","\t"," "]
     let key=String(repeating:"a",count:64)
     for separator in separators {
         for value in ["cred-1"+separator,separator+"cred-1","cred"+separator+"-1"] {
