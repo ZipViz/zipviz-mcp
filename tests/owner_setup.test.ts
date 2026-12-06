@@ -86,6 +86,23 @@ describe('portable owner first-run setup', () => {
     const h = setup(host); await h.setup.open('link'); await Promise.resolve(); await Promise.resolve();
     expect(h.setup.snapshot()).toEqual({ state: 'unavailable' }); h.setup.dispose();
   });
+  it('reports unavailable for late owner stdout even when a clean exit wins the kill race', async () => {
+    let output!: (chunk: string) => void;
+    let finish!: (code: number) => void;
+    const exited = new Promise<number>(resolve => { finish = resolve; });
+    const host = fake();
+    host.spawn.mockImplementation(async (_id, input) => {
+      output = input.onStdout;
+      return { kill: host.kill, write: vi.fn(), exited };
+    });
+    const h = setup(host);
+    expect((await h.setup.open('choose')).state).toBe('owner-open');
+    output('unexpected late output'); finish(0);
+    await Promise.resolve(); await Promise.resolve();
+    expect(host.kill).toHaveBeenCalledOnce();
+    expect(h.setup.snapshot()).toEqual({ state: 'unavailable' });
+    h.setup.dispose();
+  });
   it('rechecks trust on every open, never treating displayed status as authority', async () => {
     const h = setup(); await h.setup.check();
     h.host.runCommand.mockImplementation(async id => id === 'zipviz-platform' ? 'Darwin arm64' : id === 'zipviz-signer-signature' ? null : '');
