@@ -70,6 +70,10 @@ public enum OwnerStorePresentation: Equatable {
     }
     public var canInitialize: Bool { self == .initializeEmptyStore }
     public var canMutate: Bool { self == .ready }
+    public func display(operationStatus: String?) -> String {
+        guard let operationStatus, !operationStatus.isEmpty else { return guidance }
+        return self == .ready ? operationStatus : operationStatus + "\n" + guidance
+    }
     public var guidance: String {
         switch self {
         case .ready:

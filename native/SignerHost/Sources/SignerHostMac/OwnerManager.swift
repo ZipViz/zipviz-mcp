@@ -173,7 +173,7 @@ import SignerHostCore
             defer { task = nil; updateButtons() }
             do { try await operation(); status.stringValue = "Operation completed." }
             catch { status.stringValue = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue }
-            await refresh()
+            await refresh(operationStatus: status.stringValue)
         }
     }
     @objc private func runAction(_ sender: NSButton) {
@@ -213,7 +213,7 @@ import SignerHostCore
     @objc private func recoverOperation() { perform { [self] in let value = try selectedRecovery(); try await coordinator.recoverInterrupted(operationID: value.id, subject: value.subject) } }
     @objc private func abandonOperation() { perform { [self] in let value = try selectedRecovery(); guard value.canAbandon else { throw HostFailure.protocolViolation }; try await coordinator.abandonOwnerOperation(operationID: value.id, subject: value.subject) } }
     @objc private func cancelOperation() { task?.cancel(); consent.cancelAll() }
-    private func refresh() async {
+    private func refresh(operationStatus: String? = nil) async {
         storePresentation = nil; updateButtons()
         do {
             try credentialSelection.refresh(credentials.publicDescriptors())
@@ -226,7 +226,7 @@ import SignerHostCore
             storePresentation = presentation; updateButtons()
             if presentation != .ready {
                 retained = []; recovery.removeAllItems(); listing.string = ""
-                status.stringValue = presentation.guidance
+                status.stringValue = presentation.display(operationStatus: operationStatus)
                 return
             }
             let links = try await coordinator.publicLinks().filter { routing.includes($0.subject) }
@@ -235,11 +235,12 @@ import SignerHostCore
             retained = OwnerRecoverySelector.choices(ownerOperations: operations, messageRecoveries: messages)
             recovery.removeAllItems(); recovery.addItems(withTitles: retained.map(\.label))
             listing.string = links.map { "\($0.subject.platformId) / \($0.subject.platformOwnerRef) / \($0.subject.platformAgentRef)\n\($0.domain) revision \($0.revision) public key \($0.publicKey)" }.joined(separator: "\n\n")
-            status.stringValue = presentation.guidance
+            status.stringValue = presentation.display(operationStatus: operationStatus)
         } catch {
             storePresentation = nil; credentialSelection.clear()
             retained = []; recovery.removeAllItems(); listing.string = ""
-            status.stringValue = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue
+            let failure = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue
+            status.stringValue = operationStatus.map { $0 + "\n" + failure } ?? failure
             updateButtons()
         }
     }
