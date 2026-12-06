@@ -5,6 +5,7 @@ import SignerHostCore
 public enum CoreScenarios {
     public static func run() async throws -> Int {
         var count = try await tombstoneAssertions()
+        count += try await boundaryAssertions()
         func check(_ condition: Bool, _ label: String) throws {
             guard condition else { throw NSError(domain: "Core assertion: " + label, code: 1) }; count += 1
         }
@@ -145,6 +146,107 @@ public enum CoreScenarios {
                 guard failure == .bindingChanged else { throw failure };checks+=1
             }
             guard store.document!.links.isEmpty,registry.completions==0,credentials.creations==0 else { throw NSError(domain:"Stale authorization reached side effects",code:1) };checks+=1
+        }
+        return checks
+    }
+
+    public static func boundaryAssertions() async throws -> Int {
+        var checks=0
+        func check(_ value: Bool,_ label: String) throws { guard value else { throw NSError(domain:"Core boundary: "+label,code:1) };checks+=1 }
+        let alpha=AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"alpha")
+        let beta=AgentSubject(platformId:"buzz",platformOwnerRef:"owner",platformAgentRef:"beta")
+        let a=AgentLink(subject:alpha,domain:"alpha.example.viz",publicKey:String(repeating:"a",count:64),credentialRef:"alpha-credential",revision:1)
+        let b=AgentLink(subject:beta,domain:"beta.example.viz",publicKey:String(repeating:"b",count:64),credentialRef:"beta-credential",revision:1)
+        func fresh() -> (store:FakeStore,owner:FakeOwner,signer:FakeSigner,registry:FakeRegistry,clock:FakeClock,host:NativeSignerHost) {
+            let state=ProtectedStateDocument(revision:1,links:[a,b],bindingRevisions:[BindingRevision(subject:alpha,revision:1),BindingRevision(subject:beta,revision:1)],credentials:[CredentialDescriptor(credentialRef:a.credentialRef,publicKey:a.publicKey),CredentialDescriptor(credentialRef:b.credentialRef,publicKey:b.publicKey)])
+            let store=FakeStore(state),owner=FakeOwner(),signer=FakeSigner(),registry=FakeRegistry(),clock=FakeClock()
+            registry.identities[a.domain]=RegistryIdentity(domain:a.domain,publicKey:a.publicKey)
+            registry.identities[b.domain]=RegistryIdentity(domain:b.domain,publicKey:b.publicKey)
+            let host=NativeSignerHost(store:store,owner:owner,registry:registry,signer:signer,hasher:FakeHasher(),clock:{clock.now})
+            return (store,owner,signer,registry,clock,host)
+        }
+        func stamp(_ now:Int64) -> String { let f=ISO8601DateFormatter();f.formatOptions=[.withInternetDateTime,.withFractionalSeconds];return f.string(from:Date(timeIntervalSince1970:Double(now)/1000)) }
+        func request(_ op:String,_ subject:AgentSubject,_ fields:[String:Any]=[:]) throws -> Data {
+            var value:[String:Any]=["protocol":1,"id":UUID().uuidString,"op":op,"subject":["platformId":subject.platformId,"platformOwnerRef":subject.platformOwnerRef,"platformAgentRef":subject.platformAgentRef]]
+            fields.forEach {value[$0.key]=$0.value};return try JSONSerialization.data(withJSONObject:value)
+        }
+        func object(_ data:Data) throws -> [String:Any] {try validateSignerResponse(data);return try JSONSerialization.jsonObject(with:data) as! [String:Any]}
+        func code(_ data:Data) throws -> String? {(try object(data)["error"] as? [String:Any])?["code"] as? String}
+        func prepare(_ f:(store:FakeStore,owner:FakeOwner,signer:FakeSigner,registry:FakeRegistry,clock:FakeClock,host:NativeSignerHost),_ subject:AgentSubject=alpha,_ message:String="message",_ timestamp:String?=nil) async throws -> [String:Any] {
+            let reply=try object(await f.host.handle(request("prepare-message",subject,["message":message,"timestamp":timestamp ?? stamp(f.clock.now)])))
+            guard let result=reply["result"] as? [String:Any] else {throw NSError(domain:"Core boundary: prepare",code:1)};return result
+        }
+        do {
+            let f=fresh(),message="quotes \"slash/💚"
+            let ready=try await prepare(f,alpha,message),id=ready["pendingId"] as! String
+            _ = await f.host.handle(try request("commit-message",alpha,["pendingId":id]))
+            let golden=Data(#"{"v":1,"from":"alpha.example.viz","message":"quotes \"slash/💚","timestamp":"2026-12-05T07:00:00.000Z"}"#.utf8)
+            try check(f.signer.calls.count==1 && f.signer.calls[0].2==golden,"independent golden canonical bytes")
+            let betaReady=try await prepare(f,beta)
+            let reply=try object(await f.host.handle(request("commit-message",beta,["pendingId":betaReady["pendingId"]!])))
+            try check((reply["result"] as? [String:Any])?["viz_domain"] as? String==b.domain && f.signer.calls.last?.0==b.credentialRef,"per-agent credential selection")
+            try await f.host.closeSession()
+            try check(try code(await f.host.handle(request("prepare-message",alpha,["message":"x","timestamp":stamp(f.clock.now)])))=="E_CANCELLED","closed session cannot revive")
+        }
+        do {
+            let f=fresh()
+            f.owner.hook = {
+                var changed=f.store.document!
+                changed.revision+=1;changed.links[0]=AgentLink(subject:alpha,domain:a.domain,publicKey:a.publicKey,credentialRef:a.credentialRef,revision:2)
+                changed.bindingRevisions[0].revision=2;f.store.document=changed
+            }
+            let reply=await f.host.handle(try request("prepare-message",alpha,["message":"x","timestamp":stamp(f.clock.now)]))
+            try check(try code(reply)=="E_BINDING_CHANGED" && f.signer.calls.isEmpty,"binding rechecked after owner wait")
+            try check(f.store.document!.pending.isEmpty,"stale review capability removed")
+        }
+        do {
+            let f=fresh(),ready=try await prepare(f)
+            f.owner.tickets.last!.invalidate()
+            try check(try code(await f.host.handle(request("commit-message",alpha,["pendingId":ready["pendingId"]!])))=="E_CANCELLED","cancelled native ticket refuses commit")
+            try check(f.signer.calls.isEmpty && f.store.document!.pending.isEmpty,"cancelled ticket never reaches seed")
+        }
+        do {
+            let f=fresh()
+            for _ in 0..<8 { _ = try await prepare(f) }
+            let reviews=f.owner.reviews.count
+            try check(try code(await f.host.handle(request("prepare-message",alpha,["message":"ninth","timestamp":stamp(f.clock.now)])))=="E_PROTOCOL","global pending cap")
+            try check(f.owner.reviews.count==reviews,"queue capacity checked before owner prompt")
+            f.clock.now+=60000
+            _ = try await prepare(f)
+            try check(f.store.document!.pending.count==1,"expired pending swept")
+            do {try f.owner.tickets[0].validate(f.owner.tickets[0].review);throw NSError(domain:"expired ticket retained",code:1)} catch let failure as HostFailure {try check(failure == .cancelled,"expired memory ticket invalidated")}
+        }
+        for edge:Int64 in [-300000,300000] {
+            let f=fresh(),ready=try await prepare(f,alpha,"edge",stamp(f.clock.now+edge))
+            try check(ready["state"] as? String=="ready","exact clock skew boundary")
+            if edge<0 {
+                f.clock.now+=1
+                try check(try code(await f.host.handle(request("commit-message",alpha,["pendingId":ready["pendingId"]!])))=="E_TIMEOUT","commit freshness rechecked")
+                try check(f.signer.calls.isEmpty,"freshness failure no seed")
+            }
+        }
+        do {
+            let f=fresh();f.store.document=nil
+            try check(try code(await f.host.handle(request("prepare-message",alpha,["message":"x","timestamp":stamp(f.clock.now)])))=="E_SIGNER_UNAVAILABLE","missing ledger no fallback")
+            try check(f.owner.reviews.isEmpty && f.signer.calls.isEmpty,"missing ledger no auth or seed")
+        }
+        do {
+            let f=fresh();f.store.document!.revision=UInt64.max
+            try check(try code(await f.host.handle(request("prepare-message",alpha,["message":"x","timestamp":stamp(f.clock.now)])))=="E_SIGNER_UNAVAILABLE","global revision overflow fails closed")
+            try check(f.owner.reviews.isEmpty,"overflow never prompts")
+        }
+        do {
+            let f=fresh(),ready=try await prepare(f),old=f.store.document!
+            f.store.document=ProtectedStateDocument(revision:old.revision,links:old.links,bindingRevisions:old.bindingRevisions,pending:old.pending,credentials:old.credentials)
+            try check(try code(await f.host.handle(request("commit-message",alpha,["pendingId":ready["pendingId"]!])))=="E_BINDING_CHANGED","ledger incarnation cannot reuse consent")
+            try check(f.signer.calls.isEmpty,"incarnation mismatch no seed")
+        }
+        do {
+            let store=FakeStore(),owner=FakeOwner(),registry=FakeRegistry(),credentials=FakeCredentials(),clock=FakeClock()
+            let coordinator=NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:FakeHasher(),clock:{clock.now})
+            try await coordinator.initialize()
+            _ = try await coordinator.createCredential(subject:alpha)
+            try check(owner.reviews.last?.domain==nil && store.document!.links.isEmpty,"unbound credential needs no invented identity")
         }
         return checks
     }

@@ -29,13 +29,14 @@ final class FakeTicket: OwnerAuthorizationTicket {
 }
 final class FakeOwner: OwnerConsent {
     var reviews: [NativeOwnerReview] = []
+    var tickets: [FakeTicket] = []
     var deny = false
     var hook: (() async throws -> Void)?
     func reviewAndAuthenticate(_ review: NativeOwnerReview) async throws -> any OwnerAuthorizationTicket {
         reviews.append(review)
         try await hook?()
         if deny { throw HostFailure.ownerDenied }
-        return FakeTicket(review)
+        let ticket=FakeTicket(review);tickets.append(ticket);return ticket
     }
 }
 final class FakeHasher: CanonicalHasher {
