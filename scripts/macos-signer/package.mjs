@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Packaging tooling runs outside the native app. It provides no signer runtime.
-import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -155,13 +155,25 @@ export async function buildBundle(options) {
   const meta = { format: 1, kind: fixture ? 'fixture' : 'production', bundleIdentifier: ID + (fixture ? '.fixture' : ''), teamId: options.teamId, version: options.version, architectures, unsignedExecutableSha256: hash(bytes) };
   let created = false;
   try {
-    await mkdir(output, { mode: 0o700 });
+    await mkdir(output, { mode: 0o755 });
     created = true;
     await mkdir(join(output, 'Contents', 'MacOS'), { recursive: true, mode: 0o755 });
     await mkdir(join(output, 'Contents', 'Resources'), { mode: 0o755 });
     await writeFile(join(output, 'Contents', 'Info.plist'), info(meta), { mode: 0o644, flag: 'wx' });
     await writeFile(join(output, 'Contents', 'MacOS', 'zipviz-signer'), bytes, { mode: 0o755, flag: 'wx' });
     await writeFile(join(output, 'Contents', 'Resources', 'package-metadata.json'), JSON.stringify(meta, null, 2) + '\n', { mode: 0o644, flag: 'wx' });
+    // Creation modes are masked by the caller's umask. Normalize only this new
+    // unsigned bundle; the enclosing staging directory must remain private.
+    for (const [path, mode] of [
+      [output, 0o755],
+      [join(output, 'Contents'), 0o755],
+      [join(output, 'Contents', 'MacOS'), 0o755],
+      [join(output, 'Contents', 'Resources'), 0o755],
+      [join(output, 'Contents', 'MacOS', 'zipviz-signer'), 0o755],
+      [join(output, 'Contents', 'Info.plist'), 0o644],
+      [join(output, 'Contents', 'Resources', 'package-metadata.json'), 0o644],
+    ])
+      await chmod(path, mode);
     return summary(await inspectBundle({ bundle: output, fixture }), 'unsigned');
   }
   catch (error) {
@@ -295,7 +307,7 @@ export async function notarizeBundle(options, context = {}) {
   const archive = absolute(options.archive, 'archive');
   if (!archive.endsWith('.zip'))
     fail('Final archive must be a ZIP');
-  if (archive.startsWith(absolute(options.bundle, 'bundle') + '/'))
+  if (archive.toLowerCase().startsWith(absolute(options.bundle, 'bundle').toLowerCase() + '/'))
     fail('Archive must be outside the signed bundle');
   await safePath(archive, { parentOnly: true });
   await absent(archive);
