@@ -82,9 +82,16 @@ final class FakeRegistryHTTP: RegistryHTTP {
         return responses.removeFirst()
     }
 }
-final class FakeOwnerTicket: OwnerAuthorizationTicket {}
-final class FakeOwnerSeedSigner: SeedSigner {
+final class FakeOwnerTicket: OwnerAuthorizationTicket {
+    func validate(_ review: NativeOwnerReview) throws {}
+    func invalidate() {}
+}
+final class FakeOwnerSeedSigner: SeedSigner, OwnerProofSigner {
     var calls = 0
+    var canonicals: [Data] = []
+    func signOwnerProof(credentialRef: String, expectedPublicKey: String, canonical: Data, authorization: any OwnerAuthorizationTicket) throws -> Data {
+        calls += 1; canonicals.append(canonical); return Data(repeating: 1, count: 64)
+    }
     func sign(credentialRef: String, expectedPublicKey: String, canonical: Data, authorization: any OwnerAuthorizationTicket) throws -> Data {
         calls += 1
         return Data(repeating: 1, count: 64)
