@@ -34,7 +34,7 @@ function fakeHost(options: { target?: string | null; rows?: any[]; memberships?:
   const tools = new Map<string, any>();
   const tabs: any[] = [];
   let cleanup = () => {};
-  const runCommand = vi.fn(async () => options.target === undefined ? 'Darwin arm64\n' : options.target);
+  const runCommand = vi.fn(async (id: string) => id === 'zipviz-platform' ? (options.target === undefined ? 'Darwin arm64\n' : options.target) : '');
   const spawn = options.spawn ?? vi.fn(async () => { throw new Error('Native fixture absent'); });
   const request = vi.fn(async () => { throw new Error('Unexpected request'); });
   apply({
@@ -81,7 +81,7 @@ describe('Buzz lazy native host adapter', () => {
   ])('normalizes released secure relay origins %s / %s', async (relay, memberOrigin) => {
     const h = fakeHost({ rows: [{ ...local, relay }], memberships: [{ key: local.key, origin: memberOrigin, connected: true }] });
     await h.sign();
-    expect(h.runCommand).toHaveBeenCalledExactlyOnceWith('zipviz-platform');
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({ onStdout: expect.any(Function) }));
   });
 
@@ -115,13 +115,20 @@ describe('Buzz lazy native host adapter', () => {
   it('resolves a background membership without selected-community lookup', async () => {
     const h = fakeHost();
     await h.sign();
-    expect(h.runCommand).toHaveBeenCalledExactlyOnceWith('zipviz-platform');
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({
       args: ["--stdio"], onStdout: expect.any(Function), env: expect.objectContaining({ NODE_OPTIONS: null, LD_PRELOAD: null }),
     }));
     expect(h.spawn.mock.calls[0][1]).not.toHaveProperty('agentCredential');
     expect(h.spawn.mock.calls[0][1]).not.toHaveProperty('secrets');
     expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it('checks publisher trust before signing even when no owner tab was opened', async () => {
+    const h = fakeHost();
+    h.runCommand.mockImplementation(async id => id === 'zipviz-platform' ? 'Darwin arm64' : id === 'zipviz-signer-signature' ? null : '');
+    expect(JSON.parse(await h.sign()).error).toBe('E_SIGNER_UNAVAILABLE');
+    expect(h.spawn).not.toHaveBeenCalled();
   });
 
   it.each([null, 'Windows ARM64', 'Darwin x86_64', 'Darwin arm64 extra', 'x'.repeat(129)])('refuses unknown or oversized target without fallback %#', async target => {
