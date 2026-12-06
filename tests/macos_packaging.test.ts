@@ -9,6 +9,19 @@ const teamId = "ABCDE12345", version = "0.0.0", certificate = Buffer.from("publi
 const profile = { Platform: ["OSX"], Name: "Synthetic distribution profile", UUID: "00000000-0000-4000-8000-000000000001", TeamIdentifier: [teamId], ApplicationIdentifierPrefix: [teamId], ProvisionsAllDevices: true, ExpirationDate: "2099-01-01T00:00:00Z", DeveloperCertificates: [certificate.toString("base64")], Entitlements: { "com.apple.application-identifier": teamId + ".ai.zipviz.signer", "com.apple.developer.team-identifier": teamId, "keychain-access-groups": [teamId + ".ai.zipviz.signer"] } };
 const entitlements = profile.Entitlements;
 const jobId = "00000000-0000-4000-8000-000000000002";
+const signedDetails = [
+  "Identifier=ai.zipviz.signer",
+  "CodeDirectory v=20500 size=512 flags=0x10000(runtime) hashes=8+7 location=embedded",
+  `Authority=Developer ID Application: Example (${teamId})`,
+  "Authority=Developer ID Certification Authority",
+  `TeamIdentifier=${teamId}`,
+  "Timestamp=Dec 6, 2026 at 12:00:00 PM",
+  "CDHash=synthetic",
+].join("\n") + "\n";
+const diagnosticStreams = (text: string, stream: string) => stream === "stdout" ? { stdout: text, stderr: "" }
+  : stream === "stderr" ? { stdout: "", stderr: text }
+  : { stdout: text.split("\n").filter((_, index) => index % 2 === 0).join("\n"), stderr: text.split("\n").filter((_, index) => index % 2 !== 0).join("\n") };
+
 function macho(cpu = 0x0100000c, signed = false) {
   const b = Buffer.alloc(signed ? 48 : 32);
   b.writeUInt32LE(0xfeedfacf, 0);
@@ -50,7 +63,9 @@ describe("macOS packaging preparation", () => {
       if (file === "/usr/bin/codesign" && args.includes("--display") && args.includes("--entitlements"))
         return { stdout: "synthetic entitlements", stderr: "" };
       if (file === "/usr/bin/codesign" && args.includes("--display"))
-        return { stdout: "", stderr: `Authority=Developer ID Application: Example (${teamId})\nTeamIdentifier=${teamId}\nflags=0x10000(runtime)\nCDHash=synthetic\n` };
+        return (overrides.signedDiagnostics as { stdout: string; stderr: string } | undefined) ?? { stdout: "", stderr: signedDetails };
+      if (file === "/usr/sbin/spctl")
+        return (overrides.gatekeeperDiagnostics as { stdout: string; stderr: string } | undefined) ?? { stdout: "", stderr: `${bundle}: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Example (${teamId})\n` };
       if (file === "/usr/bin/codesign" && args.includes("--sign")) {
         await writeFile(join(bundle, "Contents/MacOS/zipviz-signer"), macho(0x0100000c, true));
         return { stdout: "", stderr: "" };
@@ -189,6 +204,72 @@ describe("macOS packaging preparation", () => {
     const run = fakeRunner({ profile: badProfile });
     await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).rejects.toThrow();
     expect(run.mock.calls.some(([file, args]) => file === "/usr/bin/codesign" && args.includes("--sign"))).toBe(false);
+  });
+  it.each([
+    ["missing timestamp", signedDetails.replace(/^Timestamp=.*\n/m, "")],
+    ["none timestamp", signedDetails.replace(/^Timestamp=.*$/m, "Timestamp=none")],
+    ["uppercase none timestamp", signedDetails.replace(/^Timestamp=.*$/m, "Timestamp=NONE")],
+    ["empty timestamp", signedDetails.replace(/^Timestamp=.*$/m, "Timestamp=   ")],
+    ["local signing time only", signedDetails.replace(/^Timestamp=.*$/m, "Signed Time=Dec 6, 2026 at 12:00:00 PM")],
+    ["wrong identifier", signedDetails.replace("Identifier=ai.zipviz.signer", "Identifier=ai.zipviz.other")],
+    ["unanchored identifier", signedDetails.replace("Identifier=ai.zipviz.signer", "DecoyIdentifier=ai.zipviz.signer")],
+    ["contradictory identifier", signedDetails + "Identifier=ai.zipviz.other\n"],
+    ["wrong team", signedDetails.replace(`TeamIdentifier=${teamId}`, "TeamIdentifier=OTHER12345")],
+    ["unanchored team", signedDetails.replace(`TeamIdentifier=${teamId}`, `DecoyTeamIdentifier=${teamId}`)],
+    ["contradictory team", signedDetails + "TeamIdentifier=OTHER12345\n"],
+    ["unanchored authority", signedDetails.replace("Authority=Developer ID Application:", "DecoyAuthority=Developer ID Application:")],
+    ["unanchored code directory", signedDetails.replace("CodeDirectory v=", "Decoy CodeDirectory v=")],
+    ["runtime decoy outside code directory", signedDetails.replace("flags=0x10000(runtime)", "flags=0x0(none)") + "Decoy flags=0x10000(runtime)\n"],
+    ["unanchored timestamp", signedDetails.replace("Timestamp=", "DecoyTimestamp=")],
+  ])("rejects %s before notarization submission", async (_label, details) => {
+    await buildBundle(options());
+    const run = fakeRunner({ signedDiagnostics: { stdout: "", stderr: details } });
+    await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).rejects.toThrow(/signature|identifier|timestamp|authority|runtime|team/i);
+    run.mockClear();
+    const archive = join(dir, "release.zip");
+    await expect(notarizeBundle({ bundle, identity, teamId, provisioningProfile, keychainProfile: "owner-notary", archive }, context(run))).rejects.toThrow(/signature|identifier|timestamp|authority|runtime|team/i);
+    expect(run.mock.calls.some(([file, args]) => file === "/usr/bin/xcrun" && args[0] === "notarytool" && args[1] === "submit")).toBe(false);
+    expect(run.mock.calls.some(([file]) => file === "/usr/bin/ditto")).toBe(false);
+    await expect(readFile(archive)).rejects.toThrow();
+  });
+  it.each(["stdout", "stderr", "split", "crlf"])("accepts complete signed diagnostics in %s", async stream => {
+    await buildBundle(options());
+    const details = stream === "crlf" ? signedDetails.replaceAll("\n", "\r\n") : signedDetails;
+    const run = fakeRunner({ signedDiagnostics: diagnosticStreams(details, stream === "crlf" ? "stderr" : stream) });
+    await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).resolves.toMatchObject({ mode: "signed" });
+  });
+  it.each([
+    ["disabled assessment", "assessments disabled\n"],
+    ["disabled with accepted decoy", "APP: accepted\nsource=Notarized Developer ID\nassessments disabled\n"],
+    ["local override", "APP: accepted\nsource=Notarized Developer ID\noverride=security disabled\n"],
+    ["uppercase override", "APP: accepted\nsource=Notarized Developer ID\nOVERRIDE=local policy\n"],
+    ["non-notarized source", "APP: accepted\nsource=Developer ID\n"],
+    ["missing source", "APP: accepted\n"],
+    ["unanchored source", "APP: accepted\nDecoysource=Notarized Developer ID\n"],
+    ["missing accepted result", "source=Notarized Developer ID\n"],
+    ["rejected result", "APP: rejected\nsource=Notarized Developer ID\n"],
+    ["acceptance prose decoy", "APP: accepted by local override policy\nsource=Notarized Developer ID\n"],
+    ["contradictory source", "APP: accepted\nsource=Notarized Developer ID\nsource=Developer ID\n"],
+  ])("refuses exit-zero Gatekeeper %s and produces no final ZIP", async (_label, text) => {
+    await buildBundle(options());
+    const run = fakeRunner({ gatekeeperDiagnostics: { stdout: "", stderr: text.replaceAll("APP", bundle) } });
+    await signBundle({ bundle, identity, teamId, provisioningProfile }, context(run));
+    run.mockClear();
+    const archive = join(dir, "release.zip");
+    await expect(notarizeBundle({ bundle, identity, teamId, provisioningProfile, keychainProfile: "owner-notary", archive }, context(run))).rejects.toThrow(/Gatekeeper|notarized|assessment/i);
+    expect(run.mock.calls.filter(([file, args]) => file === "/usr/bin/xcrun" && args[0] === "notarytool" && args[1] === "submit")).toHaveLength(1);
+    expect(run.mock.calls.filter(([file]) => file === "/usr/bin/ditto")).toHaveLength(1);
+    await expect(readFile(archive)).rejects.toThrow();
+  });
+  it.each(["stdout", "stderr", "split", "crlf"])("accepts notarized Gatekeeper diagnostics in %s", async stream => {
+    await buildBundle(options());
+    let details = `${bundle}: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Example (${teamId})\n`;
+    if (stream === "crlf") details = details.replaceAll("\n", "\r\n");
+    const run = fakeRunner({ gatekeeperDiagnostics: diagnosticStreams(details, stream === "crlf" ? "stderr" : stream) });
+    await signBundle({ bundle, identity, teamId, provisioningProfile }, context(run));
+    const archive = join(dir, "release.zip");
+    await expect(notarizeBundle({ bundle, identity, teamId, provisioningProfile, keychainProfile: "owner-notary", archive }, context(run))).resolves.toMatchObject({ mode: "notarized", submissionId: jobId });
+    expect(await readFile(archive, "utf8")).toBe("synthetic zip");
   });
   it("notarizes once, checks accepted log, staples and validates the app, assesses it, then builds final ZIP", async () => {
     await buildBundle(options());
