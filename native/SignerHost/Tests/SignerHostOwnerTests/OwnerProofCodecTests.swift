@@ -27,6 +27,9 @@ final class OwnerProofCodecTests: XCTestCase {
     func testRejectsInvalidPublicProofInputs() {
         XCTAssertThrowsError(try OwnerProofCodec.check(domain:"peer.example.viz",challenge:String(repeating:"A",count:43),signedAtMS:-1))
         XCTAssertThrowsError(try OwnerProofCodec.check(domain:"peer.example.viz.attacker.example",challenge:String(repeating:"A",count:43),signedAtMS:0))
+        XCTAssertThrowsError(try OwnerProofCodec.keyID(publicKey:String(repeating:"a",count:64)+"\n"))
+        XCTAssertThrowsError(try OwnerProofCodec.check(domain:"peer.example.viz\n",challenge:String(repeating:"A",count:43),signedAtMS:0))
+        XCTAssertThrowsError(try OwnerProofCodec.check(domain:"peer.example.viz",challenge:String(repeating:"A",count:43)+"\n",signedAtMS:0))
         XCTAssertThrowsError(try OwnerProofCodec.envelope(publicKey:String(repeating:"07",count:32),signature:Data(count:63)))
     }
 }

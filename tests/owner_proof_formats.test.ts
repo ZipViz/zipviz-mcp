@@ -28,7 +28,7 @@ describe("shared native owner proof codecs", () => {
     const f={schema_version:"1.0",type:"zipviz.check.response",domain:"peer.example.viz",
       challenge:"A".repeat(43),audience:"api.zipviz.ai",signed_at_ms:1700000000000};
     for(const invalid of [{...f,signature:{}},{...f,other:1},{...f,signed_at_ms:NaN},
-      {...f,signed_at_ms:Number.MAX_SAFE_INTEGER+1},{...f,audience:"attacker.example"}])
+      {...f,signed_at_ms:Number.MAX_SAFE_INTEGER+1},{...f,audience:"attacker.example"},{...f,challenge:f.challenge+"\n"},{...f,domain:f.domain+"\n"}])
       expect(()=>ownerProofBytes("check",invalid)).toThrow();
   });
 });
