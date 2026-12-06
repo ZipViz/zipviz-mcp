@@ -29,6 +29,9 @@ final class FakeSecItems: SecItemAccess {
         reads.append(query); return (readStatus, readValue)
     }
     func add(_ attributes: [String: Any]) -> OSStatus { adds.append(attributes); return addStatus }
+    func addSeed(_ attributes: [String: Any], seed: UnsafeRawBufferPointer) -> OSStatus {
+        adds.append(attributes); return seed.count == 32 ? addStatus : errSecParam
+    }
     func update(_ query: [String: Any], attributes: [String: Any]) -> OSStatus {
         updates.append((query, attributes)); return updateStatus
     }
@@ -47,4 +50,11 @@ final class FakeRandomBytes: RandomByteFilling {
         guard buffer.count == value.count else { throw MacAdapterError.cryptoFailure }
         value.copyBytes(to: buffer.bindMemory(to: UInt8.self))
     }
+}
+
+final class FakeAuthenticationContext: NSObject, MacAuthenticationContext {
+    var interactionNotAllowed = false
+    var invalidations = 0
+    var secItemValue: AnyObject { self }
+    func invalidate() { invalidations += 1 }
 }

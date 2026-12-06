@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import LocalAuthentication
 import Security
 import XCTest
 @testable import SignerHostMac
@@ -9,7 +8,7 @@ final class SeedVaultTests: XCTestCase {
     func ticket(scope: MacAuthorizationScope, operation: String, ref: String?, key: String?, canonical: Data?) -> MacOwnerAuthorizationTicket {
         MacOwnerAuthorizationTicket(operationID: operation, scope: scope, credentialRef: ref, expectedPublicKey: key,
                                     canonicalDigest: canonical.map { SHA256.hash(data: $0).map { String(format:"%02x",$0) }.joined() },
-                                    bindingRevision: 1, expiresAtMilliseconds: 2000, sessionID: "native-session", context: LAContext())
+                                    bindingRevision: 1, expiresAtMilliseconds: 2000, sessionID: "native-session", authenticationContext: FakeAuthenticationContext())
     }
     func testScopedStandardProviderSignsOnlyReviewedBytesAndWipesOwnedBuffer() throws {
         let ephemeral = Curve25519.Signing.PrivateKey()
