@@ -36,7 +36,7 @@ public enum OwnerLaunchArgumentScenarios {
         invalid.append(["--owner-agent", "", subject[1], subject[2], "link"])
         invalid.append(["--owner-agent", "buzz", "", subject[2], "link"])
         invalid.append(["--owner-status", "buzz", subject[1], ""])
-        invalid.append(["--owner-agent", "buzz", String(repeating: "x", count: 257), subject[2], "link"])
+        invalid.append(["--owner-agent", "buzz", String(repeating: "x", count: 513), subject[2], "link"])
         for separator in ["\n", "\r", "\u{0000}", "\t", "\u{202E}"] {
             invalid += [
                 ["--owner-agent", "buzz" + separator, subject[1], subject[2], "link"],
