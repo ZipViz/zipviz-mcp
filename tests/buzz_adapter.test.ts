@@ -133,11 +133,33 @@ describe('Buzz lazy native host adapter', () => {
     expect(h.request).not.toHaveBeenCalled();
   });
 
-  it('checks publisher trust before signing even when no owner tab was opened', async () => {
-    const h = fakeHost();
-    h.runCommand.mockImplementation(async id => id === 'zipviz-platform' ? 'Darwin arm64' : id === 'zipviz-signer-signature' ? null : '');
-    expect(JSON.parse(await h.sign()).error).toBe('E_SIGNER_UNAVAILABLE');
-    expect(h.spawn).not.toHaveBeenCalled();
+  it.each(['zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature'].flatMap(id =>
+    [null, 'forged advisory output', 'throw'].map(value => [id, value] as const)))('does not let advisory %s output gate pinned message signing %#', async (id, value) => {
+    const signature = Buffer.alloc(64, 1).toString('base64');
+    const messages: any[] = [];
+    const spawn = vi.fn(async (_id: string, options: any) => ({
+      exited: new Promise<number | null>(() => {}), kill: vi.fn(async () => {}),
+      async write(line: string) {
+        const request = JSON.parse(line); messages.push(request);
+        const result = request.op === 'prepare-message'
+          ? { state: 'ready', pendingId: 'pending0000000001', subject: request.subject, viz_domain: 'first.example.viz',
+              timestamp: request.timestamp, expiresAt: Date.now() + 60000, bindingRevision: 1 }
+          : { viz_domain: 'first.example.viz', signature, timestamp: '2026-12-05T18:00:00.000Z', signing_version: 1 };
+        options.onStdout(JSON.stringify({ protocol: 1, id: request.id, result }) + '\n');
+      },
+    }));
+    const h = fakeHost({ spawn });
+    h.runCommand.mockImplementation(async command => {
+      if (command === 'zipviz-platform') return 'Darwin arm64';
+      if (command !== id) return '';
+      if (value === 'throw') throw new Error('Advisory command unavailable');
+      return value;
+    });
+    expect(JSON.parse(await h.sign())).toMatchObject({ viz_domain: 'first.example.viz', signature });
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
+    expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({ args: ['--stdio'] }));
+    expect(messages.map(message => message.op)).toEqual(['prepare-message', 'commit-message']);
+    expect(h.request).not.toHaveBeenCalled();
   });
 
   it.each([null, 'Windows ARM64', 'Darwin x86_64', 'Darwin arm64 extra', 'x'.repeat(129)])('refuses unknown or oversized target without fallback %#', async target => {

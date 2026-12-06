@@ -80,10 +80,11 @@ describe('Buzz existing-agent owner tab', () => {
     expect(tree).toContain('linked.example.viz'); expect(tree).toContain('c'.repeat(64)); expect(tree).not.toContain('credentialRef');
     h.unmount(); h.unload();
   });
-  it('guides installation on failed publisher verification and never runs the app', async () => {
+  it('labels the publisher diagnostic advisory and still reads the pinned native status', async () => {
     const h = host({ trust: null }); const tree = JSON.stringify(await h.click('Check installation'));
     expect(tree).toContain('https://github.com/ZipViz/zipviz-mcp/releases'); expect(tree).toContain('signature');
-    expect(h.spawn).not.toHaveBeenCalled(); h.unmount(); h.unload();
+    expect(tree).toContain('Advisory'); expect(tree).toContain('ZipVizSigner is ready');
+    expect(h.spawn).toHaveBeenCalledOnce(); h.unmount(); h.unload();
   });
   it('refuses stale or remote agent context before host commands', async () => {
     const h = host(); h.render(); h.state.rows = [{ ...agent, place: 'elsewhere' }];

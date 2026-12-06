@@ -41,16 +41,34 @@ describe('portable owner first-run setup', () => {
     h.setup.dispose();
   });
   it.each([
-    ['zipviz-signer-installed', null, 'missing'],
+    ['zipviz-signer-installed', null, 'reported-missing'],
     ['zipviz-signer-installed', 'unexpected', 'unavailable'],
-    ['zipviz-signer-runnable', null, 'not-runnable'],
-    ['zipviz-signer-signature', null, 'untrusted'],
-    ['zipviz-signer-signature', 'TeamIdentifier=OTHERTEAM1', 'untrusted'],
-    ['zipviz-signer-signature', ' '.repeat(129), 'untrusted'],
-  ])('fails closed before app execution for %s %#', async (command, result, state) => {
-    const h = setup(fake({ commands: { [command]: result } }));
-    expect((await h.setup.check()).state).toBe(state);
-    expect(h.host.spawn).not.toHaveBeenCalled(); h.setup.dispose();
+    ['zipviz-signer-runnable', null, 'reported-not-runnable'],
+    ['zipviz-signer-signature', null, 'signature-unconfirmed'],
+    ['zipviz-signer-signature', 'TeamIdentifier=OTHERTEAM1', 'signature-unconfirmed'],
+    ['zipviz-signer-signature', ' '.repeat(129), 'signature-unconfirmed'],
+  ])('reports advisory %s findings without selecting or executing a product %#', async (command, result, state) => {
+    const host = fake({ commands: { [command]: result } });
+    expect(await inspectSignerInstallation(host, { revalidate: () => true })).toEqual({ state });
+    expect(host.spawn).not.toHaveBeenCalled();
+    const h = setup(host);
+    expect((await h.setup.check()).state).toBe('linked');
+    expect(h.setup.adviceSnapshot()).toEqual({ state });
+    expect(host.spawn).toHaveBeenCalledOnce(); h.setup.dispose();
+  });
+  it.each(['link', 'register', 'choose'] as const)('opens pinned owner %s independently of advisory failure', async action => {
+    const h = setup(fake({ commands: { 'zipviz-signer-installed': null, 'zipviz-signer-runnable': null, 'zipviz-signer-signature': null } }));
+    expect((await h.setup.open(action)).state).toBe('owner-open');
+    expect(h.host.trace).toEqual(['zipviz-platform', 'spawn:--owner-agent']);
+    h.setup.dispose();
+  });
+  it.each(['zipviz-signer-installed','zipviz-signer-runnable','zipviz-signer-signature'])('still reads pinned native status if advisory %s throws', async id => {
+    const host = fake(); const original = host.runCommand.getMockImplementation()!;
+    host.runCommand.mockImplementation(async command => { if (command === id) throw new Error('Advisory unavailable'); return original(command); });
+    const h = setup(host);
+    expect((await h.setup.check()).state).toBe('linked');
+    expect(h.setup.adviceSnapshot()).toEqual({ state: 'unavailable' });
+    expect(host.spawn).toHaveBeenCalledOnce(); h.setup.dispose();
   });
   it.each([null, 'Linux x86_64\n', 'Darwin mystery', 'Darwin arm64 extra', 'x'.repeat(129)])('refuses unsupported or oversized target %#', async target => {
     const h = setup(fake({ commands: { 'zipviz-platform': target } }));
@@ -103,18 +121,26 @@ describe('portable owner first-run setup', () => {
     expect(h.setup.snapshot()).toEqual({ state: 'unavailable' });
     h.setup.dispose();
   });
-  it('rechecks trust on every open, never treating displayed status as authority', async () => {
+  it('never treats displayed advisory success or failure as owner launch authority', async () => {
     const h = setup(); await h.setup.check();
-    h.host.runCommand.mockImplementation(async id => id === 'zipviz-platform' ? 'Darwin arm64' : id === 'zipviz-signer-signature' ? null : '');
-    expect((await h.setup.open('link')).state).toBe('untrusted');
-    expect(h.host.spawn).toHaveBeenCalledTimes(1); h.setup.dispose();
+    h.host.runCommand.mockImplementation(async id => id === 'zipviz-platform' ? 'Darwin arm64' : null);
+    expect((await h.setup.open('link')).state).toBe('owner-open');
+    expect(h.host.spawn).toHaveBeenCalledTimes(2);
+    expect(h.host.trace.filter(id => id === 'zipviz-signer-signature')).toHaveLength(1);
+    h.setup.dispose();
   });
-  it('refuses a changed membership after any awaited host command before spawning', async () => {
-    let eligible = true;
-    const host = fake();
-    host.runCommand.mockImplementation(async id => { if (id === 'zipviz-signer-signature') eligible = false; return id === 'zipviz-platform' ? 'Darwin arm64' : ''; });
+  it('refuses a changed membership after the compatibility hint before spawning', async () => {
+    let eligible = true; const host = fake();
+    host.runCommand.mockImplementation(async () => { eligible = false; return 'Darwin arm64'; });
     const h = setup(host, { revalidate: () => eligible });
     expect((await h.setup.open('link')).state).toBe('ineligible');
+    expect(host.spawn).not.toHaveBeenCalled(); h.setup.dispose();
+  });
+  it('rechecks eligibility after advisory waits before reading native status', async () => {
+    let eligible = true; const host = fake(); const original = host.runCommand.getMockImplementation()!;
+    host.runCommand.mockImplementation(async id => { if (id === 'zipviz-signer-signature') eligible = false; return original(id); });
+    const h = setup(host, { revalidate: () => eligible });
+    expect((await h.setup.check()).state).toBe('ineligible');
     expect(host.spawn).not.toHaveBeenCalled(); h.setup.dispose();
   });
   it('refuses missing eligibility before probing, and handles thrown checks without leaking error text', async () => {
@@ -193,14 +219,14 @@ describe('public owner status and argv boundary', () => {
     expect(first.host.spawn.mock.calls[0][1].args).toEqual(second.host.spawn.mock.calls[0][1].args);
     first.setup.dispose(); second.setup.dispose();
   });
-  it('verifies explicit Developer ID, bundle ID and Team before invoking any product code', async () => {
+  it('keeps the explicit Developer ID and Team diagnostic advisory, without an executable selection', async () => {
     const commands = contract.macOS.commands;
     const verify = commands.find(command => command.id === 'zipviz-signer-signature')!;
     expect(verify.program).toBe('codesign');
     expect(verify.args).toEqual(['--verify', '--deep', '--strict',
       '-R=anchor apple generic and identifier "ai.zipviz.signer" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "WGUXMG2GU6"',
       '/Library/Application Support/ZipViz/ZipVizSigner.app']);
-    const host = fake(); expect((await inspectSignerInstallation(host, [artifact], { revalidate: () => true })).state).toBe('ready');
+    const host = fake(); expect(await inspectSignerInstallation(host, { revalidate: () => true })).toEqual({ state: 'reported-present' });
     expect(host.spawn).not.toHaveBeenCalled();
   });
 });
