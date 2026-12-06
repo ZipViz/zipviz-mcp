@@ -2,8 +2,8 @@ import Foundation
 import SignerContracts
 import SignerHostCore
 
-enum CoreScenarios {
-    static func run() async throws -> Int {
+public enum CoreScenarios {
+    public static func run() async throws -> Int {
         var count = 0
         func check(_ condition: Bool, _ label: String) throws {
             guard condition else { throw NSError(domain: "Core assertion: " + label, code: 1) }; count += 1

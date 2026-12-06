@@ -1,4 +1,5 @@
 import XCTest
+import SignerHostCoreTestSupport
 @testable import SignerHostCore
 final class HostCoreTests: XCTestCase {
     func testProductionCoreWithFakeBoundaryPorts() async throws {

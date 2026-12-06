@@ -15,10 +15,12 @@ let package = Package(
         .target(name: "SignerHostCore", dependencies: [.product(name: "SignerContracts", package: "SignerContracts")]),
         .target(name: "SignerHostMac", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")]),
         .executableTarget(name: "ZipVizSigner", dependencies: ["SignerHostCore", "SignerHostMac", .product(name: "SignerContracts", package: "SignerContracts")]),
-        .testTarget(name: "SignerHostCoreTests", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], exclude: ["Checks.swift"]),
-        .executableTarget(name: "SignerHostCoreChecks", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/SignerHostCoreTests", exclude: ["HostCoreTests.swift"], sources: ["Checks.swift", "Fakes.swift", "CoreScenarios.swift"]),
+        .target(name: "SignerHostCoreTestSupport", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/CoreTestSupport"),
+        .testTarget(name: "SignerHostCoreTests", dependencies: ["SignerHostCore", "SignerHostCoreTestSupport"]),
+        .executableTarget(name: "SignerHostCoreChecks", dependencies: ["SignerHostCoreTestSupport"], path: "Tests/SignerHostCoreChecks"),
         .testTarget(name: "SignerHostOwnerTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")]),
-        .testTarget(name: "SignerHostMacTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], exclude: ["Checks.swift"]),
-        .executableTarget(name: "SignerHostMacChecks", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/SignerHostMacTests", exclude: ["KeychainStateTests.swift", "RuntimeGuardTests.swift", "SeedVaultTests.swift"], sources: ["Checks.swift", "AdapterTestSupport.swift"]),
+        .target(name: "SignerHostMacTestSupport", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/MacTestSupport"),
+        .testTarget(name: "SignerHostMacTests", dependencies: ["SignerHostMac", "SignerHostCore", "SignerHostMacTestSupport", .product(name: "SignerContracts", package: "SignerContracts")]),
+        .executableTarget(name: "SignerHostMacChecks", dependencies: ["SignerHostMac", "SignerHostCore", "SignerHostMacTestSupport", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/SignerHostMacChecks"),
     ]
 )
