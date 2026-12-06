@@ -342,8 +342,12 @@ private enum OwnerTransportScenarios {
         // The dispatcher never completed any of the eight requests above.
         var overloadDispatches = 0
         var overloadCloses = 0
+        var overloadReads = 0
         do {
-            try OwnerStdioReader.run(read: { Data(String(repeating: "{}\n", count: limit + 1).utf8) },
+            try OwnerStdioReader.run(read: {
+                overloadReads += 1
+                return overloadReads == 1 ? Data(String(repeating: "{}\n", count: limit + 1).utf8) : nil
+            },
                 dispatch: { _, _ in overloadDispatches += 1 }, onClose: { overloadCloses += 1 })
             throw OwnerScenarioFailure.assertion("overload must close instead of blocking stdin")
         } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
