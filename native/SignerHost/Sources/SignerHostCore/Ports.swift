@@ -121,6 +121,11 @@ public struct PublicMessageRecovery: Codable, Equatable {
     public let messageBytes: Int
     public let expiresAt: Int64
     public let phase: PendingPhase
+    public init(id: String, subject: AgentSubject, domain: String, publicKey: String, bindingRevision: Int,
+                canonicalDigest: String, messageBytes: Int, expiresAt: Int64, phase: PendingPhase) {
+        self.id=id;self.subject=subject;self.domain=domain;self.publicKey=publicKey;self.bindingRevision=bindingRevision
+        self.canonicalDigest=canonicalDigest;self.messageBytes=messageBytes;self.expiresAt=expiresAt;self.phase=phase
+    }
     public init(_ operation: ProtectedPending) {
         id=operation.id;subject=operation.subject;domain=operation.link.domain;publicKey=operation.link.publicKey
         bindingRevision=operation.link.revision;canonicalDigest=operation.canonicalDigest;messageBytes=operation.messageBytes
