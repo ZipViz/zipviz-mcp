@@ -60,3 +60,24 @@ public struct OwnerStatusReader {
         return data
     }
 }
+
+/// Presentation hints only. Initialization and identity operations retain their
+/// independent native authorization and protected-state checks.
+public enum OwnerStorePresentation: Equatable {
+    case ready, initializeEmptyStore, recoverMissingStore
+    public init(initialized: Bool, hasHeldCredentials: Bool) {
+        self = initialized ? .ready : hasHeldCredentials ? .recoverMissingStore : .initializeEmptyStore
+    }
+    public var canInitialize: Bool { self == .initializeEmptyStore }
+    public var canMutate: Bool { self == .ready }
+    public var guidance: String {
+        switch self {
+        case .ready:
+            return "Protected store ready. Choose an existing credential explicitly. Link or Register requires native review and authentication."
+        case .initializeEmptyStore:
+            return "No protected store yet. Choose Initialize store, then review and authenticate creating the empty store. No key or .viz identity is created. Additional credentials need a separate explicit owner action."
+        case .recoverMissingStore:
+            return "Protected state is missing but held credentials remain. Explicit state recovery is required; do not reset or replace credentials. No identity operation is available."
+        }
+    }
+}

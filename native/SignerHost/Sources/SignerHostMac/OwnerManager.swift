@@ -69,6 +69,7 @@ import SignerHostCore
     private let status = NSTextField(wrappingLabelWithString: "Public descriptors and links load without authentication.")
     private let listing = NSTextView()
     private var credentialSelection = OwnerCredentialSelection()
+    private var storePresentation: OwnerStorePresentation?
     private var retained: [OwnerRecoveryChoice] = []
     private var task: Task<Void, Never>?
     private var buttons: [NSButton] = []
@@ -135,6 +136,7 @@ import SignerHostCore
             fields.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
             fields.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -18),
             scroll.widthAnchor.constraint(equalTo: fields.widthAnchor)])
+        updateButtons()
     }
     public func show() {
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
@@ -156,11 +158,19 @@ import SignerHostCore
     private func selectedCredential() throws -> CredentialDescriptor {
         guard let selected = credentialSelection.selected else { throw HostFailure.unlinked }; return selected
     }
+    private func updateButtons() {
+        for button in buttons {
+            let action = button.identifier?.rawValue
+            let allowed = action == "refresh" || (action == "initialize"
+                ? storePresentation?.canInitialize == true : storePresentation?.canMutate == true)
+            button.isEnabled = task == nil && allowed
+        }
+    }
     private func perform(_ operation: @escaping () async throws -> Void) {
         guard task == nil else { return }
         buttons.forEach { $0.isEnabled = false }
         task = Task { @MainActor in
-            defer { task = nil; buttons.forEach { $0.isEnabled = true } }
+            defer { task = nil; updateButtons() }
             do { try await operation(); status.stringValue = "Operation completed." }
             catch { status.stringValue = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue }
             await refresh()
@@ -204,19 +214,34 @@ import SignerHostCore
     @objc private func abandonOperation() { perform { [self] in let value = try selectedRecovery(); guard value.canAbandon else { throw HostFailure.protocolViolation }; try await coordinator.abandonOwnerOperation(operationID: value.id, subject: value.subject) } }
     @objc private func cancelOperation() { task?.cancel(); consent.cancelAll() }
     private func refresh() async {
+        storePresentation = nil; updateButtons()
         do {
             try credentialSelection.refresh(credentials.publicDescriptors())
             credential.removeAllItems(); credential.addItem(withTitle: "Choose an existing credential…")
             credential.addItems(withTitles: try credentialSelection.descriptors.map { try OwnerProofCodec.keyID(publicKey: $0.publicKey) })
             let chosenIndex = credentialSelection.selected.flatMap { credentialSelection.descriptors.firstIndex(of: $0) }
             credential.selectItem(at: chosenIndex.map { $0 + 1 } ?? 0)
+            let initialized = try await coordinator.publicStoreInitialized()
+            let presentation = OwnerStorePresentation(initialized: initialized, hasHeldCredentials: !credentialSelection.descriptors.isEmpty)
+            storePresentation = presentation; updateButtons()
+            if presentation != .ready {
+                retained = []; recovery.removeAllItems(); listing.string = ""
+                status.stringValue = presentation.guidance
+                return
+            }
             let links = try await coordinator.publicLinks().filter { routing.includes($0.subject) }
             let operations = try await coordinator.pendingOwnerOperations().filter { routing.includes($0.subject) }
             let messages = try await coordinator.pendingMessageRecoveries().filter { routing.includes($0.subject) }
             retained = OwnerRecoverySelector.choices(ownerOperations: operations, messageRecoveries: messages)
             recovery.removeAllItems(); recovery.addItems(withTitles: retained.map(\.label))
             listing.string = links.map { "\($0.subject.platformId) / \($0.subject.platformOwnerRef) / \($0.subject.platformAgentRef)\n\($0.domain) revision \($0.revision) public key \($0.publicKey)" }.joined(separator: "\n\n")
-        } catch { status.stringValue = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue }
+            status.stringValue = presentation.guidance
+        } catch {
+            storePresentation = nil; credentialSelection.clear()
+            retained = []; recovery.removeAllItems(); listing.string = ""
+            status.stringValue = (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue
+            updateButtons()
+        }
     }
     public func windowWillClose(_ notification: Notification) { task?.cancel(); consent.cancelAll(); onClose() }
 }

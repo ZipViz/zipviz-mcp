@@ -17,6 +17,11 @@ public actor NativeOwnerCoordinator {
         self.store=store;self.owner=owner;self.registry=registry;self.ownerRegistry=ownerRegistry
         self.credentials=credentials;self.hasher=hasher;self.clock=clock;self.session=session
     }
+    /// Read-only first-run distinction. Only actual absence is uninitialized;
+    /// locked, unreadable or corrupt protected state never becomes a reset hint.
+    public func publicStoreInitialized() throws -> Bool {
+        let document = try store.load(); try document?.validate(); return document != nil
+    }
     public func publicLinks() throws -> [PublicAgentLink] { try loadState(store).links.map(PublicAgentLink.init) }
     public func pendingOwnerOperations() throws -> [ProtectedOwnerOperation] { try loadState(store).ownerOperations }
     public func pendingMessageRecoveries() throws -> [PublicMessageRecovery] {
