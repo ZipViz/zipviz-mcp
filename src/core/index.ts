@@ -8,3 +8,7 @@ export type { VerifyToolResult } from "./verification.js";
 export type { AgentSubject, CoreHostRequest, CoreHostResponse, CoreCallContext, SignerPort, SignerReceipt, SignRequest } from "./ports.js";
 export { createSignerClient, createJsonLineChannel, SignerError, isSignerErrorCode } from "./signer-client.js";
 export type { SignerErrorCode, SignerTransport, JsonLineChannel } from "./signer-client.js";
+
+export { createOwnerSetup, inspectSignerInstallation, selectSignerArtifact, ownerLaunchArguments, parseOwnerStatus, OWNER_PROCESS_ENV } from "./owner-setup.js";
+export { OWNER_SETUP_CONTRACT } from "./owner-contract.generated.js";
+export type { OwnerAction, OwnerSetupState, OwnerSetupHost, OwnerProcess, SetupArtifact, PublicOwnerLink, InstallationAdvice } from "./owner-setup.js";

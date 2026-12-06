@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { apply } from '../integrations/buzz/plugin.js';
-import { attachZipViz } from './fixtures/second-adapter.js';
+import { attachZipViz, attachZipVizOwner } from './fixtures/second-adapter.js';
 
 function adapters(replies: unknown[]) {
   const buzz = new Map<string, any>();
@@ -26,5 +26,21 @@ describe('second thin adapter canary', () => {
     const h = adapters(replies as unknown[]);
     expect(await h.buzz(name as string, args)).toEqual(await h.other(name as string, args));
     expect(h.requests[0].mock.calls).toEqual(h.requests[1].mock.calls);
+  });
+});
+
+
+describe('second owner setup adapter canary', () => {
+  it.each(['link', 'register', 'choose'] as const)('wires %s through the unchanged portable core', async action => {
+    const subject = { platformId: 'canary', platformOwnerRef: 'owner-public', platformAgentRef: 'agent-public' };
+    const runCommand = vi.fn(async id => id === 'zipviz-platform' ? 'Darwin arm64' : '');
+    const kill = vi.fn(async () => {});
+    const spawn = vi.fn(async () => ({ kill, exited: new Promise<number | null>(() => {}) }));
+    const controller = attachZipVizOwner({ subject, host: { runCommand, spawn }, revalidate: () => true,
+      artifacts: [{ id: 'zipviz-signer-darwin-arm64', target: 'Darwin arm64' }] });
+    expect((await controller.open(action)).state).toBe('owner-open');
+    expect(spawn.mock.calls[0][1].args).toEqual(['--owner-agent', 'canary', 'owner-public', 'agent-public', action]);
+    expect(runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
+    controller.dispose(); expect(kill).toHaveBeenCalledOnce();
   });
 });

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { validateRemoteSuccess, validateRemoteFailure, VERIFY_FAILURE_CODES_BY_STATUS } from '../src/lib/verify-contract.js';
 import { explainVerification } from '../src/tools/explain_verification.js';
+import { validateBuzzV1HostCommands } from './fixtures/buzz-v1-host-commands.js';
 import { apply, inject } from '../integrations/buzz/plugin.js';
 
 const domain = 'ticki.adkgo.viz';
@@ -10,7 +11,7 @@ const args = { domain, message: 'Original message 🦊', timestamp: '2026-12-04T
 const reputation = { entropy_score: 0.7, z_score: 0.2, drift_detected: false, calibration_stage: 'full' };
 const success = { verified: true, identity: domain, signing_version: 1, freshness_checked: true, blue_tick: true, reputation };
 function response(body: unknown, status = 200) { return { status, headers: {}, body: JSON.stringify(body) }; }
-function host(replies: any[] = [], route = { relay: local.relay, origin: 'https://background.example' }) {
+function host(replies: any[] = [], route = { relay: local.relay, origin: 'https://background.example' }, hostPorts: Record<string, unknown> = {}) {
   const tools = new Map<string, any>();
   const instructions: any[] = [];
   const request = vi.fn(async () => {
@@ -19,7 +20,7 @@ function host(replies: any[] = [], route = { relay: local.relay, origin: 'https:
     if (!next) throw new Error('Unexpected request');
     return next;
   });
-  apply({ host: { request }, react: { createElement() { return null; } }, effect(start: any) { start(); }, agents: {
+  apply({ host: { request, ...hostPorts }, react: { createElement() { return null; } }, effect(start: any) { start(); }, agents: {
     registerTab() {}, snapshot() { return { status: 'ready', running: [{ ...local, relay: route.relay }] }; }, memberships() { return [{ key: local.key, origin: route.origin, connected: true }]; },
     addTool(tool: any) { expect(tools.has(tool.name)).toBe(false); tools.set(tool.name, tool); },
     addInstructions(value: any) { instructions.push(value); },
@@ -36,6 +37,14 @@ describe('Buzz distributed plugin with a fake host', () => {
     const h = host();
     expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'exact' }))).toMatchObject({ error: 'E_SIGNER_UNAVAILABLE' });
     expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it('never starts an unpinned production signer even if every advisory would report success', async () => {
+    const runCommand = vi.fn(async (id: string) => id === 'zipviz-platform' ? 'Darwin arm64' : '');
+    const spawn = vi.fn(async () => { throw new Error('Unpinned executable must never start'); });
+    const h = host([], undefined, { runCommand, spawn });
+    expect(JSON.parse(await h.call('zipviz_sign_message', { message: 'Exact fixture' })).error).toBe('E_SIGNER_UNAVAILABLE');
+    expect(spawn).not.toHaveBeenCalled(); expect(runCommand).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -76,11 +85,19 @@ describe('Buzz distributed plugin with a fake host', () => {
     expect(Object.keys(manifest).filter(key => !acceptedKeys.has(key))).toEqual([]);
   });
 
+  it('passes released Buzz v1.0.11 HostCommand and valid_program validation', async () => {
+    const manifest = JSON.parse(await readFile(new URL('../integrations/buzz/manifest.json', import.meta.url), 'utf8'));
+    expect(() => validateBuzzV1HostCommands(manifest.host.commands)).not.toThrow();
+  });
+
   it('declares the fixed HTTPS origin, capped lazy probe and unified tools', async () => {
     const manifest = JSON.parse(await readFile(new URL('../integrations/buzz/manifest.json', import.meta.url), 'utf8'));
     expect(manifest.apiVersion).toBe(1);
     expect(manifest.id).toBe('zipviz');
-    expect(manifest.host).toEqual({ networkOrigins: ['https://api.zipviz.ai'], commands: [{ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 }] });
+    expect(manifest.host.networkOrigins).toEqual(['https://api.zipviz.ai']);
+    expect(manifest.host.commands.map((command: any) => command.id)).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
+    expect(manifest.host).not.toHaveProperty('processes');
+    expect(manifest.host.commands[0]).toEqual({ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 });
     expect(inject).toEqual(['agents', 'host', 'react']);
     const h = host();
     expect([...h.tools.keys()]).toEqual(['zipviz_lookup', 'zipviz_verify', 'zipviz_explain_verification', 'zipviz_status', 'zipviz_sign_message']);

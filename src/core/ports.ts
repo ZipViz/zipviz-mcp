@@ -47,7 +47,7 @@ export function isAgentSubject(value: unknown): value is AgentSubject {
     if (!value || typeof value !== "object" || Array.isArray(value))
         return false;
     const v = value as Record<string, unknown>;
-    return Object.keys(v).length === 3 && typeof v.platformId === "string" && /^[a-z][a-z0-9.-]{0,31}$/.test(v.platformId) &&
+    return Object.keys(v).length === 3 && typeof v.platformId === "string" && /^[a-z][a-z0-9.-]{0,31}$/.exec(v.platformId)?.[0] === v.platformId &&
         [v.platformOwnerRef, v.platformAgentRef].every(x => typeof x === "string" && x.length >= 1 && x.length <= SIGNER_SUBJECT_REF_MAX_LENGTH * 2 &&
-            Array.from(x).length <= SIGNER_SUBJECT_REF_MAX_LENGTH && subjectReferencePattern.test(x));
+            Array.from(x).length <= SIGNER_SUBJECT_REF_MAX_LENGTH && subjectReferencePattern.exec(x)?.[0] === x);
 }

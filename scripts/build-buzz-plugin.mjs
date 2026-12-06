@@ -7,6 +7,8 @@ const ALLOWED_INPUTS = new Set([
   '<define:__ZIPVIZ_SIGNER_ARTIFACTS__>',
   'integrations/buzz/plugin-source.ts',
   'src/core/index.ts',
+  'src/core/owner-setup.ts',
+  'src/core/owner-contract.generated.ts',
   'src/core/message-v1.ts',
   'src/core/ports.ts',
   'src/core/runtime.ts',
@@ -54,12 +56,13 @@ for (const entry of catalog) {
     throw new Error('Invalid flat artifact sibling pins.');
   }
 }
+const ownerSetup = JSON.parse(await readFile(new URL('../contracts/owner-setup.json', import.meta.url), 'utf8'));
 const manifest = {
   id: 'zipviz', name: 'ZipViz', apiVersion: 1,
   description: 'Verify signed peers, read public standing and request owner-approved signing for linked existing agents.',
   host: {
     networkOrigins: ['https://api.zipviz.ai'],
-    commands: [{ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 }],
+    commands: [{ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 }, ...ownerSetup.macOS.commands],
     ...(catalog.length ? { processes: catalog.map(entry => ({
       id: entry.id, program: 'zipviz-signer',
       artifact: { path: entry.path, sha256: entry.sha256, ...(entry.siblings?.length ? { siblings: entry.siblings } : {}) },

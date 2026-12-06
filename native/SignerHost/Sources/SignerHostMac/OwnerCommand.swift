@@ -1,15 +1,55 @@
 import Foundation
+import SignerContracts
 import SignerHostCore
+
+/// Public selected-agent routing only; this is never an authorization capability.
+public struct OwnerAgentRoute: Equatable {
+    public let subject: AgentSubject
+    public let action: String
+    public init(subject: AgentSubject, action: String) throws {
+        guard isValidAgentSubject(subject), OwnerSetupContract.actions.contains(action) else {
+            throw HostFailure.protocolViolation
+        }
+        self.subject = subject; self.action = action
+    }
+}
 
 public enum OwnerCommand: Equatable {
     case manager, stdio, help
+    case ownerAgent(OwnerAgentRoute)
+    case ownerStatus(AgentSubject)
+
+    public var agentRoute: OwnerAgentRoute? {
+        if case .ownerAgent(let route) = self { return route }; return nil
+    }
+
     public static func parse(_ arguments: [String]) throws -> OwnerCommand {
         switch arguments {
         case []: return .manager
         case ["--stdio"]: return .stdio
         case ["--help"]: return .help
-        default: throw HostFailure.protocolViolation
+        default:
+            if arguments.count == 5, arguments[0] == OwnerSetupContract.agentArgument {
+                let subject = try parseSubject(Array(arguments[1...3]))
+                return .ownerAgent(try OwnerAgentRoute(subject: subject, action: arguments[4]))
+            }
+            if arguments.count == 4, arguments[0] == OwnerSetupContract.statusArgument {
+                return .ownerStatus(try parseSubject(Array(arguments[1...3])))
+            }
+            throw HostFailure.protocolViolation
         }
     }
-    public static let helpText = "ZipVizSigner\nUsage: zipviz-signer [--stdio | --help]\nWith no arguments, opens the native owner manager.\n"
+    private static func parseSubject(_ values: [String]) throws -> AgentSubject {
+        let subject = AgentSubject(platformId: values[0], platformOwnerRef: values[1], platformAgentRef: values[2])
+        guard isValidAgentSubject(subject) else { throw HostFailure.protocolViolation }; return subject
+    }
+    public static let helpText = """
+    ZipVizSigner
+    Usage: zipviz-signer [--stdio | --help]
+           zipviz-signer --owner-agent <platform> <owner-public-ref> <agent-public-ref> <link|register|choose>
+           zipviz-signer --owner-status <platform> <owner-public-ref> <agent-public-ref>
+    With no arguments, opens the native owner manager.
+    Owner arguments route public context only. All changes require native owner review.
+
+    """
 }

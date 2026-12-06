@@ -34,7 +34,7 @@ function fakeHost(options: { target?: string | null; rows?: any[]; memberships?:
   const tools = new Map<string, any>();
   const tabs: any[] = [];
   let cleanup = () => {};
-  const runCommand = vi.fn(async () => options.target === undefined ? 'Darwin arm64\n' : options.target);
+  const runCommand = vi.fn(async (id: string) => id === 'zipviz-platform' ? (options.target === undefined ? 'Darwin arm64\n' : options.target) : '');
   const spawn = options.spawn ?? vi.fn(async () => { throw new Error('Native fixture absent'); });
   const request = vi.fn(async () => { throw new Error('Unexpected request'); });
   apply({
@@ -72,6 +72,15 @@ describe('Buzz lazy native host adapter', () => {
     expect(h.spawn).not.toHaveBeenCalled();
   });
 
+  it('does not expose the local identity tab for remote execution bindings', () => {
+    const h = fakeHost();
+    expect(h.tabs[0].when({ ...local, executionBinding: { mode: 'remote' } })).toBe(false);
+    expect(h.tabs[0].when({ ...local, executionBinding: true })).toBe(false);
+    expect(h.tabs[0].when(local)).toBe(true);
+    expect(h.runCommand).not.toHaveBeenCalled();
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['wss://background.example', 'https://background.example'],
     ['https://background.example', 'https://background.example'],
@@ -81,7 +90,7 @@ describe('Buzz lazy native host adapter', () => {
   ])('normalizes released secure relay origins %s / %s', async (relay, memberOrigin) => {
     const h = fakeHost({ rows: [{ ...local, relay }], memberships: [{ key: local.key, origin: memberOrigin, connected: true }] });
     await h.sign();
-    expect(h.runCommand).toHaveBeenCalledExactlyOnceWith('zipviz-platform');
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({ onStdout: expect.any(Function) }));
   });
 
@@ -115,12 +124,41 @@ describe('Buzz lazy native host adapter', () => {
   it('resolves a background membership without selected-community lookup', async () => {
     const h = fakeHost();
     await h.sign();
-    expect(h.runCommand).toHaveBeenCalledExactlyOnceWith('zipviz-platform');
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
     expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({
       args: ["--stdio"], onStdout: expect.any(Function), env: expect.objectContaining({ NODE_OPTIONS: null, LD_PRELOAD: null }),
     }));
     expect(h.spawn.mock.calls[0][1]).not.toHaveProperty('agentCredential');
     expect(h.spawn.mock.calls[0][1]).not.toHaveProperty('secrets');
+    expect(h.request).not.toHaveBeenCalled();
+  });
+
+  it.each(['zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature'].flatMap(id =>
+    [null, 'forged advisory output', 'throw'].map(value => [id, value] as const)))('does not let advisory %s output gate pinned message signing %#', async (id, value) => {
+    const signature = Buffer.alloc(64, 1).toString('base64');
+    const messages: any[] = [];
+    const spawn = vi.fn(async (_id: string, options: any) => ({
+      exited: new Promise<number | null>(() => {}), kill: vi.fn(async () => {}),
+      async write(line: string) {
+        const request = JSON.parse(line); messages.push(request);
+        const result = request.op === 'prepare-message'
+          ? { state: 'ready', pendingId: 'pending0000000001', subject: request.subject, viz_domain: 'first.example.viz',
+              timestamp: request.timestamp, expiresAt: Date.now() + 60000, bindingRevision: 1 }
+          : { viz_domain: 'first.example.viz', signature, timestamp: '2026-12-05T18:00:00.000Z', signing_version: 1 };
+        options.onStdout(JSON.stringify({ protocol: 1, id: request.id, result }) + '\n');
+      },
+    }));
+    const h = fakeHost({ spawn });
+    h.runCommand.mockImplementation(async command => {
+      if (command === 'zipviz-platform') return 'Darwin arm64';
+      if (command !== id) return '';
+      if (value === 'throw') throw new Error('Advisory command unavailable');
+      return value;
+    });
+    expect(JSON.parse(await h.sign())).toMatchObject({ viz_domain: 'first.example.viz', signature });
+    expect(h.runCommand.mock.calls.map(call => call[0])).toEqual(['zipviz-platform']);
+    expect(h.spawn).toHaveBeenCalledExactlyOnceWith('zipviz-signer-darwin-arm64', expect.objectContaining({ args: ['--stdio'] }));
+    expect(messages.map(message => message.op)).toEqual(['prepare-message', 'commit-message']);
     expect(h.request).not.toHaveBeenCalled();
   });
 
