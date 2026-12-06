@@ -68,7 +68,10 @@ authority. It never creates a platform agent or changes its platform keys.
   are retained.
 - **Recovery:** reconcile a retained operation explicitly after an unknown outcome.
   Interrupted message commits also appear in the recovery selector. There is no
-  automatic proof resubmission or signature retry.
+  automatic proof resubmission or signature retry. If creation produced no
+  credential, abandonment checks the private inventory before and after fresh
+  owner authentication. Existing or late credentials remain in Keychain; linking
+  or registering one requires fresh native proof and final protected-state adoption.
 
 All owner registry traffic goes directly to `https://api.zipviz.ai` using system
 TLS. Redirects, alternate origins and proxy overrides are refused. Native owner
