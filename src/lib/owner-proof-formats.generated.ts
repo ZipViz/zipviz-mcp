@@ -46,5 +46,6 @@ export const ownerProofFormats = {
     "openclaw",
     "hermes",
     "other"
-  ]
+  ],
+  "subjectIDPrefix": "ZipViz subject-id v1"
 } as const;

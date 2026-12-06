@@ -45,5 +45,6 @@
     "openclaw",
     "hermes",
     "other"
-  ]
+  ],
+  "subjectIDPrefix": "ZipViz subject-id v1"
 }

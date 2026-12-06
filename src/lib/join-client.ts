@@ -1,3 +1,4 @@
+import { ownerProofFormats } from "./owner-proof-formats.generated.js";
 import { generateKeyPairSync, randomUUID, type KeyObject } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
@@ -310,7 +311,7 @@ export class JoinClient {
         revision: ms, status: z.literal("registered"), identity_status: z.literal("active") }).safeParse(response.body);
       if (!current.success || current.data.domain !== live.domain || current.data.public_key !== live.public_key
         || current.data.incarnation !== live.incarnation) unexpected(id);
-      const subject = `sub1_${Buffer.from(hash(Buffer.from(`ZipViz subject-id v1\0${canonicalize({
+      const subject = `sub1_${Buffer.from(hash(Buffer.from(`${ownerProofFormats.subjectIDPrefix}\0${canonicalize({
         registry_origin: "https://api.zipviz.ai", domain: live.domain, incarnation: live.incarnation,
       })}`, "utf8")), "hex").toString("base64url")}`;
       if (subject !== live.subject_agent_id) unexpected(id);

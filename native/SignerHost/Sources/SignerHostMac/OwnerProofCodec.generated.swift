@@ -54,7 +54,8 @@ public enum OwnerProofCodec {
     "openclaw",
     "hermes",
     "other"
-  ]
+  ],
+  "subjectIDPrefix": "ZipViz subject-id v1"
 }
 """#.utf8)) as! [String: Any]
     static let prefixes = formats["prefixes"] as! [String: String]
@@ -79,6 +80,15 @@ public enum OwnerProofCodec {
         return result
     }
     static func digest(_ bytes: Data) -> String { SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined() }
+    public static func subjectID(domain:String,incarnation:String)throws->String {
+        guard domain.utf8.count<=253,
+              matches(domain,"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+viz$"),
+              matches(incarnation,"^[0-9a-f]{32}$"),
+              let prefix=formats["subjectIDPrefix"] as? String else { throw HostFailure.protocolViolation }
+        let fields:[String:Any]=["registry_origin":"https://"+audience,"domain":domain,"incarnation":incarnation]
+        let hash=Data(SHA256.hash(data:Data((prefix+"\0"+(try json(fields))).utf8)))
+        return "sub1_"+hash.base64EncodedString().replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"=",with:"")
+    }
     public static func keyID(publicKey: String) throws -> String { "sha256:" + digest(try publicBytes(publicKey)) }
 
     // JSON string spelling matches the existing JavaScript JCS serializer,
