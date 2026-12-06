@@ -151,27 +151,39 @@ export function apply(ctx: Context): void {
       const privacy = 'Opening this tab does not access a private key or request authentication. Public verification is already available.';
       if (!React.useMemo || !React.useState || !React.useEffect) return React.createElement('section', null,
         React.createElement('p', null, intro), React.createElement('p', null, privacy));
-      const controller = React.useMemo(() => {
-        const client = Object.freeze({ key: agent.key, owner: agent.owner, pubkey: agent.pubkey });
-        const original = resolve(client);
-        return createOwnerSetup({ host: ctx.host, artifacts: __ZIPVIZ_SIGNER_ARTIFACTS__,
-          subject: { platformId: 'buzz', platformOwnerRef: agent.owner, platformAgentRef: agent.pubkey },
+      // Memoize only inert routing data. Each effect owns a fresh controller,
+      // including React StrictMode cleanup/replay on the released Buzz host.
+      const holder = React.useMemo(() => ({
+        current: undefined as ReturnType<typeof createOwnerSetup> | undefined,
+        client: Object.freeze({ key: agent.key, owner: agent.owner, pubkey: agent.pubkey }),
+      }), [agent.key, agent.owner, agent.pubkey]);
+      const [view, setView] = React.useState({ holder, state: { state: 'unchecked' } as OwnerSetupState });
+      const state: OwnerSetupState = view.holder === holder ? view.state : { state: 'unchecked' };
+      React.useEffect(() => {
+        let original: ReturnType<typeof resolve>;
+        const controller = createOwnerSetup({ host: ctx.host, artifacts: __ZIPVIZ_SIGNER_ARTIFACTS__,
+          subject: { platformId: 'buzz', platformOwnerRef: holder.client.owner, platformAgentRef: holder.client.pubkey },
           revalidate: () => {
-            const current = resolve(client);
-            return !!original && !!current && original.key === current.key && original.relay === current.relay &&
+            const current = resolve(holder.client);
+            if (!current) return false;
+            if (!original) original = current;
+            return original.key === current.key && original.relay === current.relay &&
               original.subject.platformOwnerRef === current.subject.platformOwnerRef && original.subject.platformAgentRef === current.subject.platformAgentRef;
           },
         });
-      }, [agent.key, agent.owner, agent.pubkey]);
-      const [view, setView] = React.useState({ controller, state: controller.snapshot() });
-      const state: OwnerSetupState = view.controller === controller ? view.state : controller.snapshot();
-      React.useEffect(() => {
-        setView({ controller, state: controller.snapshot() });
-        const unsubscribe = controller.subscribe(() => setView({ controller, state: controller.snapshot() }));
-        const stop = () => { unsubscribe(); controller.dispose(); pending.delete(stop); };
+        holder.current = controller;
+        setView({ holder, state: controller.snapshot() });
+        const unsubscribe = controller.subscribe(() => {
+          if (holder.current === controller) setView({ holder, state: controller.snapshot() });
+        });
+        const stop = () => {
+          unsubscribe(); controller.dispose();
+          if (holder.current === controller) holder.current = undefined;
+          pending.delete(stop);
+        };
         pending.add(stop);
         return stop;
-      }, [controller]);
+      }, [holder]);
       const messages: Record<OwnerSetupState['state'], string> = {
         unchecked: 'Check installation to set up this existing agent.',
         checking: 'Checking ZipVizSigner installation and public identity.',
@@ -200,11 +212,11 @@ export function apply(ctx: Context): void {
         state.state === 'linked' ? React.createElement('div', null,
           React.createElement('p', null, 'Linked identity: ', state.link.viz_domain),
           React.createElement('p', null, 'Public key fingerprint: ', React.createElement('code', { style: { overflowWrap: 'anywhere' } }, state.link.publicKey))) : null,
-        button('Check installation', () => controller.check()),
+        button('Check installation', () => holder.current?.check() ?? Promise.resolve({ state: 'cancelled' })),
         React.createElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' } },
-          button('Link a .viz I already hold', () => controller.open('link')),
-          button('Register a .viz for this agent', () => controller.open('register')),
-          button('Choose or switch identity', () => controller.open('choose'))),
+          button('Link a .viz I already hold', () => holder.current?.open('link') ?? Promise.resolve({ state: 'cancelled' })),
+          button('Register a .viz for this agent', () => holder.current?.open('register') ?? Promise.resolve({ state: 'cancelled' })),
+          button('Choose or switch identity', () => holder.current?.open('choose') ?? Promise.resolve({ state: 'cancelled' }))),
         React.createElement('p', null, 'The native owner window lets you choose among held credentials. Creating a credential and linking or changing an identity each require your explicit approval. Requested registration names are subject to registry allocation.'),
         React.createElement('a', { href: OWNER_SETUP_CONTRACT.macOS.releaseUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Install signed ZipVizSigner'),
         React.createElement('p', null, 'Install only the matching signed app from the official release page. This plugin never downloads or installs it for you.'));

@@ -1096,32 +1096,39 @@ function apply(ctx) {
         React.createElement("p", null, intro),
         React.createElement("p", null, privacy)
       );
-      const controller = React.useMemo(() => {
-        const client = Object.freeze({ key: agent.key, owner: agent.owner, pubkey: agent.pubkey });
-        const original = resolve(client);
-        return createOwnerSetup({
+      const holder = React.useMemo(() => ({
+        current: void 0,
+        client: Object.freeze({ key: agent.key, owner: agent.owner, pubkey: agent.pubkey })
+      }), [agent.key, agent.owner, agent.pubkey]);
+      const [view, setView] = React.useState({ holder, state: { state: "unchecked" } });
+      const state = view.holder === holder ? view.state : { state: "unchecked" };
+      React.useEffect(() => {
+        let original;
+        const controller = createOwnerSetup({
           host: ctx.host,
           artifacts: define_ZIPVIZ_SIGNER_ARTIFACTS_default,
-          subject: { platformId: "buzz", platformOwnerRef: agent.owner, platformAgentRef: agent.pubkey },
+          subject: { platformId: "buzz", platformOwnerRef: holder.client.owner, platformAgentRef: holder.client.pubkey },
           revalidate: () => {
-            const current = resolve(client);
-            return !!original && !!current && original.key === current.key && original.relay === current.relay && original.subject.platformOwnerRef === current.subject.platformOwnerRef && original.subject.platformAgentRef === current.subject.platformAgentRef;
+            const current = resolve(holder.client);
+            if (!current) return false;
+            if (!original) original = current;
+            return original.key === current.key && original.relay === current.relay && original.subject.platformOwnerRef === current.subject.platformOwnerRef && original.subject.platformAgentRef === current.subject.platformAgentRef;
           }
         });
-      }, [agent.key, agent.owner, agent.pubkey]);
-      const [view, setView] = React.useState({ controller, state: controller.snapshot() });
-      const state = view.controller === controller ? view.state : controller.snapshot();
-      React.useEffect(() => {
-        setView({ controller, state: controller.snapshot() });
-        const unsubscribe = controller.subscribe(() => setView({ controller, state: controller.snapshot() }));
+        holder.current = controller;
+        setView({ holder, state: controller.snapshot() });
+        const unsubscribe = controller.subscribe(() => {
+          if (holder.current === controller) setView({ holder, state: controller.snapshot() });
+        });
         const stop = () => {
           unsubscribe();
           controller.dispose();
+          if (holder.current === controller) holder.current = void 0;
           pending.delete(stop);
         };
         pending.add(stop);
         return stop;
-      }, [controller]);
+      }, [holder]);
       const messages = {
         unchecked: "Check installation to set up this existing agent.",
         checking: "Checking ZipVizSigner installation and public identity.",
@@ -1158,13 +1165,13 @@ function apply(ctx) {
           React.createElement("p", null, "Linked identity: ", state.link.viz_domain),
           React.createElement("p", null, "Public key fingerprint: ", React.createElement("code", { style: { overflowWrap: "anywhere" } }, state.link.publicKey))
         ) : null,
-        button("Check installation", () => controller.check()),
+        button("Check installation", () => holder.current?.check() ?? Promise.resolve({ state: "cancelled" })),
         React.createElement(
           "div",
           { style: { display: "flex", flexWrap: "wrap", gap: "var(--space-2)" } },
-          button("Link a .viz I already hold", () => controller.open("link")),
-          button("Register a .viz for this agent", () => controller.open("register")),
-          button("Choose or switch identity", () => controller.open("choose"))
+          button("Link a .viz I already hold", () => holder.current?.open("link") ?? Promise.resolve({ state: "cancelled" })),
+          button("Register a .viz for this agent", () => holder.current?.open("register") ?? Promise.resolve({ state: "cancelled" })),
+          button("Choose or switch identity", () => holder.current?.open("choose") ?? Promise.resolve({ state: "cancelled" }))
         ),
         React.createElement("p", null, "The native owner window lets you choose among held credentials. Creating a credential and linking or changing an identity each require your explicit approval. Requested registration names are subject to registry allocation."),
         React.createElement("a", { href: OWNER_SETUP_CONTRACT.macOS.releaseUrl, target: "_blank", rel: "noopener noreferrer" }, "Install signed ZipVizSigner"),
