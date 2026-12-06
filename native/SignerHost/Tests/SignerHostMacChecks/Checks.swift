@@ -3,6 +3,7 @@ import Foundation
 import Security
 import SignerHostCore
 @testable import SignerHostMac
+@testable import SignerHostMacTestSupport
 
 // Exercises native adapters only through fake runtime, SecItem and authentication
 // ports. This executable never invokes a production Keychain or owner UI API.

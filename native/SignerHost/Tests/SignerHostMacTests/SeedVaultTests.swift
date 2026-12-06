@@ -3,6 +3,7 @@ import Foundation
 import Security
 import XCTest
 @testable import SignerHostMac
+@testable import SignerHostMacTestSupport
 
 final class SeedVaultTests: XCTestCase {
     func ticket(scope: MacAuthorizationScope, operation: String, ref: String?, key: String?, canonical: Data?) -> MacOwnerAuthorizationTicket {

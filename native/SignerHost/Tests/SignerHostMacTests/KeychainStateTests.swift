@@ -2,6 +2,7 @@ import Foundation
 import Security
 import XCTest
 @testable import SignerHostMac
+@testable import SignerHostMacTestSupport
 
 final class KeychainStateTests: XCTestCase {
     let ledgerID = "00000000-0000-4000-8000-000000000001"

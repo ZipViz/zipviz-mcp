@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import SignerHostMac
+@testable import SignerHostMacTestSupport
 
 final class RuntimeGuardTests: XCTestCase {
     func testVerifiedSelfDerivesTheExactPrivateGroup() throws {
