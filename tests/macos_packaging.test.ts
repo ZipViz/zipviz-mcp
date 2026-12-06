@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 // @ts-expect-error The packaging tool intentionally ships as dependency-free Node ESM.
 import { buildBundle, verifyBundle, signBundle, notarizeBundle } from "../scripts/macos-signer/package.mjs";
 const teamId = "ABCDE12345", version = "0.0.0", certificate = Buffer.from("public synthetic certificate"), identity = createHash("sha1").update(certificate).digest("hex").toUpperCase();
-const profile = { Name: "Synthetic distribution profile", UUID: "00000000-0000-4000-8000-000000000001", TeamIdentifier: [teamId], ApplicationIdentifierPrefix: [teamId], ProvisionsAllDevices: true, ExpirationDate: "2099-01-01T00:00:00Z", DeveloperCertificates: [certificate.toString("base64")], Entitlements: { "com.apple.application-identifier": teamId + ".ai.zipviz.signer", "com.apple.developer.team-identifier": teamId, "keychain-access-groups": [teamId + ".ai.zipviz.signer"] } };
+const profile = { Platform: ["OSX"], Name: "Synthetic distribution profile", UUID: "00000000-0000-4000-8000-000000000001", TeamIdentifier: [teamId], ApplicationIdentifierPrefix: [teamId], ProvisionsAllDevices: true, ExpirationDate: "2099-01-01T00:00:00Z", DeveloperCertificates: [certificate.toString("base64")], Entitlements: { "com.apple.application-identifier": teamId + ".ai.zipviz.signer", "com.apple.developer.team-identifier": teamId, "keychain-access-groups": [teamId + ".ai.zipviz.signer"] } };
 const entitlements = profile.Entitlements;
 const jobId = "00000000-0000-4000-8000-000000000002";
 function macho(cpu = 0x0100000c, signed = false) {
@@ -38,8 +38,13 @@ describe("macOS packaging preparation", () => {
         return { stdout: "synthetic cms", stderr: "" };
       if (file === "/usr/bin/python3")
         return { stdout: JSON.stringify(input === "synthetic cms" ? (overrides.profile ?? profile) : entitlements), stderr: "" };
-      if (file === "/usr/bin/codesign" && args.includes("--extract-certificates")) {
-        await writeFile(args[2] + "0", certificate);
+      if (file === "/usr/bin/codesign" && args.some(arg => arg.startsWith("--extract-certificates"))) {
+        const option = args.find(arg => arg.startsWith("--extract-certificates="));
+        if (!option || args.includes("--extract-certificates") || args.length !== 3 || args[0] !== "--display" || args[2] !== bundle)
+          throw new Error("Certificate extraction requires one attached optional argument");
+        const prefix = option.slice("--extract-certificates=".length);
+        if (!prefix) throw new Error("Certificate prefix is required");
+        await writeFile(prefix + "0", certificate);
         return { stdout: "", stderr: "" };
       }
       if (file === "/usr/bin/codesign" && args.includes("--display") && args.includes("--entitlements"))
@@ -139,6 +144,23 @@ describe("macOS packaging preparation", () => {
     const config = Object.keys(change).length ? { bundle, identity, teamId, provisioningProfile, ...change } : { bundle, teamId, provisioningProfile };
     await expect(signBundle(config, context(run))).rejects.toThrow();
     expect(run).not.toHaveBeenCalled();
+  });
+  it("models certificate extraction optional arguments without accepting split argv", async () => {
+    const run = fakeRunner(), prefix = join(dir, "public-certificate");
+    await expect(run("/usr/bin/codesign", ["--display", "--extract-certificates", prefix, bundle])).rejects.toThrow(/attached optional argument/);
+    await expect(run("/usr/bin/codesign", ["--display", "--extract-certificates=" + prefix, bundle])).resolves.toEqual({ stdout: "", stderr: "" });
+    expect(await readFile(prefix + "0")).toEqual(certificate);
+  });
+  it("extracts the signed leaf certificate with a single attached optional argument", async () => {
+    await buildBundle(options());
+    const run = fakeRunner();
+    await signBundle({ bundle, identity, teamId, provisioningProfile }, context(run));
+    const extraction = run.mock.calls.find(([file, args]) => file === "/usr/bin/codesign" && args.some(arg => arg.startsWith("--extract-certificates")))!;
+    expect(extraction[1]).toHaveLength(3);
+    expect(extraction[1][0]).toBe("--display");
+    expect(extraction[1][1]).toMatch(/^--extract-certificates=.+/);
+    expect(extraction[1][2]).toBe(bundle);
+    expect(extraction[1]).not.toContain("--extract-certificates");
   });
   it("signs with one explicit Developer ID identity and the closed entitlements, never deep-signs or unlocks", async () => {
     await buildBundle(options());
@@ -247,8 +269,10 @@ describe("macOS packaging preparation", () => {
     const base = run.getMockImplementation()!;
     run.mockImplementation(async (file, args, input) => {
       const value = await base(file, args, input);
-      if (file === "/usr/bin/codesign" && args.includes("--extract-certificates"))
-        await writeFile(args[2] + "0", "wrong public certificate");
+      if (file === "/usr/bin/codesign") {
+        const option = args.find(arg => arg.startsWith("--extract-certificates="));
+        if (option) await writeFile(option.slice("--extract-certificates=".length) + "0", "wrong public certificate");
+      }
       return value;
     });
     await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).rejects.toThrow(/fingerprint/i);
