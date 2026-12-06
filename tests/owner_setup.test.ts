@@ -179,7 +179,7 @@ describe('public owner status and argv boundary', () => {
   it('verifies explicit Developer ID, bundle ID and Team before invoking any product code', async () => {
     const commands = contract.macOS.commands;
     const verify = commands.find(command => command.id === 'zipviz-signer-signature')!;
-    expect(verify.program).toBe('/usr/bin/codesign');
+    expect(verify.program).toBe('codesign');
     expect(verify.args).toEqual(['--verify', '--deep', '--strict',
       '-R=anchor apple generic and identifier "ai.zipviz.signer" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "WGUXMG2GU6"',
       '/Library/Application Support/ZipViz/ZipVizSigner.app']);

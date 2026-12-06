@@ -733,7 +733,7 @@ var OWNER_SETUP_CONTRACT = {
     "commands": [
       {
         "id": "zipviz-signer-installed",
-        "program": "/usr/bin/test",
+        "program": "test",
         "args": [
           "-d",
           "/Library/Application Support/ZipViz/ZipVizSigner.app"
@@ -742,7 +742,7 @@ var OWNER_SETUP_CONTRACT = {
       },
       {
         "id": "zipviz-signer-runnable",
-        "program": "/usr/bin/test",
+        "program": "test",
         "args": [
           "-x",
           "/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer"
@@ -751,7 +751,7 @@ var OWNER_SETUP_CONTRACT = {
       },
       {
         "id": "zipviz-signer-signature",
-        "program": "/usr/bin/codesign",
+        "program": "codesign",
         "args": [
           "--verify",
           "--deep",

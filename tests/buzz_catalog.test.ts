@@ -30,7 +30,8 @@ describe('Buzz reviewed artifact catalog generator', () => {
     expect(result.manifest.host).not.toHaveProperty('processes');
     expect(result.manifest.host.commands.map((command: any) => command.id)).toEqual(['zipviz-platform', 'zipviz-signer-installed', 'zipviz-signer-runnable', 'zipviz-signer-signature']);
     expect(result.manifest.host.commands[0]).toEqual({ id: 'zipviz-platform', program: 'uname', args: ['-sm'], maxOutputBytes: 128 });
-    expect(result.manifest.host.commands.slice(1).every((command: any) => command.program.startsWith('/usr/bin/') && command.maxOutputBytes === 128)).toBe(true);
+    expect(result.manifest.host.commands.slice(1).map((command: any) => command.program)).toEqual(['test', 'test', 'codesign']);
+    expect(result.manifest.host.commands.every((command: any) => command.maxOutputBytes === 128)).toBe(true);
     expect(result.manifest.host.commands[3].args).toContain('-R=anchor apple generic and identifier \"ai.zipviz.signer\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"WGUXMG2GU6\"');
   });
   it('pairs each exact target with a literal pin without conditional manifest fields', () => {

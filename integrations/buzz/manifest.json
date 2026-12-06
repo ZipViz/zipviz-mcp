@@ -18,7 +18,7 @@
       },
       {
         "id": "zipviz-signer-installed",
-        "program": "/usr/bin/test",
+        "program": "test",
         "args": [
           "-d",
           "/Library/Application Support/ZipViz/ZipVizSigner.app"
@@ -27,7 +27,7 @@
       },
       {
         "id": "zipviz-signer-runnable",
-        "program": "/usr/bin/test",
+        "program": "test",
         "args": [
           "-x",
           "/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer"
@@ -36,7 +36,7 @@
       },
       {
         "id": "zipviz-signer-signature",
-        "program": "/usr/bin/codesign",
+        "program": "codesign",
         "args": [
           "--verify",
           "--deep",
