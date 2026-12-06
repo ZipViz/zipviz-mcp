@@ -3,6 +3,7 @@ import SignerHostCoreTestSupport
 
 final class OwnerStoreStateTests: XCTestCase {
     func testMissingLedgerIsDistinctFromLockedOrCorruptState() async throws {
-        XCTAssertGreaterThan(try await OwnerStoreStateScenarios.run(), 10)
+        let assertions = try await OwnerStoreStateScenarios.run()
+        XCTAssertGreaterThan(assertions, 10)
     }
 }
