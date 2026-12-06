@@ -354,6 +354,27 @@ public enum CoreScenarios {
             try check(f.store.document!.credentials.contains(late) && f.store.document!.links.first(where:{$0.subject==beta})?.credentialRef==late.credentialRef,"late key adopted only with final binding")
             try check(f.store.document!.links.first(where:{$0.subject==alpha})==original && f.credentials.descriptors.contains(late),"late key remains visible and existing agent unchanged")
         }
+        do {
+            let f=fresh(),intent=try await failedCreation(f)
+            try await f.coordinator.abandonOwnerOperation(operationID:intent.id,subject:alpha)
+            let late=CredentialDescriptor(credentialRef:intent.id,publicKey:String(repeating:"c",count:64))
+            let allocated=RegistryIdentity(domain:"late-allocated-0042.example.viz",publicKey:late.publicKey)
+            f.registry.registrationIdentity=allocated;f.registry.identities[allocated.domain]=allocated
+            let request=OwnerMutationRequest(operation:.register,subject:beta,proposed:nil,expectedRevision:nil,
+                registrationDetails:OwnerRegistrationDetails(name:"late-allocated",ownerEmail:"owner@example.com",runtime:"buzz"),registrationCredential:late)
+            let reviews=f.owner.reviews.count
+            do {_ = try await f.coordinator.mutate(request);throw NSError(domain:"public registration descriptor acquired authority",code:1)}
+            catch let failure as HostFailure {try check(failure == .protocolViolation,"registration also rejects public-cache credentials")}
+            try check(f.owner.reviews.count==reviews && f.registry.completions==0,"unknown registration descriptor does not enroll")
+            f.credentials.descriptors.append(late)
+            f.owner.hook = {guard !f.store.document!.credentials.contains(late) else {throw NSError(domain:"registration adopted credential before actual-domain consent",code:1)}}
+            do {_ = try await f.coordinator.mutate(request)}
+            catch {throw NSError(domain:"Late unregistered private credential must remain owner-registerable",code:1)}
+            try check(f.registry.completions==1 && f.credentials.creations==1,"late enrollment uses the existing private key once")
+            try check(f.owner.reviews.suffix(2).map(\.operation)==[.register,.link],"late enrollment retains two fresh native consents")
+            try check(f.store.document!.credentials.contains(late) && f.store.document!.links.first(where:{$0.subject==beta})?.domain==allocated.domain,"late credential adopted with actual allocated binding only")
+            try check(f.store.document!.links.first(where:{$0.subject==alpha})==original,"late enrollment does not replace the existing agent key")
+        }
         for mode in ["present","before-read-error","arrives-during-review","after-read-error"] {
             let f=fresh(),intent=try await failedCreation(f),reviews=f.owner.reviews.count
             let orphan=CredentialDescriptor(credentialRef:intent.id,publicKey:String(repeating:"c",count:64))
