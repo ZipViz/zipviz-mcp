@@ -23,10 +23,11 @@ function hooks() {
       return [slots[i].value, (value: any) => { slots[i].value = value; }]; },
     useMemo(factory: any, deps: readonly any[]) { const i = cursor++; if (!slots[i] || !equal(slots[i].deps, deps)) slots[i] = { value: factory(), deps }; return slots[i].value; },
     useEffect(effect: any, deps: readonly any[]) { const i = cursor++; if (!slots[i] || !equal(slots[i].deps, deps)) {
-      effects.push(() => { slots[i]?.cleanup?.(); slots[i] = { deps, cleanup: effect() }; }); } },
+      effects.push(() => { slots[i]?.cleanup?.(); slots[i] = { deps, effect, cleanup: effect() }; }); } },
   };
   return { react, render(component: any, selected: any) { cursor = 0; const tree = component({ agent: selected });
     const pending = effects; effects = []; pending.forEach(effect => effect()); return tree; },
+    replay() { slots.forEach(slot => { if (slot?.effect) { slot.cleanup?.(); slot.cleanup = slot.effect(); } }); },
     unmount() { slots.forEach(slot => slot?.cleanup?.()); } };
 }
 function host(options: { trust?: string | null; status?: any } = {}) {
@@ -51,7 +52,7 @@ function host(options: { trust?: string | null; status?: any } = {}) {
     if (tree.type === 'button' && tree.children.includes(label)) return tree;
     return tree.children?.map((child: any) => find(child, label)).find(Boolean);
   };
-  return { tab, tools, runCommand, spawn, kill, request, state, render, unload, unmount: h.unmount,
+  return { tab, tools, runCommand, spawn, kill, request, state, render, unload, unmount: h.unmount, replay: h.replay,
     select(next: any) { selected = next; },
     async click(label: string) { const button = find(render(), label); expect(button, label).toBeDefined(); await button.props.onClick(); return render(); } };
 }
@@ -95,6 +96,13 @@ describe('Buzz existing-agent owner tab', () => {
     const next = { ...agent, pubkey: 'd'.repeat(64), key: 'd'.repeat(64) + '@one.example' };
     h.state.rows = [next]; h.state.memberships = [{ key: next.key, origin: 'https://one.example', connected: true }]; h.select(next);
     const tree = JSON.stringify(h.render()); expect(tree).not.toContain('linked.example.viz'); expect(tree).toContain(next.pubkey);
+    h.unmount(); h.unload();
+  });
+  it('survives the released Buzz StrictMode effect cleanup and replay without I/O', async () => {
+    const h = host(); h.render(); h.replay();
+    expect(h.runCommand).not.toHaveBeenCalled(); expect(h.spawn).not.toHaveBeenCalled();
+    const tree = JSON.stringify(await h.click('Check installation'));
+    expect(tree).toContain('ZipVizSigner is ready'); expect(h.spawn).toHaveBeenCalledOnce();
     h.unmount(); h.unload();
   });
   it('kills an owner window on plugin unload even while the tab is mounted', async () => {
