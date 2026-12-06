@@ -83,7 +83,9 @@ private enum OwnerInterfaceScenarios {
                 throw OwnerScenarioFailure.assertion("untrusted identity was accepted")
             } catch { if let assertion = error as? OwnerScenarioFailure { throw assertion } }
         }
-        let duplicate = Data("{\"domain\":\"owner.example.viz\",\"domain\":\"owner.example.viz\",\"public_key\":\"\(key)\"}".utf8)
+        let validJSON = String(decoding: try JSONSerialization.data(withJSONObject: good, options: [.sortedKeys]), as: UTF8.self)
+        let duplicate = Data(validJSON.replacingOccurrences(of: "\"domain\":\"owner.example.viz\"",
+            with: "\"domain\":\"owner.example.viz\",\"domain\":\"owner.example.viz\"").utf8)
         do {
             _ = try await NativeRegistryOwner(http: FakeRegistryHTTP([RegistryHTTPResponse(status: 200, body: duplicate)]), signer: FakeOwnerSeedSigner(), clock: { 1000 }).checkIdentity(domain: domain)
             throw OwnerScenarioFailure.assertion("duplicate fields were accepted")
