@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, lstat, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 // @ts-expect-error Packaging is dependency-free Node ESM.
-import { buildBundle, signBundle } from "../scripts/macos-signer/package.mjs";
+import { buildBundle, signBundle, notarizeBundle } from "../scripts/macos-signer/package.mjs";
 
 const teamId = "ABCDE12345";
 const certificate = Buffer.from("public synthetic portability certificate");
@@ -99,4 +101,38 @@ describe("macOS packaging portability and profile preflight", () => {
     await expect(signBundle(releaseOptions(), context(run))).resolves.toMatchObject({ mode: "signed" });
     expect(run.mock.calls.some(([file, args]) => file === "/usr/bin/codesign" && args.includes("--sign"))).toBe(true);
   });
+  it("uses a readable app root while retaining a private staging parent", async () => {
+    await buildBundle(buildOptions());
+    expect((await lstat(bundle)).mode & 0o777).toBe(0o755);
+    expect((await lstat(dir)).mode & 0o777).toBe(0o700);
+  });
+  it("preserves app-root mode 0755 under a restrictive caller umask", async () => {
+    const module = pathToFileURL(join(process.cwd(), "scripts/macos-signer/package.mjs")).href;
+    const script = `import { buildBundle } from ${JSON.stringify(module)}; process.umask(0o077); await buildBundle(${JSON.stringify(buildOptions())});`;
+    execFileSync(process.execPath, ["--input-type=module", "--eval", script]);
+    expect((await lstat(bundle)).mode & 0o777).toBe(0o755);
+  });
+  it("still rejects a group/world-writable staging parent", async () => {
+    await chmod(dir, 0o777);
+    await expect(buildBundle(buildOptions())).rejects.toThrow(/writ|unsafe/i);
+    await chmod(dir, 0o700);
+  });
+  it.each(["zipvizsigner.app", "ZIPVIZSIGNER.APP", "zIpViZsIgNeR.aPp"])("rejects nested archive paths through APFS case alias %s before any Apple command", async alias => {
+    await buildBundle(buildOptions());
+    const run = vi.fn();
+    const archive = join(dir, alias, "nonexistent", "release.zip");
+    await expect(notarizeBundle({ ...releaseOptions(), keychainProfile: "synthetic-notary", archive }, context(run))).rejects.toThrow(/archive must be outside/i);
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("allows a boundary-prefix sibling archive directory", async () => {
+    await buildBundle(buildOptions());
+    const parent = join(dir, "ZipVizSigner.app-archive");
+    await mkdir(parent, { mode: 0o700 });
+    const run = vi.fn();
+    // This unsigned bundle reaches the next explicit precondition, proving the
+    // sibling path was accepted without invoking any release command.
+    await expect(notarizeBundle({ ...releaseOptions(), keychainProfile: "synthetic-notary", archive: join(parent, "release.zip") }, context(run))).rejects.toThrow(/matching signed production app required/i);
+    expect(run).not.toHaveBeenCalled();
+  });
+
 });
