@@ -1,0 +1,116 @@
+import Foundation
+import SignerContracts
+import SignerHostCore
+
+enum CoreScenarios {
+    static func run() async throws -> Int {
+        var count = 0
+        func check(_ condition: Bool, _ label: String) throws {
+            guard condition else { throw NSError(domain: "Core assertion: " + label, code: 1) }; count += 1
+        }
+        let alpha = AgentSubject(platformId: "buzz", platformOwnerRef: "owner", platformAgentRef: "alpha")
+        let beta = AgentSubject(platformId: "buzz", platformOwnerRef: "owner", platformAgentRef: "beta")
+        let clock = FakeClock(), owner = FakeOwner(), signer = FakeSigner(), registry = FakeRegistry(), hasher = FakeHasher()
+        let alphaLink = AgentLink(subject: alpha, domain: "alpha.example.viz", publicKey: String(repeating: "a", count: 64), credentialRef: "alpha-credential", revision: 1)
+        let betaLink = AgentLink(subject: beta, domain: "beta.example.viz", publicKey: String(repeating: "b", count: 64), credentialRef: "beta-credential", revision: 1)
+        registry.identities[alphaLink.domain] = RegistryIdentity(domain: alphaLink.domain, publicKey: alphaLink.publicKey)
+        registry.identities[betaLink.domain] = RegistryIdentity(domain: betaLink.domain, publicKey: betaLink.publicKey)
+        let initial = ProtectedStateDocument(revision: 1, links: [alphaLink,betaLink], bindingRevisions: [BindingRevision(subject: alpha,revision: 1),BindingRevision(subject: beta,revision: 1)], credentials: [CredentialDescriptor(credentialRef: alphaLink.credentialRef,publicKey: alphaLink.publicKey),CredentialDescriptor(credentialRef: betaLink.credentialRef,publicKey: betaLink.publicKey)])
+        let store = FakeStore(initial), session = HostSession()
+        let host = NativeSignerHost(store: store,owner: owner,registry: registry,signer: signer,hasher: hasher,clock: {clock.now},session: session)
+        let timestamp = "2026-12-05T07:00:00.000Z", message = "exact\n\u{202E}message"
+        func request(_ op: String, _ subject: AgentSubject = alpha, _ extra: [String:Any] = [:]) throws -> Data {
+            var body: [String:Any] = ["protocol":1,"id":UUID().uuidString,"op":op,"subject":["platformId":subject.platformId,"platformOwnerRef":subject.platformOwnerRef,"platformAgentRef":subject.platformAgentRef]]
+            extra.forEach {body[$0.key] = $0.value};return try JSONSerialization.data(withJSONObject: body)
+        }
+        func object(_ data: Data) throws -> [String:Any] {try validateSignerResponse(data);return try JSONSerialization.jsonObject(with:data) as! [String:Any]}
+        func error(_ data: Data) throws -> String? {(try object(data)["error"] as? [String:Any])?["code"] as? String}
+        func prepare(_ subject: AgentSubject = alpha) async throws -> [String:Any] {
+            let result = try object(await host.handle(request("prepare-message",subject,["message":message,"timestamp":timestamp])))
+            guard let ready = result["result"] as? [String:Any] else {throw NSError(domain:"prepare failed",code:1)};return ready
+        }
+        let ready = try await prepare(), pendingID = ready["pendingId"] as! String
+        try check(signer.calls.isEmpty,"no seed before commit")
+        try check(owner.reviews.count == 1 && owner.reviews[0].message == message,"full exact owner review")
+        try check(owner.reviews[0].visibleMessage.contains("<U+202E>"),"visible controls")
+        let persisted = try JSONEncoder().encode(store.document!)
+        try check(!String(decoding:persisted,as:UTF8.self).contains("exact"),"ledger stores digest instead of full payload")
+        try check(try error(await host.handle(request("commit-message",beta,["pendingId":pendingID]))) == "E_CALLER_INELIGIBLE","cross-agent commit denied")
+        let otherHost = NativeSignerHost(store:store,owner:owner,registry:registry,signer:signer,hasher:hasher,clock:{clock.now})
+        try check(try error(await otherHost.handle(request("commit-message",alpha,["pendingId":pendingID]))) == "E_CALLER_INELIGIBLE","different process session denied")
+        let signed = try object(await host.handle(request("commit-message",alpha,["pendingId":pendingID])))
+        try check((signed["result"] as? [String:Any])?["viz_domain"] as? String == alphaLink.domain,"linked identity receipt")
+        try check(signer.calls.count == 1 && signer.calls[0].2 == canonicalMessageV1(from:alphaLink.domain,message:message,timestamp:timestamp),"one reused canonical signing implementation")
+        try check(try error(await host.handle(request("commit-message",alpha,["pendingId":pendingID]))) != nil,"one-use receipt")
+        try check(signer.calls.count == 1,"replay never reaches seed provider")
+        let cancelled = try await prepare(), cancelledID = cancelled["pendingId"] as! String
+        _ = await host.handle(try request("cancel-message",alpha,["pendingId":cancelledID]))
+        try check(try error(await host.handle(request("commit-message",alpha,["pendingId":cancelledID]))) != nil,"cancelled operation unusable")
+        for extra in [["purpose":"join-v1"],["approved":true],["key_path":"/forbidden"]] as [[String:Any]] {
+            var fields: [String:Any] = ["message":message,"timestamp":timestamp];extra.forEach {fields[$0.key]=$0.value}
+            try check(try error(await host.handle(request("prepare-message",alpha,fields))) == "E_PROTOCOL","unknown agent fields rejected")
+        }
+        try check(try error(await host.handle(request("join-v1",alpha))) == "E_PROTOCOL","owner plane absent from IPC")
+        for stamp in ["2026-12-05T07:00:00Z","2026-02-30T07:00:00.000Z","2026-12-05T06:54:59.999Z"] {
+            try check(try error(await host.handle(request("prepare-message",alpha,["message":message,"timestamp":stamp]))) == "E_PROTOCOL","timestamp refused before review")
+        }
+        let reviewsBefore = owner.reviews.count
+        try check(try error(await host.handle(request("prepare-message",alpha,["message":String(repeating:"x",count:1048577),"timestamp":timestamp]))) == "E_PROTOCOL","oversized frame refused")
+        try check(owner.reviews.count == reviewsBefore,"invalid request no review")
+        store.conflictNext = true
+        try check(try error(await host.handle(request("prepare-message",alpha,["message":message,"timestamp":timestamp]))) == "E_BINDING_CHANGED","reservation conflict no retry")
+        try check(owner.reviews.count == reviewsBefore,"CAS fails before authentication")
+        owner.deny = true
+        try check(try error(await host.handle(request("prepare-message",alpha,["message":message,"timestamp":timestamp]))) == "E_OWNER_DENIED","denial never creates capability")
+        owner.deny = false
+        let expires = try await prepare(), expiresID = expires["pendingId"] as! String
+        clock.now += 60000
+        try check(try error(await host.handle(request("commit-message",alpha,["pendingId":expiresID]))) == "E_TIMEOUT","native expiry rechecked")
+        clock.now -= 60000
+        let changed = try await prepare(), changedID = changed["pendingId"] as! String
+        registry.identities[alphaLink.domain] = RegistryIdentity(domain:alphaLink.domain,publicKey:betaLink.publicKey)
+        try check(try error(await host.handle(request("commit-message",alpha,["pendingId":changedID]))) == "E_BINDING_CHANGED","registry key checked before seed access")
+        registry.identities[alphaLink.domain] = RegistryIdentity(domain:alphaLink.domain,publicKey:alphaLink.publicKey)
+        try check(signer.calls.count == 1,"failures never retrieve seed")
+        let conflict = try await prepare(), conflictID = conflict["pendingId"] as! String
+        store.conflictNext = true
+        try check(try error(await host.handle(request("commit-message",alpha,["pendingId":conflictID]))) == "E_BINDING_CHANGED","commit CAS conflict does not sign")
+        _ = await host.handle(try request("cancel-message",alpha,["pendingId":conflictID]))
+        let failed = try await prepare(), failedID = failed["pendingId"] as! String
+        signer.fail = true
+        let failedOutput = await host.handle(try request("commit-message",alpha,["pendingId":failedID]))
+        try check(try error(failedOutput) == "E_SIGNER_UNAVAILABLE" && !String(decoding:failedOutput,as:UTF8.self).contains("private"),"provider errors sanitized")
+        let callsAfterUnknown = signer.calls.count
+        try check(store.document!.pending.contains { $0.id == failedID && $0.phase == .committing },"unknown commit durably retained")
+        _ = await host.handle(try request("commit-message",alpha,["pendingId":failedID]))
+        try check(signer.calls.count == callsAfterUnknown,"unknown commit never retried")
+        signer.fail = false
+        let credentials = FakeCredentials();credentials.descriptors=initial.credentials
+        let coordinator = NativeOwnerCoordinator(store:store,owner:owner,registry:registry,ownerRegistry:registry,credentials:credentials,hasher:hasher,clock:{clock.now})
+        try await coordinator.recoverInterrupted(operationID:failedID,subject:alpha)
+        try check(!store.document!.pending.contains {$0.id==failedID},"fresh owner recovery clears uncertain commit without retry")
+        try check(owner.reviews.last?.operation == .recover,"unknown recovery needs fresh native auth")
+        let mutateReviews = owner.reviews.count
+        _ = try await coordinator.mutate(OwnerMutationRequest(operation:.unlink,subject:beta,proposed:nil,expectedRevision:1))
+        try check(owner.reviews.count == mutateReviews+1,"unlink fresh native owner auth")
+        try check(store.document!.bindingRevisions.first {$0.subject==beta}!.revision==2,"unlink preserves revision tombstone")
+        _ = try await coordinator.mutate(OwnerMutationRequest(operation:.link,subject:beta,proposed:betaLink,expectedRevision:nil))
+        try check(store.document!.links.first {$0.subject==beta}!.revision==3,"relink never reuses old binding revision")
+        let freshStore=FakeStore(),freshOwner=FakeOwner(),freshCredentials=FakeCredentials()
+        let freshCoordinator=NativeOwnerCoordinator(store:freshStore,owner:freshOwner,registry:registry,ownerRegistry:registry,credentials:freshCredentials,hasher:hasher,clock:{clock.now})
+        freshCredentials.descriptors=[initial.credentials[0]]
+        do {try await freshCoordinator.initialize();throw NSError(domain:"orphan init permitted",code:1)} catch let failure as HostFailure {try check(failure == .unavailable,"orphan seeds block initialization")}
+        freshCredentials.descriptors=[];try await freshCoordinator.initialize()
+        try check(freshStore.document?.revision==1 && freshOwner.reviews.last?.operation == .initialize,"first setup requires auth")
+        let created=try await freshCoordinator.createCredential(subject:alpha,domain:"new.example.viz")
+        try check(freshStore.document!.credentials.contains(created) && freshCredentials.creations==1,"created credential recorded in protected ledger")
+        try check(freshOwner.reviews.last?.operation == .createCredential,"create fresh review")
+        let duplicate = Data("{\"protocol\":1,\"protocol\":1,\"id\":\"x\",\"op\":\"cancel-message\",\"subject\":{\"platformId\":\"buzz\",\"platformOwnerRef\":\"owner\",\"platformAgentRef\":\"alpha\"},\"pendingId\":\"pending_1234567890\"}".utf8)
+        try check(try error(await host.handle(duplicate))=="E_PROTOCOL","duplicate JSON members refused")
+        var framer=BoundedJSONLFramer(maxBytes:128)
+        try check(try framer.append(Data("{\"id\":\"partial".utf8)).isEmpty,"partial frame buffered")
+        try check(try framer.append(Data("\"}\n".utf8)).count==1,"newline completes one frame")
+        do {_ = try framer.append(Data(repeating:0x61,count:129));throw NSError(domain:"unbounded frame",code:1)} catch let failure as HostFailure {try check(failure == .protocolViolation,"bounded unterminated frame")}
+        return count
+    }
+}
