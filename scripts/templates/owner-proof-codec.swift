@@ -118,7 +118,7 @@ public enum OwnerProofCodec {
     }
     public static func joinStart(name:String,email:String,runtime:String,introducedBy:String?,signupID:String,publicKey:String,issuedAtMS:Int64)throws->OwnerStartProof {
         try uuid(signupID); try clock(issuedAtMS); _=try publicBytes(publicKey)
-        let normalized=email.trimmingCharacters(in:CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:"\uFEFF"))).lowercased()
+        let normalized=email.trimmingCharacters(in:CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:"\u{FEFF}"))).lowercased()
         guard name.utf16.count<=254, normalized.utf16.count>=3, normalized.utf16.count<=254,
             matches(normalized,"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"),
             (formats["runtimes"] as! [String]).contains(runtime),
@@ -128,12 +128,14 @@ public enum OwnerProofCodec {
         let unsigned:[String:Any]=["schema_version":"1.0","type":types["start"]!,
             "signup_id":signupID,"public_key":publicKey,"audience":audience,
             "issued_at_ms":issuedAtMS,"bound_digest":digest(Data(try json(bound).utf8))]
-        return OwnerStartProof(canonicalProof:try bytes("start",unsigned),unsigned:unsigned,
-            fields:["name":name,"owner_email":normalized,"runtime":runtime,"introduced_by":intro],publicKey:publicKey)
+        let fields:[String:Any]=["name":name,"owner_email":normalized,"runtime":runtime,"introduced_by":intro]
+        return OwnerStartProof(canonicalProof:try bytes("start",unsigned),reviewText:try json(fields),unsigned:unsigned,
+            fields:fields,publicKey:publicKey)
     }
 }
 public struct OwnerStartProof {
     public let canonicalProof:Data
+    public let reviewText:String
     fileprivate let unsigned:[String:Any],fields:[String:Any],publicKey:String
     public func request(signature:Data)throws->Data {
         var proof=unsigned; proof["signature"]=try OwnerProofCodec.envelope(publicKey:publicKey,signature:signature)
