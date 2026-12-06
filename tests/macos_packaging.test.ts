@@ -307,10 +307,10 @@ describe("macOS packaging preparation", () => {
     await expect(signBundle({ bundle, identity, teamId, provisioningProfile }, context(run))).rejects.toThrow(/fixture/i);
     expect(run).not.toHaveBeenCalled();
   });
-  it.each(["-p","--password",".profile","_profile"])("rejects option-shaped keychain profile name %s before any Apple command",async(keychainProfile)=>{
-    await buildBundle(options());const run=vi.fn();
-    await expect(notarizeBundle({bundle,identity,teamId,provisioningProfile,keychainProfile,archive:join(dir,"release.zip")},context(run))).rejects.toThrow(/profile name/i);
+  it.each(["-p", "--password", ".profile", "_profile"])("rejects option-shaped keychain profile name %s before any Apple command", async (keychainProfile) => {
+    await buildBundle(options());
+    const run = vi.fn();
+    await expect(notarizeBundle({ bundle, identity, teamId, provisioningProfile, keychainProfile, archive: join(dir, "release.zip") }, context(run))).rejects.toThrow(/profile name/i);
     expect(run).not.toHaveBeenCalled();
   });
-
 });
