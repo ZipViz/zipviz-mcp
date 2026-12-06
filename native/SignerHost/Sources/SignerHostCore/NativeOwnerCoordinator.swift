@@ -66,7 +66,7 @@ public actor NativeOwnerCoordinator {
               review.domain==proposed.domain,review.publicKey==proposed.publicKey,review.credentialRef==proposed.credentialRef,
               review.bindingRevision==(previous?.revision ?? 0),review.previousDomain==previous?.domain,
               review.previousPublicKey==previous?.publicKey,review.sessionID==session.id,review.expiresAt<=expiry,clock()<review.expiresAt else { throw HostFailure.protocolViolation }
-        if let canonical=review.canonical { guard review.canonicalDigest==checkedDigest(hasher,canonical) else { throw HostFailure.protocolViolation } }
+        if let canonical=review.canonical { guard review.canonicalDigest == (try checkedDigest(hasher,canonical)) else { throw HostFailure.protocolViolation } }
         let ticket=try await owner.reviewAndAuthenticate(review);defer {ticket.invalidate()}
         try Task.checkCancellation();try ticket.validate(review)
         let current=try unchanged(initial,subject:request.subject,previous:previous);try ensureUnblocked(current,subject:request.subject)

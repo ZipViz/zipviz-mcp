@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "SignerHostMac", targets: ["SignerHostMac"]),
         .executable(name: "zipviz-signer", targets: ["ZipVizSigner"]),
         .executable(name: "signer-core-checks", targets: ["SignerHostCoreChecks"]),
+        .executable(name: "signer-mac-checks", targets: ["SignerHostMacChecks"]),
     ],
     dependencies: [.package(path: "../SignerContracts")],
     targets: [
@@ -17,6 +18,7 @@ let package = Package(
         .testTarget(name: "SignerHostCoreTests", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], exclude: ["Checks.swift"]),
         .executableTarget(name: "SignerHostCoreChecks", dependencies: ["SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/SignerHostCoreTests", exclude: ["HostCoreTests.swift"], sources: ["Checks.swift", "Fakes.swift", "CoreScenarios.swift"]),
         .testTarget(name: "SignerHostOwnerTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")]),
-        .testTarget(name: "SignerHostMacTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")]),
+        .testTarget(name: "SignerHostMacTests", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], exclude: ["Checks.swift"]),
+        .executableTarget(name: "SignerHostMacChecks", dependencies: ["SignerHostMac", "SignerHostCore", .product(name: "SignerContracts", package: "SignerContracts")], path: "Tests/SignerHostMacTests", exclude: ["KeychainStateTests.swift", "RuntimeGuardTests.swift", "SeedVaultTests.swift"], sources: ["Checks.swift", "AdapterTestSupport.swift"]),
     ]
 )
