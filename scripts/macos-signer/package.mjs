@@ -248,7 +248,7 @@ async function signedChecks(options, ctx) {
   const temp = await mkdtemp(join(dirname(options.bundle), '.zipviz-certificate-'));
   try {
     const prefix = join(temp, 'leaf');
-    await tool(ctx, '/usr/bin/codesign', ['--display', '--extract-certificates', prefix, options.bundle]);
+    await tool(ctx, '/usr/bin/codesign', ['--display', '--extract-certificates=' + prefix, options.bundle]);
     const leaf = await boundedRead(prefix + '0', 64 * 1024);
     if (createHash('sha1').update(leaf).digest('hex').toUpperCase() !== options.identity.toUpperCase())
       fail('Actual signing certificate fingerprint mismatch');
