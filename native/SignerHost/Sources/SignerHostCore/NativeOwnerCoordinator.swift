@@ -208,10 +208,10 @@ public actor NativeOwnerCoordinator {
     }
     private func register(_ request: OwnerMutationRequest,initial: ProtectedStateDocument) async throws -> PublicAgentLink {
         guard request.proposed == nil,initial.links.first(where:{$0.subject==request.subject}) == nil,
-              let credential=request.registrationCredential,initial.credentials.contains(credential),
+              let credential=request.registrationCredential,
               let details=request.registrationDetails,!details.name.isEmpty,details.name.utf8.count<=253,
               !details.ownerEmail.isEmpty,details.ownerEmail.utf8.count<=512,!details.runtime.isEmpty,details.runtime.utf8.count<=128 else { throw HostFailure.protocolViolation }
-        try validateCredential(credential)
+        try requireTrustedCredential(credential,state:initial)
         let id=newID(),expiry=try deadline(clock()),counter=retainedRevision(initial,request.subject)
         let enriched=OwnerMutationRequest(operation:.register,subject:request.subject,proposed:nil,expectedRevision:nil,
                                          registrationDetails:details,bindingRevision:counter,registrationCredential:credential)
@@ -241,8 +241,9 @@ public actor NativeOwnerCoordinator {
     }
     private func registrationIntent(_ state: ProtectedStateDocument,operationID: String,subject: AgentSubject) throws -> ProtectedOwnerOperation {
         guard let intent=state.ownerOperations.first(where:{$0.id==operationID && $0.subject==subject}),intent.operation == .register,
-              intent.proposed==nil,let credential=intent.registrationCredential,state.credentials.contains(credential),
+              intent.proposed==nil,let credential=intent.registrationCredential,
               intent.registrationDetails != nil else { throw HostFailure.unavailable }
+        try requireTrustedCredential(credential,state:state)
         guard retainedRevision(state,subject)==intent.previousBindingRevision,state.links.first(where:{$0.subject==subject})==nil else { throw HostFailure.bindingChanged }
         try ensureUnblocked(state,subject:subject,excludingOwnerID:operationID);return intent
     }
@@ -275,7 +276,12 @@ public actor NativeOwnerCoordinator {
         try ticket.validate(review)
         let latest=try loadState(store),current=try registrationIntent(latest,operationID:operationID,subject:subject)
         guard latest.ledgerID==initial.ledgerID,current==intent,clock()<review.expiresAt else { throw HostFailure.bindingChanged }
-        var completed=latest;let link=try setLink(&completed,proposed:candidate);completed.ownerOperations.removeAll {$0.id==operationID}
+        var completed=latest
+        // An unrecorded private credential becomes authoritative only with the
+        // enrollment proof, live key checks and this fresh actual-domain consent.
+        try requireTrustedCredential(credential,state:latest)
+        if !completed.credentials.contains(credential) { completed.credentials.append(credential) }
+        let link=try setLink(&completed,proposed:candidate);completed.ownerOperations.removeAll {$0.id==operationID}
         appendRecovery(&completed,id:operationID,subject:subject,operation:.register,status:"completed",now:clock())
         try ticket.validate(review);try saveState(store,previous:latest,updated:completed);return PublicAgentLink(link)
     }
