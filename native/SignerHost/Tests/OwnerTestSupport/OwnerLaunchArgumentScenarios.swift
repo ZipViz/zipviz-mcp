@@ -20,22 +20,23 @@ public enum OwnerLaunchArgumentScenarios {
             throw OwnerLaunchArgumentFailure.assertion("public status is a separate owner command")
         }
         checks += 1
-        var invalid = [
-            ["--owner-agent"], ["--owner-status"], ["--owner-agent"] + subject,
-            ["--owner-agent"] + subject + ["link", "extra"],
-            ["--owner-status"] + subject + ["link"],
-            ["--owner-agent"] + subject + ["initialize"],
-            ["--owner-agent"] + subject + ["create"],
-            ["--owner-agent"] + subject + ["sign-message"],
-            ["--owner-agent"] + subject + ["link\n"],
-            ["--owner-agent"] + subject + ["LINK"],
-            ["--stdio", "--owner-agent"] + subject + ["link"],
-            ["--owner-status", "--eval", "owner", "agent"],
-            ["--owner-agent", "", subject[1], subject[2], "link"],
-            ["--owner-agent", "buzz", "", subject[2], "link"],
-            ["--owner-status", "buzz", subject[1], ""],
-            ["--owner-agent", "buzz", String(repeating: "x", count: 257), subject[2], "link"],
-        ]
+        var invalid: [[String]] = []
+        invalid.append(["--owner-agent"])
+        invalid.append(["--owner-status"])
+        invalid.append(["--owner-agent"] + subject)
+        invalid.append(["--owner-agent"] + subject + ["link", "extra"])
+        invalid.append(["--owner-status"] + subject + ["link"])
+        invalid.append(["--owner-agent"] + subject + ["initialize"])
+        invalid.append(["--owner-agent"] + subject + ["create"])
+        invalid.append(["--owner-agent"] + subject + ["sign-message"])
+        invalid.append(["--owner-agent"] + subject + ["link\n"])
+        invalid.append(["--owner-agent"] + subject + ["LINK"])
+        invalid.append(["--stdio", "--owner-agent"] + subject + ["link"])
+        invalid.append(["--owner-status", "--eval", "owner", "agent"])
+        invalid.append(["--owner-agent", "", subject[1], subject[2], "link"])
+        invalid.append(["--owner-agent", "buzz", "", subject[2], "link"])
+        invalid.append(["--owner-status", "buzz", subject[1], ""])
+        invalid.append(["--owner-agent", "buzz", String(repeating: "x", count: 257), subject[2], "link"])
         for separator in ["\n", "\r", "\u{0000}", "\t", "\u{202E}"] {
             invalid += [
                 ["--owner-agent", "buzz" + separator, subject[1], subject[2], "link"],

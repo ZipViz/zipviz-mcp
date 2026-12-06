@@ -8,16 +8,21 @@ public enum OwnerLaunchRuntimeFailure: Error { case assertion(String) }
 public func runOwnerLaunchRuntimeChecks() throws -> Int {
     var checks = 0
     let subject = ["buzz", String(repeating: "a", count: 64), String(repeating: "b", count: 64)]
-    for args in [[], ["--stdio"], ["--owner-status"] + subject] +
-        ["link", "register", "choose"].map({ ["--owner-agent"] + subject + [$0] }) {
+    var valid: [[String]] = [[], ["--stdio"], ["--owner-status"] + subject]
+    for action in ["link", "register", "choose"] { valid.append(["--owner-agent"] + subject + [action]) }
+    for args in valid {
         let reader = FakeRuntimeReader(); reader.facts.arguments = args
         let installation = FakeInstallationChecker()
         _ = try MacRuntimeGuard(reader: reader, installation: installation).validate()
         guard installation.locations.count == 1 else { throw OwnerLaunchRuntimeFailure.assertion("valid owner arguments skipped installation checks") }
         checks += 1
     }
-    for args in [["--help"], ["--owner-agent"] + subject + ["link", "--eval"], ["--owner-status"] + subject + ["extra"],
-                 ["--owner-agent", "buzz", "owner\n", "agent", "link"], ["--owner-agent"] + subject + ["create"]] {
+    var invalid: [[String]] = [["--help"]]
+    invalid.append(["--owner-agent"] + subject + ["link", "--eval"])
+    invalid.append(["--owner-status"] + subject + ["extra"])
+    invalid.append(["--owner-agent", "buzz", "owner\n", "agent", "link"])
+    invalid.append(["--owner-agent"] + subject + ["create"])
+    for args in invalid {
         let reader = FakeRuntimeReader(); reader.facts.arguments = args
         let installation = FakeInstallationChecker()
         do {
