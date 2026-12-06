@@ -223,10 +223,11 @@ import SignerHostCore
             credential.selectItem(at: chosenIndex.map { $0 + 1 } ?? 0)
             let initialized = try await coordinator.publicStoreInitialized()
             let presentation = OwnerStorePresentation(initialized: initialized, hasHeldCredentials: !credentialSelection.descriptors.isEmpty)
-            storePresentation = presentation; updateButtons()
             if presentation != .ready {
                 retained = []; recovery.removeAllItems(); listing.string = ""
+                storePresentation = presentation
                 status.stringValue = presentation.display(operationStatus: operationStatus)
+                updateButtons()
                 return
             }
             let links = try await coordinator.publicLinks().filter { routing.includes($0.subject) }
@@ -235,7 +236,9 @@ import SignerHostCore
             retained = OwnerRecoverySelector.choices(ownerOperations: operations, messageRecoveries: messages)
             recovery.removeAllItems(); recovery.addItems(withTitles: retained.map(\.label))
             listing.string = links.map { "\($0.subject.platformId) / \($0.subject.platformOwnerRef) / \($0.subject.platformAgentRef)\n\($0.domain) revision \($0.revision) public key \($0.publicKey)" }.joined(separator: "\n\n")
+            storePresentation = presentation
             status.stringValue = presentation.display(operationStatus: operationStatus)
+            updateButtons()
         } catch {
             storePresentation = nil; credentialSelection.clear()
             retained = []; recovery.removeAllItems(); listing.string = ""
