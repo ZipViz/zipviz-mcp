@@ -40,7 +40,7 @@ function harness(replies: Array<JoinResponse | Error | ((call: Call) => JoinResp
   return { client, calls, events, store };
 }
 const lookup = (publicKey: string, over: Record<string, unknown> = {}): JoinResponse => ({ status: 200, body: {
-  name: DOMAIN, public_key: publicKey, incarnation: INC, revision: 3, key_epoch: 0, session_keys: [], status: "registered", ...over } });
+  domain: DOMAIN, public_key: publicKey, incarnation: INC, revision: 3, key_epoch: 0, session_keys: [], status: "registered", ...over } });
 const rotated = (publicKey: string, over: Record<string, unknown> = {}): JoinResponse => ({ status: 200, body: {
   request_id: "11111111-1111-4111-8111-111111111111", domain: DOMAIN, public_key: publicKey, key_epoch: 1,
   incarnation: INC, revision: 4, key_effective_at_ms: T + 5, ...over } });
