@@ -114,6 +114,7 @@ export class KeyCustodyClient {
     const response = await this.transport(`/v1/agent/${domain}`, "GET");
     if (response.status !== 200 || !isObject(response.body)) throw new KeyCustodyClientError("E_UNEXPECTED_RESPONSE", "local");
     const b = response.body;
+    if (b.domain !== domain) local("E_UNEXPECTED_RESPONSE");
     if (!("key_epoch" in b) || b.key_epoch === undefined) local("E_KEY_CUSTODY_UNAVAILABLE");
     const publicKey = typeof b.public_key === "string" ? b.public_key.trim().toLowerCase() : "";
     if (!HEX64.test(publicKey) || !isIncarnation(b.incarnation) || !count(b.revision) || !count(b.key_epoch)) {

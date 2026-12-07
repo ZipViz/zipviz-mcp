@@ -227,7 +227,9 @@ export async function approveSessionKey(request: SessionKeyRequest, p: { owner: 
     fail("E_SESSION_REQUEST_SIGNATURE");
   }
   const requestedAt = g.requested_at_ms as number;
-  if (p.issuedAtMs - requestedAt > SESSION_KEY_PENDING_MS || requestedAt - p.issuedAtMs > KEY_CUSTODY_FRESHNESS_MS) fail("E_STALE");
+  if (p.issuedAtMs - requestedAt > SESSION_KEY_PENDING_MS || requestedAt - p.issuedAtMs > KEY_CUSTODY_FRESHNESS_MS
+    || (g.expires_at_ms as number) <= p.issuedAtMs
+    || (g.not_before_ms as number) - p.issuedAtMs > KEY_CUSTODY_FRESHNESS_MS) fail("E_STALE");
   if (p.owner.publicKey === g.session_public_key) fail("E_KEY_REGISTERED");
   const grant = { ...g, issued_at_ms: p.issuedAtMs };
   const owner_signature = await signWith(p.owner, keyCustodySigningBytes(KEY_CUSTODY_LABELS.grant, grant));
@@ -286,8 +288,8 @@ export function sessionKeyMaySign(key: LiveSessionKey, purpose: string, nowMs: n
   if (!key.purposes.includes(purpose) || !(SESSION_KEY_PURPOSES as readonly string[]).includes(purpose)) {
     return { ok: false, code: "E_SESSION_PURPOSE" };
   }
-  if (!count(nowMs) || nowMs < key.notBeforeMs) return { ok: false, code: "E_SESSION_NOT_YET_VALID" };
-  if (nowMs >= key.expiresAtMs) return { ok: false, code: "E_SESSION_EXPIRED" };
+  if (!count(key.notBeforeMs) || !count(nowMs) || nowMs < key.notBeforeMs) return { ok: false, code: "E_SESSION_NOT_YET_VALID" };
+  if (!count(key.expiresAtMs) || key.expiresAtMs <= key.notBeforeMs || nowMs >= key.expiresAtMs) return { ok: false, code: "E_SESSION_EXPIRED" };
   if (untilMs !== undefined && (!count(untilMs) || untilMs > key.expiresAtMs)) return { ok: false, code: "E_SESSION_OUTLIVES_KEY" };
   return { ok: true };
 }

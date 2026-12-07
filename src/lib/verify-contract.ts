@@ -204,6 +204,7 @@ const FAILURE_SUCCESS_ONLY_KEYS = [
   "identity",
   "signing_version",
   "freshness_checked",
+  "key_kind",
   "blue_tick",
   "reputation",
 ] as const;
