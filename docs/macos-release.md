@@ -98,8 +98,11 @@ have a fixed system PATH, the existing home directory and stage-local compiler
 cache paths; credential and runtime-injection environment variables are not
 forwarded. Tool output is bounded and never copied to script output or errors.
 
-It then calls the existing `buildBundle`, `verifyBundle`, `signBundle` and
-`notarizeBundle` implementations. The signing stage validates the public profile,
+It calls the existing `buildBundle` and `verifyBundle` implementations, then
+validates and freezes the initial unpinned plugin snapshot before signing or
+submission. A changed nonempty catalog or invalid plugin input stops there.
+It then calls the existing `signBundle` and `notarizeBundle` implementations.
+The signing stage validates the public profile,
 uses the exact certificate, secure timestamp and closed Hardened Runtime
 entitlements, and checks the actual resulting identity. Notarization requires
 an `Accepted` result and clean matching log, staples and validates the app,

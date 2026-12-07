@@ -1,3 +1,5 @@
 # False positive: a Swift property type declaration, not serialized key material.
 # This exact historical line declares an in-memory value; it contains no key material.
 287745272181164f0dc86de63700277ef00ffe67:native/SignerHost/Tests/SignerRehearsalFixture/Fixture.swift:generic-api-key:48
+# The same public type declaration after squash merge; no file-wide exemption.
+47cf257ed07d3260ac5e33a60baa83aaa3099869:native/SignerHost/Tests/SignerRehearsalFixture/Fixture.swift:generic-api-key:48

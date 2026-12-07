@@ -38,7 +38,7 @@ export function checkRelease(options) {
   return { mode: 'check', ...config, signingIdentitySHA1: certificateSHA1, teamId, notaryProfile,
     credentialsAccessed: false, commandsExecuted: 0, releaseAuthorized: false,
     releaseGate: 'Independent security clearance and explicit owner approval required; designated local GUI workstation only.',
-    steps: ['compile-native', 'build-bundle', 'verify-unsigned', 'sign', 'notarize-staple-assess', 'snapshot-plugin', 'record-public-artifacts'] };
+    steps: ['compile-native', 'build-bundle', 'verify-unsigned', 'snapshot-plugin', 'sign', 'notarize-staple-assess', 'record-public-artifacts'] };
 }
 
 function runner(stage) {
@@ -141,12 +141,13 @@ export async function release(options, context = {}) {
   const bundle = join(config.stagingDir, 'ZipVizSigner.app'), archive = join(config.stagingDir, 'ZipVizSigner.zip');
   await step('Bundle creation', () => operations.buildBundle({ executable, output: bundle, version: config.version, teamId, arch: 'arm64' }));
   await step('Unsigned verification', () => operations.verifyBundle({ bundle }));
+  // Freeze and validate the initial unpinned plugin before any signing/submission.
+  const plugin = await step('Plugin snapshot', () => pluginSnapshot(config.stagingDir));
   const common = { bundle, identity: certificateSHA1, teamId, provisioningProfile: config.provisioningProfile };
   await step('Signing', () => operations.signBundle(common, packageContext));
   const notarized = await step('Notarization', () => operations.notarizeBundle({ ...common, keychainProfile: notaryProfile, archive }, packageContext));
   if (notarized.mode !== 'notarized' || !uuid(notarized.submissionId)) fail('Missing accepted notarization result.');
   try {
-    const plugin = await step('Plugin snapshot', () => pluginSnapshot(config.stagingDir));
     const result = { result: 'staged', version: config.version, bundle, archive, submissionId: notarized.submissionId,
       signingIdentitySHA1: certificateSHA1, teamId, notaryProfile,
       executableSha256: await fileHash(join(bundle, 'Contents/MacOS/zipviz-signer')), archiveSha256: await fileHash(archive), plugin,

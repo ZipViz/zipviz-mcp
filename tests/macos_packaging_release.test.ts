@@ -40,7 +40,7 @@ describe('credential-free release check', () => {
   it('plans with public identity references without reading a profile or creating output', async () => {
     const plan = checkRelease(config());
     expect(plan).toMatchObject({ mode: 'check', credentialsAccessed: false, commandsExecuted: 0, signingIdentitySHA1: certificateSHA1, teamId: 'WGUXMG2GU6', notaryProfile: 'zipviz-notary' });
-    expect(plan.steps).toEqual(['compile-native', 'build-bundle', 'verify-unsigned', 'sign', 'notarize-staple-assess', 'snapshot-plugin', 'record-public-artifacts']);
+    expect(plan.steps).toEqual(['compile-native', 'build-bundle', 'verify-unsigned', 'snapshot-plugin', 'sign', 'notarize-staple-assess', 'record-public-artifacts']);
     await expect(stat(config().stagingDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
   it('runs the actual CLI with no credentials, no available tools and a missing profile', async () => {
@@ -115,6 +115,7 @@ describe('owner-gated release orchestration with test doubles only', () => {
     expect(f.packaging.notarizeBundle).not.toHaveBeenCalled();
     expect(await stat(config().stagingDir)).toBeTruthy();
     expect(f.packaging.signBundle).toHaveBeenCalledTimes(1);
+    expect(await readFile(join(dir, 'stage', 'buzz', 'plugin.js'))).toEqual(await readFile('integrations/buzz/plugin.js'));
   });
   it('never retries unknown notarization and retains only a valid submission reference', async () => {
     const f = fixture(); f.packaging.notarizeBundle.mockRejectedValue(Object.assign(new Error('sensitive-canary'), { submissionId }));
