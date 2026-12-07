@@ -51,6 +51,10 @@ notarization or Gatekeeper acceptance.
 
 ## Later owner-run GUI release
 
+The [release orchestration runbook](macos-release.md) provides a credential-free
+check mode and the later explicitly approved local GUI staging command. It reuses
+the signing and notarization operations below without changing the release gate.
+
 Run this stage only after review, using a real production SignerHost and the
 owner's macOS GUI session. Signing and notarization commands reject SSH sessions
 and test fixtures. They never unlock a keychain, import a key, change key ACLs,

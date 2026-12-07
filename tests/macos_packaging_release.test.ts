@@ -45,7 +45,7 @@ describe('credential-free release check', () => {
   });
   it('runs the actual CLI with no credentials, no available tools and a missing profile', async () => {
     const { stdout, stderr } = await exec(process.execPath, [script, 'check', ...argv()], {
-      env: { PATH: '/does-not-exist', HOME: dir, APPLE_ID: 'unused-canary', APPLE_PASSWORD: 'unused-canary' }, timeout: 10_000,
+      env: { PATH: '/does-not-exist', APPLE_ID: 'unused-canary', APPLE_PASSWORD: 'unused-canary' }, timeout: 10_000,
     });
     expect(JSON.parse(stdout)).toMatchObject({ mode: 'check', credentialsAccessed: false, commandsExecuted: 0 });
     expect(stdout + stderr).not.toContain('unused-canary');
@@ -104,13 +104,14 @@ describe('owner-gated release orchestration with test doubles only', () => {
     const f = fixture(); await mkdir(config().stagingDir);
     await expect(release({ ...config(), scanApproved: true }, f.context)).rejects.toThrow();
     expect(f.packaging.signBundle).not.toHaveBeenCalled();
-    await rm(config().stagingDir); await symlink(dir, config().stagingDir);
+    await rm(config().stagingDir, { recursive: true }); await symlink(dir, config().stagingDir);
     await expect(release({ ...config(), scanApproved: true }, f.context)).rejects.toThrow();
     expect(f.packaging.signBundle).not.toHaveBeenCalled();
   });
   it('stops at signing failure, preserves stage and hides raw tool errors', async () => {
     const f = fixture(); f.packaging.signBundle.mockRejectedValue(new Error('sensitive-canary'));
-    await expect(release({ ...config(), scanApproved: true }, f.context)).rejects.toThrow(/sign.*failed/i);
+    try { await release({ ...config(), scanApproved: true }, f.context); throw new Error('unexpected success'); }
+    catch (error) { expect(String(error)).toMatch(/sign.*failed/i); expect(String(error)).not.toContain('sensitive-canary'); }
     expect(f.packaging.notarizeBundle).not.toHaveBeenCalled();
     expect(await stat(config().stagingDir)).toBeTruthy();
     expect(f.packaging.signBundle).toHaveBeenCalledTimes(1);
@@ -121,5 +122,10 @@ describe('owner-gated release orchestration with test doubles only', () => {
     expect(f.packaging.notarizeBundle).toHaveBeenCalledTimes(1);
     await expect(stat(join(dir, 'stage', 'release-result.json'))).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await stat(config().stagingDir)).toBeTruthy();
+  });
+  it('does not disclose invalid submission data from provider errors', async () => {
+    const f = fixture(); f.packaging.notarizeBundle.mockRejectedValue(Object.assign(new Error('sensitive-canary'), { submissionId: 'sensitive-canary' }));
+    try { await release({ ...config(), scanApproved: true }, f.context); throw new Error('unexpected success'); }
+    catch (error: any) { expect(String(error)).not.toContain('sensitive-canary'); expect(error.submissionId).toBeUndefined(); }
   });
 });
