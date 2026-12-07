@@ -1,0 +1,11 @@
+{
+  "format": "zipviz-two-machine-fixture-v1",
+  "fixtureOnly": true,
+  "signer": "protocol-double",
+  "domain": "machine-a.example.viz",
+  "publicKey": "de1ffb956e8fc9b72b3c7b8a7e56bd398b10fee3527919bbec822c03f31af3bc",
+  "message": "Fixture-only two-machine rehearsal.\nExact bytes: café 🧪",
+  "timestamp": "2026-12-07T06:50:36.835Z",
+  "signature": "FTlpJo+yTClAfvX70u++S7GxylBy1tNohfp1Hzz+GLJS/KTYiA/XaUv26LjoYHR4wkwRExRREOH/WjlpTkAMCQ==",
+  "signing_version": 1
+}

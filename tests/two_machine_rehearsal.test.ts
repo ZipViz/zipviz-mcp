@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -56,5 +56,18 @@ describe('fixture-only two-machine rehearsal CLI', () => {
     await expect(run('verify', '--input', path)).rejects.toMatchObject({ code: 1 });
     await expect(run('sign', '--machine', 'a', '--out', join(scratch, 'new'), '--domain', 'live.viz')).rejects.toMatchObject({ code: 1 });
     await expect(run('sign', '--machine', 'a', '--out', join(scratch, 'roundtrip'))).rejects.toMatchObject({ code: 1 });
+  });
+
+  it('refuses symlinked transfer input and preserves the production catalog', async () => {
+    const link = join(scratch, 'linked.json');
+    await symlink(join(scratch, 'roundtrip', 'machine-a', 'transfer.json'), link);
+    await expect(run('verify', '--input', link)).rejects.toMatchObject({ code: 1 });
+    expect(JSON.parse(await readFile('integrations/buzz/signer-artifacts.json', 'utf8'))).toEqual([]);
+  });
+
+  it('refuses a FIFO without waiting for a writer', async () => {
+    const pipe = join(scratch, 'transfer-pipe');
+    await exec('mkfifo', [pipe], { timeout: 1000 });
+    await expect(exec(process.execPath, [script, 'verify', '--input', pipe], { timeout: 1000 })).rejects.toMatchObject({ code: 1, killed: false });
   });
 });
