@@ -46,6 +46,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
+      - name: Rehearse the plugin with the native core and memory-only fixtures
+        run: node scripts/two-machine-rehearsal.mjs dry-run --native-core --out "$RUNNER_TEMP/native-core-rehearsal"
       - name: Test packaging with a symlinked macOS temporary directory
         env:
           TMPDIR: /tmp
