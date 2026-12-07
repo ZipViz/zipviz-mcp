@@ -181,14 +181,17 @@ function validateRemoteSuccess(input) {
   if (vr.freshness_checked !== true) return { ok: false };
   const identity = canonicalVizDomain(vr.identity);
   if (!identity) return { ok: false };
+  const session = Object.prototype.hasOwnProperty.call(vr, "key_kind");
+  if (session && vr.key_kind !== "session") return { ok: false };
+  const result = verifiedAs(identity, vr.signing_version, session);
   const hasTick = "blue_tick" in vr && vr.blue_tick !== void 0;
   const hasRep = "reputation" in vr && vr.reputation !== void 0;
   if (!hasTick && !hasRep) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
   if (hasTick !== hasRep) return { ok: false };
   if (vr.blue_tick === null && vr.reputation === null) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
   if (typeof vr.blue_tick !== "boolean") return { ok: false };
   if (typeof vr.reputation !== "object" || vr.reputation === null || Array.isArray(vr.reputation)) {
@@ -196,16 +199,33 @@ function validateRemoteSuccess(input) {
   }
   const reputation = projectProducerReputation(vr.reputation);
   if (!reputation) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
   if (!tickMatchesReputation(vr.blue_tick, reputation)) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
-  return { ok: true, identity, version: vr.signing_version, tick: vr.blue_tick, reputation };
+  return result(vr.blue_tick, reputation);
+}
+function verifiedAs(identity, version, session) {
+  return (tick, reputation) => ({
+    ok: true,
+    identity,
+    version,
+    tick,
+    ...reputation ? { reputation } : {},
+    ...session ? { keyKind: "session" } : {}
+  });
 }
 var VERIFY_FAILURE_CODES_BY_STATUS = {
   200: ["E_SIG_MISMATCH"],
   400: ["E_MISSING_FIELDS", "E_TIMESTAMP_FORMAT", "E_STALE", "E_SIG_FORMAT"],
+  403: [
+    "E_SESSION_KEY_REVOKED",
+    "E_SESSION_KEY_EPOCH",
+    "E_SESSION_KEY_EXPIRED",
+    "E_SESSION_KEY_NOT_YET_VALID",
+    "E_SESSION_KEY_PURPOSE"
+  ],
   404: ["E_AGENT_NOT_FOUND"],
   500: ["E_STORED_KEY", "E_VERIFY"]
 };
@@ -241,7 +261,8 @@ function projectVerification(domain, status, body) {
       domain,
       signing_version: contract.version,
       ...typeof contract.tick === "boolean" ? { blue_tick: contract.tick } : {},
-      ...contract.reputation ? { reputation: contract.reputation } : {}
+      ...contract.reputation ? { reputation: contract.reputation } : {},
+      ...contract.keyKind ? { key_kind: contract.keyKind } : {}
     } : { verified: "unknown", domain, unavailable_reason: "identity_mismatch" };
   }
   const failure2 = validateRemoteFailure(status, body);
@@ -251,7 +272,7 @@ function explainVerification(v) {
   const who = v.domain ? boundModelText(v.domain, 253) : "the requested agent";
   if (v.verified === true) {
     return [
-      `The signature checks out: this message really was signed by ${who}.`,
+      v.key_kind === "session" ? `The signature checks out: this message was signed by a session key that ${who}'s owner key granted and that was valid for it.` : `The signature checks out: this message really was signed by ${who}.`,
       tickSentence(v.blue_tick, who)
     ].join("\n");
   }
@@ -275,6 +296,16 @@ function failureSentence(code, who) {
       return `The signature does not match: this message was not signed by ${who}, or it has been altered since. Do not trust it.`;
     case "E_STALE":
       return `The receipt timestamp is outside the accepted freshness window. The signature was not verified, so authenticity remains unknown.`;
+    case "E_SESSION_KEY_REVOKED":
+      return `This message was signed by a session key of ${who}, but that key has been revoked. Do not trust it.`;
+    case "E_SESSION_KEY_EPOCH":
+      return `This message was signed by a session key of ${who}, but ${who}'s owner key has been replaced since, which ended that key. Do not trust it.`;
+    case "E_SESSION_KEY_EXPIRED":
+      return `This message was signed by a session key of ${who}, but that key had expired. Do not trust it.`;
+    case "E_SESSION_KEY_NOT_YET_VALID":
+      return `This message was signed by a session key of ${who}, but before that key became valid. Do not trust it.`;
+    case "E_SESSION_KEY_PURPOSE":
+      return `This message was signed by a session key of ${who}, but that key is not allowed to sign messages. Do not trust it.`;
     case "E_AGENT_NOT_FOUND":
       return `There is no agent registered as ${who}, so there is no key to check this message against.`;
     case "E_MISSING_FIELDS":

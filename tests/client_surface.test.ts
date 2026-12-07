@@ -83,8 +83,16 @@ describe("client tool surface", () => {
     expect(await listToolNames(server)).toHaveLength(CLIENT_TOOLS.length);
   });
 
+  it("publishes the key custody entry and keeps it out of the portable core", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(pkg.exports["./key-custody"]).toEqual({ types: "./dist/key-custody.d.ts", import: "./dist/key-custody.js" });
+    const core = importClosure(join(SRC, "core/index.ts"));
+    expect([...core].some((file) => /key-custody/.test(file))).toBe(false);
+  });
+
   it("ships only code published entries reach, with no persistence or file writes outside the join key store", () => {
-    const closure = new Set([...importClosure(join(SRC, "stdio.ts")), ...importClosure(join(SRC, "core/index.ts"))]);
+    const closure = new Set([...importClosure(join(SRC, "stdio.ts")), ...importClosure(join(SRC, "core/index.ts")),
+      ...importClosure(join(SRC, "key-custody.ts"))]);
     for (const file of closure) {
       expect(statSync(file).isFile(), relative(ROOT, file)).toBe(true);
       if (WRITE_ALLOWED.has(relative(ROOT, file))) continue;

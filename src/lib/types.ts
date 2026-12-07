@@ -52,6 +52,8 @@ export interface VerifyResponse {
   signing_version?: number | null;
   identity?: string;
   freshness_checked?: boolean;
+  // "session" when a session key, not the owner key, signed. Absent otherwise.
+  key_kind?: unknown;
   reputation?: unknown;
   blue_tick?: boolean | null;
   blue_tick_status?: "verified" | "pending" | "unavailable";
