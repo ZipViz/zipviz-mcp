@@ -2,6 +2,16 @@
 
 All notable changes to this project are listed here.
 
+## Unreleased
+
+### Added
+
+- `zipviz-mcp/key-custody`: session keys and owner key rotation for the registry's key custody
+  routes, which are off by default. Builds and checks the signed requests, a crash-safe rotation
+  flow with recovery, and card checks for session keys. It holds no key and adds no MCP tool.
+- The verify tool accepts the five `403 E_SESSION_KEY_*` refusals as verdicts and reports
+  `key_kind: "session"` when a session key signed.
+
 ## 2.1.0
 
 ### Added

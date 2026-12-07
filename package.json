@@ -77,6 +77,10 @@
     "./core": {
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core/index.js"
+    },
+    "./key-custody": {
+      "types": "./dist/key-custody.d.ts",
+      "import": "./dist/key-custody.js"
     }
   }
 }

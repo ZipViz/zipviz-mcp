@@ -65,6 +65,8 @@ export type RemoteSuccess =
       version: 0 | 1;
       tick: boolean | "unknown";
       reputation?: ProducerReputation;
+      /** Present only when a session key, not the owner key, signed. */
+      keyKind?: "session";
     }
   | { ok: false };
 
@@ -103,20 +105,25 @@ export function validateRemoteSuccess(input: unknown): RemoteSuccess {
   if (vr.freshness_checked !== true) return { ok: false };
   const identity = canonicalVizDomain(vr.identity);
   if (!identity) return { ok: false };
+  // A session-signed success adds `key_kind: "session"`. An owner-signed one
+  // has no such field, so any other value is a body the producer cannot emit.
+  const session = Object.prototype.hasOwnProperty.call(vr, "key_kind");
+  if (session && vr.key_kind !== "session") return { ok: false };
+  const result = verifiedAs(identity, vr.signing_version, session);
 
   const hasTick = "blue_tick" in vr && vr.blue_tick !== undefined;
   const hasRep = "reputation" in vr && vr.reputation !== undefined;
 
   // Legacy pre-fanout build: neither key present. Verified, tick unknown.
   if (!hasTick && !hasRep) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
   // Half a pair is a shape the producer cannot produce.
   if (hasTick !== hasRep) return { ok: false };
 
   // Unmeasured: the Worker says so with both explicitly null.
   if (vr.blue_tick === null && vr.reputation === null) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
 
   // Measured: a boolean tick, and the complete companion object behind it.
@@ -141,15 +148,23 @@ export function validateRemoteSuccess(input: unknown): RemoteSuccess {
   // verdict. Preserve the authenticated identity while refusing to mint either
   // a positive or negative tick from enrichment we cannot project.
   if (!reputation) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
   // All five enrichment values are copied from the behavior service. A contradiction
   // among them says nothing about the signature verdict the Worker authored;
   // discard the whole enrichment rather than demoting authenticated identity.
   if (!tickMatchesReputation(vr.blue_tick, reputation)) {
-    return { ok: true, identity, version: vr.signing_version, tick: "unknown" };
+    return result("unknown");
   }
-  return { ok: true, identity, version: vr.signing_version, tick: vr.blue_tick, reputation };
+  return result(vr.blue_tick, reputation);
+}
+
+function verifiedAs(identity: string, version: 0 | 1, session: boolean) {
+  return (tick: boolean | "unknown", reputation?: ProducerReputation): RemoteSuccess => ({
+    ok: true, identity, version, tick,
+    ...(reputation ? { reputation } : {}),
+    ...(session ? { keyKind: "session" as const } : {}),
+  });
 }
 
 /**
@@ -158,8 +173,15 @@ export function validateRemoteSuccess(input: unknown): RemoteSuccess {
  *
  *   200  E_SIG_MISMATCH
  *   400  E_MISSING_FIELDS | E_TIMESTAMP_FORMAT | E_STALE | E_SIG_FORMAT
+ *   403  E_SESSION_KEY_REVOKED | E_SESSION_KEY_EPOCH | E_SESSION_KEY_EXPIRED |
+ *        E_SESSION_KEY_NOT_YET_VALID | E_SESSION_KEY_PURPOSE
  *   404  E_AGENT_NOT_FOUND
  *   500  E_STORED_KEY | E_VERIFY
+ *
+ * The 403 codes are for a message a session key really signed, where the
+ * authority behind that key is gone or does not cover this message: it was
+ * revoked, ended by an owner key rotation, is outside its time window, or may
+ * not sign messages. They prove the key signed; they do not make it trusted.
  *
  * `E_STALE` is raised from the timestamp window check, before registry lookup,
  * key import, base64 parsing, or Ed25519 verify. It does not prove the
@@ -172,6 +194,8 @@ export function validateRemoteSuccess(input: unknown): RemoteSuccess {
 export const VERIFY_FAILURE_CODES_BY_STATUS: Readonly<Record<number, readonly string[]>> = {
   200: ["E_SIG_MISMATCH"],
   400: ["E_MISSING_FIELDS", "E_TIMESTAMP_FORMAT", "E_STALE", "E_SIG_FORMAT"],
+  403: ["E_SESSION_KEY_REVOKED", "E_SESSION_KEY_EPOCH", "E_SESSION_KEY_EXPIRED", "E_SESSION_KEY_NOT_YET_VALID",
+    "E_SESSION_KEY_PURPOSE"],
   404: ["E_AGENT_NOT_FOUND"],
   500: ["E_STORED_KEY", "E_VERIFY"],
 };

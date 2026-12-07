@@ -10,6 +10,8 @@ export interface VerifyToolResult {
     signing_version?: 0 | 1;
     blue_tick?: boolean;
     reputation?: ProducerReputation;
+    /** "session" when a session key the owner granted signed, not the owner key. */
+    key_kind?: "session";
     /** Stable machine code on a failure. Never free text from the body. */
     code?: string;
     /** Why we could not attribute the answer, when that is what happened. */
@@ -22,7 +24,8 @@ export function projectVerification(domain: string, status: number, body: unknow
         return sameVizIdentity(contract.identity, domain)
             ? { verified: true, domain, signing_version: contract.version,
                 ...(typeof contract.tick === "boolean" ? { blue_tick: contract.tick } : {}),
-                ...(contract.reputation ? { reputation: contract.reputation } : {}) }
+                ...(contract.reputation ? { reputation: contract.reputation } : {}),
+                ...(contract.keyKind ? { key_kind: contract.keyKind } : {}) }
             : { verified: "unknown", domain, unavailable_reason: "identity_mismatch" };
     }
     const failure = validateRemoteFailure(status, body);
@@ -33,7 +36,9 @@ export function explainVerification(v: VerifyToolResult): string {
     const who = v.domain ? boundModelText(v.domain, 253) : "the requested agent";
     if (v.verified === true) {
         return [
-            `The signature checks out: this message really was signed by ${who}.`,
+            v.key_kind === "session"
+                ? `The signature checks out: this message was signed by a session key that ${who}'s owner key granted and that was valid for it.`
+                : `The signature checks out: this message really was signed by ${who}.`,
             tickSentence(v.blue_tick, who),
         ].join("\n");
     }
@@ -66,6 +71,16 @@ function failureSentence(code: string | undefined, who: string): string {
             // key import, base64 parsing, or Ed25519 verify.
             // E_STALE therefore proves only that the timestamp is outside the window.
             return `The receipt timestamp is outside the accepted freshness window. The signature was not verified, so authenticity remains unknown.`;
+        case "E_SESSION_KEY_REVOKED":
+            return `This message was signed by a session key of ${who}, but that key has been revoked. Do not trust it.`;
+        case "E_SESSION_KEY_EPOCH":
+            return `This message was signed by a session key of ${who}, but ${who}'s owner key has been replaced since, which ended that key. Do not trust it.`;
+        case "E_SESSION_KEY_EXPIRED":
+            return `This message was signed by a session key of ${who}, but that key had expired. Do not trust it.`;
+        case "E_SESSION_KEY_NOT_YET_VALID":
+            return `This message was signed by a session key of ${who}, but before that key became valid. Do not trust it.`;
+        case "E_SESSION_KEY_PURPOSE":
+            return `This message was signed by a session key of ${who}, but that key is not allowed to sign messages. Do not trust it.`;
         case "E_AGENT_NOT_FOUND":
             return `There is no agent registered as ${who}, so there is no key to check this message against.`;
         case "E_MISSING_FIELDS":
