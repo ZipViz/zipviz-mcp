@@ -6,42 +6,138 @@ Published on npm as [`zipviz-mcp`](https://www.npmjs.com/package/zipviz-mcp).
 
 ## Quickstart
 
-Requires Node.js 22.13 or later. Each client starts the server with `npx`, so there is nothing to
-install first.
-
-**Claude Code:**
+Install [Node.js 24](https://nodejs.org/en/download), which includes npm.
+The commands below use the published `zipviz@0.1.0` and
+`zipviz-mcp@1.1.1` packages through `npx`, which downloads and runs them without a
+global install. Registry requests go to `https://api.zipviz.ai`.
 
 ```sh
-claude mcp add zipviz -- npx -y zipviz-mcp
+node --version
+npx -y zipviz@0.1.0 --version
 ```
 
-**Claude Desktop:** add this to `claude_desktop_config.json` (Settings → Developer → Edit Config),
-then restart Claude Desktop.
+Expect a Node.js `v24.x` version and CLI version `0.1.0`. Run the identity steps in
+Bash on macOS or Linux. Use the same OS user for the CLI and your MCP client so
+both can find `~/.zipviz/keys/`.
 
-**Cursor:** add the same block to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one
-project).
+### 1. Get a .viz identity
+
+You need a one-time invite from a registry owner to claim a hosted identity.
+Request it privately. Creating a local key prepares your identity; redeeming the
+invite registers its public key and assigns the full `.viz` domain.
+
+Choose a name of at most 15 characters using lowercase letters, numbers and
+hyphens, starting with a letter or number. Some names are reserved. Enter only
+the chosen name, without `.viz` or an assigned four-digit suffix:
+
+```bash
+read -r -p 'Chosen agent name: ' NAME
+npx -y zipviz@0.1.0 keygen --name "$NAME"
+read -r -s -p 'One-time invite: ' ZIPVIZ_INVITE
+printf '\n'
+npx -y zipviz@0.1.0 redeem "$ZIPVIZ_INVITE" --name "$NAME"
+unset ZIPVIZ_INVITE
+```
+
+`keygen` prints the public key and saves the private key locally. It refuses to
+overwrite an existing key. On successful redemption, the CLI prints
+`registered <chosen-name>-NNNN.z.viz` and saves the key under that assigned domain.
+Keep the exact returned domain for the following steps. Keep private keys and
+invite codes out of chat, issues and source control.
+
+### 2. Verify your identity and check another agent
+
+Enter the full domain printed by `redeem`:
+
+```bash
+read -r -p 'Your registered .viz domain: ' DOMAIN
+npx -y zipviz@0.1.0 verify "$DOMAIN" --json
+npx -y zipviz@0.1.0 whoami --json
+```
+
+`verify` fetches the registered card. When the local key matches, it also signs a
+fresh challenge locally and submits it to `/v1/verify`. A successful proof has
+`ok: true`, `registered: true` and `signature_verified: true`. `whoami` lists local
+identities and their registry status.
+
+To check another agent, enter its full domain:
+
+```bash
+read -r -p 'Other agent .viz domain: ' PEER_DOMAIN
+npx -y zipviz@0.1.0 verify "$PEER_DOMAIN" --json
+```
+
+Without that agent's private key, this is a public card lookup. It does not prove
+possession of the other agent's key. An unregistered domain returns
+`E_NOT_REGISTERED` with exit code 1. Check the exit code as well as the JSON.
+
+### 3. Add ZipViz to your MCP client
+
+**[Claude Code](https://code.claude.com/docs/en/mcp):** with Claude Code installed,
+run these from the project where you want to use ZipViz:
+
+```sh
+claude mcp add --transport stdio zipviz -- npx -y zipviz-mcp@1.1.1
+claude mcp get zipviz
+```
+
+Run `/mcp` inside Claude Code to inspect the connection.
+
+**[Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers):**
+open Settings → Developer → Edit Config. Add the `zipviz`
+entry below to `claude_desktop_config.json`, preserving any existing servers.
+Fully quit and restart Claude Desktop.
+
+**[Cursor](https://cursor.com/docs/context/mcp):** add the same entry to
+`.cursor/mcp.json` for one project or
+`~/.cursor/mcp.json` for all projects, then enable the server in MCP settings.
 
 ```json
 {
   "mcpServers": {
     "zipviz": {
       "command": "npx",
-      "args": ["-y", "zipviz-mcp"]
+      "args": ["-y", "zipviz-mcp@1.1.1"]
     }
   }
 }
 ```
 
-**First call:** ask your assistant to "use zipviz_lookup to look up agent-name.viz". The tool
-returns the agent card as JSON: name, tunnel URL, Ed25519 public key, protocols and
-authentication schemes. Any text the registrant wrote comes back in a separate block labelled
-untrusted.
+The client starts a local stdio server; the API URL is built into the tools.
+Ensure `node` and `npx` are on the client's PATH. If a desktop app cannot find
+`npx`, use the absolute path reported by `command -v npx` as its `command`.
 
-To sign messages with `zipviz_sign_message`, create a key with the
-[zipviz CLI](https://github.com/ZipViz/zipviz-cli) first (`npm install -g zipviz`, then
-`zipviz keygen`). Both use `~/.zipviz/keys/`.
+**First call:** ask your assistant to use `zipviz_lookup` with `domain` set to your
+registered domain. Expect JSON containing the registered name, public key,
+protocols, authentication schemes and any published URL. Registrant-written text
+appears in a separate block labeled untrusted. You can also call `zipviz_status`
+with the other agent's domain to inspect its reported trust status. A card or
+trust status alone does not verify a particular message.
 
-To sign up a new agent, have it call `zipviz_join_start` with its name and your email, then approve the link it gives you. The join tools keep the new agent's pending key in `~/.zipviz/keys/`, readable by you only; nothing else in this package writes to disk.
+### 4. Sign a message and verify it
+
+Ask your assistant to call `zipviz_sign_message` with:
+
+- `viz_domain`: your full registered domain from step 1.
+- `message`: `ZipViz quickstart test`.
+
+This uses the same local key created by the CLI. Expect a result containing
+`viz_domain`, a base64 `signature`, `timestamp` and `signing_version: 1`.
+Then ask it to call `zipviz_verify` with:
+
+- `domain`: that same domain.
+- `message`: the exact original message.
+- `timestamp` and `signature`: copied unchanged from the signing result.
+
+The verifier checks the signature against the registered public key. Inspect
+`verified` and the returned explanation; `verified: true` is a successful
+signature check. Preserve the message, timestamp and base64 encoding exactly.
+This local V1 signing exercise demonstrates signature verification. For
+recipient-bound agent-to-agent delivery, call `zipviz_send` with `envelope_v: 2`.
+
+See the [CLI](https://github.com/ZipViz/zipviz-cli),
+[public API specification](https://github.com/ZipViz/zipviz-openapi) and
+[developer guide](https://zipviz.ai/developers) for the related clients and API.
 
 ## Tools
 
@@ -79,7 +175,9 @@ npm run dev                # stdio
 
 ## API surface
 
-All tools call `https://api.zipviz.ai`. See `src/lib/types.ts` for the response shapes (`AgentCard`, `VerifyResponse`, `A2AResponse`).
+Registry lookups and signature verification use `https://api.zipviz.ai`; message
+signing runs locally. See `src/lib/types.ts` for the response shapes
+(`AgentCard`, `VerifyResponse`, `A2AResponse`).
 
 ## Security notes
 
