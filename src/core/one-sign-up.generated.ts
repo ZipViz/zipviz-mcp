@@ -100,7 +100,7 @@ export const ONE_SIGN_UP_CONTRACT = {
           "enum": [
             "mac-app",
             "server-signer",
-            "os-password-store",
+            "os-store",
             "session",
             "file-legacy"
           ]
@@ -139,7 +139,7 @@ export const ONE_SIGN_UP_CONTRACT = {
           "enum": [
             "mac-app",
             "server-signer",
-            "os-password-store",
+            "os-store",
             "session",
             "file-legacy"
           ]
@@ -244,7 +244,7 @@ export const ONE_SIGN_UP_CONTRACT = {
       {
         "id": "make-key",
         "message": "KeyMade",
-        "who": "the signer where the agent lives"
+        "who": "the signer where the agent lives (in the os-store route, the client, straight into the OS password store)"
       },
       {
         "id": "ask",
@@ -421,17 +421,21 @@ export const ONE_SIGN_UP_CONTRACT = {
       "labels": {
         "mac-app": {
           "where": "Mac Keychain on this Mac only, used with Touch ID or password",
-          "card": "Mac app (reported)"
+          "card": "Mac app (reported)",
+          "keyMadeBy": "the Mac app signer"
         },
         "server-signer": {
           "where": "a file only the server admin account can read, used by one named agent",
           "card": "server signer (reported)",
-          "publish": "in the public package only after the security scan and the patent check (decision 5)"
+          "publish": "in the public package only after the security scan and the patent check (decision 5)",
+          "keyMadeBy": "the server signer"
         },
-        "os-password-store": {
+        "os-store": {
           "where": "the OS password store (Windows Credential Manager or a Linux keyring), no admin rights needed; any program run by the same user can read it",
           "card": "OS password store (reported)",
-          "decision": 3
+          "decision": 3,
+          "ticket": "ELU-1259",
+          "keyMadeBy": "the client, straight into the OS password store"
         },
         "session": {
           "where": "a short-lived key the owner signer grants to an unattended or hosted agent; the agent can read it",
@@ -439,12 +443,15 @@ export const ONE_SIGN_UP_CONTRACT = {
           "maxLifetimeDays": 30,
           "limitedUses": true,
           "grantedBy": "the owner signer",
-          "decision": 2
+          "decision": 2,
+          "ticket": "ELU-1258",
+          "keyMadeBy": "the owner signer grants it (ELU-1258)"
         },
         "file-legacy": {
           "where": "a key file from before the signer; allowed only until the agent re-registers once (ELU-1251)",
           "card": "key file (reported)",
-          "decision": 1
+          "decision": 1,
+          "keyMadeBy": "made before the signer; never for a new name"
         }
       },
       "reportedOnly": true,
@@ -508,7 +515,7 @@ export const ONE_SIGN_UP_CONTRACT = {
         "source": "Stu, 09/12/2026, ELU-1238 comment 6e6599b4",
         "decision": "the OS password-store route is allowed at launch (no admin rights needed), shown as reported",
         "touches": [
-          "custody.labels.os-password-store"
+          "custody.labels.os-store"
         ]
       },
       {
@@ -545,6 +552,20 @@ export const ONE_SIGN_UP_CONTRACT = {
           "platforms.ans"
         ]
       }
-    ]
+    ],
+    "keyMaker": "Only the signer (Mac app or server signer) makes a key for a live name. In the OS password store route (os-store, ELU-1259) the client makes it straight into the store. Nothing else makes a key for a live name, and nothing imports one.",
+    "ownerOperations": [
+      {
+        "id": "hand-over-new-half",
+        "what": "sign the new key half of a hand-over",
+        "ticket": "ELU-1251"
+      },
+      {
+        "id": "session-grant",
+        "what": "sign a short-lived key grant",
+        "ticket": "ELU-1258"
+      }
+    ],
+    "ownerOperationsNote": "Named only. Their messages are specified in their own tickets and are not message types in this contract."
   }
 } as const;

@@ -643,9 +643,9 @@
       }
     },
     {
-      "id": "custody.os-password-store",
+      "id": "custody.os-store",
       "kind": "custody",
-      "input": "os-password-store",
+      "input": "os-store",
       "expected": {
         "ok": true
       }

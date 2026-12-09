@@ -21,6 +21,11 @@ decided. Nothing here is live: no flag, deploy or registration depends on it yet
 | 4. Approve | the owner, once, signed in on zipviz.ai | `ApprovalState` | the sign-up id, its state, the name given, the key the registry holds |
 | 5. Adopt | the signer | `AdoptResult` | adopt, wait or refuse |
 
+**Who makes the key.** Only the signer (the Mac app or the server signer) makes a key
+for a live name. In the OS password store route (`os-store`, ELU-1259) the client makes
+the key straight into the store. Nothing else makes a key for a live name, and nothing
+imports one.
+
 **The anchor is the signer-made key.** The registry binds the name to that key and
 nothing else. Platform references are public hints with no proof weight. Buzz/Nostr
 and ANS are extra proofs added to the same name afterwards, signed by the same signer
@@ -121,9 +126,20 @@ public card always shows it worded **reported** (decision 4).
 | -- | -- | -- |
 | `mac-app` | Mac Keychain on this Mac only, used with Touch ID or password | Mac app (reported) |
 | `server-signer` | a file only the server's admin account can read, used by one named agent | server signer (reported) |
-| `os-password-store` | the OS password store (Windows Credential Manager or a Linux keyring), no admin rights needed. Any program run by the same user can read it | OS password store (reported) |
-| `session` | a short-lived key the owner's signer grants to an unattended or hosted agent: 30 days at most, limited uses. The agent can read it | short-lived key (reported) |
+| `os-store` | the OS password store (Windows Credential Manager or a Linux keyring), no admin rights needed; the client makes the key straight into the store (ELU-1259). Any program run by the same user can read it | OS password store (reported) |
+| `session` | a short-lived key the owner's signer grants to an unattended or hosted agent: 30 days at most, limited uses (ELU-1258). The agent can read it | short-lived key (reported) |
 | `file-legacy` | a key file from before the signer, allowed only until the agent re-registers once (ELU-1251) | key file (reported) |
+
+Every label is reported by the client and never proven by the registry. The card's
+words come from ELU-1245.
+
+## Owner operations named here
+
+Two owner operations have their own tickets. This contract names them so the signers
+leave room for them, and nothing more; their messages are not message types here.
+
+- `hand-over-new-half`: sign the new key's half of a hand-over (ELU-1251).
+- `session-grant`: sign a short-lived key grant (ELU-1258).
 
 ## Decisions written in
 
@@ -138,7 +154,7 @@ comment 70ad8730.
    (`session`).
 3. **Machines with no admin route** (Windows, Linux without admin rights): the OS
    password-store route is allowed at launch, shown as reported
-   (`os-password-store`). The owner is responsible for their own machine.
+   (`os-store`, ELU-1259). The owner is responsible for their own machine.
 4. **The card shows where the key is held**, worded reported.
 5. **The server signer** ships in the public package only after the security scan
    and the patent check.
