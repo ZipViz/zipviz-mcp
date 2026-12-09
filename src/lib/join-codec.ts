@@ -134,20 +134,51 @@ export function checkStart(fields: StartFields, signupId: string, issuedAt: numb
   if (reported !== undefined && !reportedValid(reported)) fail("E_REPORTED");
   normalizeEmail(fields.owner_email);
 }
-export function makeStart(fields: StartFields, signupId: string, privateKey: JoinSigningKey, issuedAt: number, audience: string,
-  reported?: ReportedFields): string {
+function startParts(fields: StartFields, signupId: string, publicKey: string, issuedAt: number, audience: string,
+  reported?: ReportedFields): { normalized: Record<string, unknown>; unsigned: Record<string, unknown> } {
   checkStart(fields, signupId, issuedAt, audience, reported);
   const normalized = { name: fields.name, owner_email: normalizeEmail(fields.owner_email), runtime: fields.runtime, introduced_by: fields.introduced_by,
     ...(reported === undefined ? {} : { platform: reported.platform,
       platform_ref: { kind: reported.platform_ref.kind, value: reported.platform_ref.value }, custody_reported: reported.custody_reported }) };
-  const proof = signed({ schema_version: "1.0", type: "zipviz.signup.start", signup_id: signupId,
-    public_key: publicKeyHex(privateKey), audience, issued_at_ms: issuedAt, bound_digest: boundDigest(normalized) }, privateKey, JOIN_SIGNING_DOMAINS.start);
+  const unsigned = { schema_version: "1.0", type: "zipviz.signup.start", signup_id: signupId,
+    public_key: publicKey, audience, issued_at_ms: issuedAt, bound_digest: boundDigest(normalized) };
+  return { normalized, unsigned };
+}
+function cancelUnsigned(signupId: string, nonce: string, issuedAt: number, audience: string): Record<string, unknown> {
+  if (!JOIN_UUID.test(signupId) || !JOIN_UUID.test(nonce) || !ms.safeParse(issuedAt).success || !audienceSchema.safeParse(audience).success) fail();
+  return { schema_version: "1.0", type: "zipviz.signup.cancel", signup_id: signupId, audience, nonce, issued_at_ms: issuedAt };
+}
+export function makeStart(fields: StartFields, signupId: string, privateKey: JoinSigningKey, issuedAt: number, audience: string,
+  reported?: ReportedFields): string {
+  const { normalized, unsigned } = startParts(fields, signupId, publicKeyHex(privateKey), issuedAt, audience, reported);
+  const proof = signed(unsigned, privateKey, JOIN_SIGNING_DOMAINS.start);
   return bounded(canonicalize({ ...normalized, proof }));
 }
 export function makeCancel(signupId: string, nonce: string, privateKey: JoinSigningKey, issuedAt: number, audience: string): string {
-  if (!JOIN_UUID.test(signupId) || !JOIN_UUID.test(nonce) || !ms.safeParse(issuedAt).success || !audienceSchema.safeParse(audience).success) fail();
-  return bounded(canonicalize(signed({ schema_version: "1.0", type: "zipviz.signup.cancel", signup_id: signupId,
-    audience, nonce, issued_at_ms: issuedAt }, privateKey, JOIN_SIGNING_DOMAINS.cancel)));
+  return bounded(canonicalize(signed(cancelUnsigned(signupId, nonce, issuedAt, audience), privateKey, JOIN_SIGNING_DOMAINS.cancel)));
+}
+
+/**
+ * A key held by a local signer. This package never sees the private
+ * half; `sign` asks the signer for an Ed25519 signature over the given UTF-8
+ * bytes and must return 64 bytes. Callers check the result (parseStart does).
+ */
+export interface SignerHeldKey { publicKey: string; sign(bytes: string): Promise<Buffer> }
+async function signedBySigner(unsigned: Record<string, unknown>, key: SignerHeldKey, domain: string): Promise<Record<string, unknown>> {
+  if (!/^[0-9a-f]{64}$/.test(key.publicKey)) fail("E_KEY_INVALID");
+  const signature = await key.sign(signingBytes(unsigned, domain).toString("utf8"));
+  if (!Buffer.isBuffer(signature) || signature.length !== 64) fail("E_KEY_INVALID");
+  return { ...unsigned, signature: { alg: "Ed25519", key_id: keyId(key.publicKey), value_base64url: signature.toString("base64url") } };
+}
+export async function makeStartWithSigner(fields: StartFields, signupId: string, key: SignerHeldKey, issuedAt: number, audience: string,
+  reported?: ReportedFields): Promise<string> {
+  const { normalized, unsigned } = startParts(fields, signupId, key.publicKey, issuedAt, audience, reported);
+  const bytes = bounded(canonicalize({ ...normalized, proof: await signedBySigner(unsigned, key, JOIN_SIGNING_DOMAINS.start) }));
+  parseStart(bytes); // Checks the signer's signature before anything is sent.
+  return bytes;
+}
+export async function makeCancelWithSigner(signupId: string, nonce: string, key: SignerHeldKey, issuedAt: number, audience: string): Promise<string> {
+  return bounded(canonicalize(await signedBySigner(cancelUnsigned(signupId, nonce, issuedAt, audience), key, JOIN_SIGNING_DOMAINS.cancel)));
 }
 
 /** Validates private retained bytes without applying freshness or current name policy. */

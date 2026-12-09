@@ -102,8 +102,15 @@ describe("client tool surface", () => {
     expect(pkg.exports["./os-store"]).toEqual({ types: "./dist/os-store.d.ts", import: "./dist/os-store.js" });
     const core = importClosure(join(SRC, "core/index.ts"));
     expect([...core].some((file) => /os-store/.test(file))).toBe(false);
+    // The local signer route wires the store route into the join tools, behind
+    // ZIPVIZ_LOCAL_SIGNER_ROUTE and the store's own switch. Only the routed
+    // sign-up, the signing route (names adopted through the store) and the join
+    // messages (the route's stop messages) may import it,
+    // besides the entry's own import of its store driver.
     const stdio = importClosure(join(SRC, "stdio.ts"));
-    expect([...stdio].some((file) => /os-store/.test(file))).toBe(false);
+    const importers = [...stdio].filter((file) => /from\s*["'][^"']*\/os-store\.js["']/.test(readFileSync(file, "utf8")))
+      .map((file) => relative(ROOT, file)).sort();
+    expect(importers).toEqual(["src/lib/join-client.ts", "src/lib/signup-route.ts", "src/os-store.ts", "src/signer/local-signer.ts"]);
   });
 
   it("ships only code published entries reach, with no persistence or file writes outside the join key store", () => {
