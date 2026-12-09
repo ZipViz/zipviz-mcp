@@ -90,9 +90,16 @@ describe("client tool surface", () => {
     expect([...core].some((file) => /key-custody/.test(file))).toBe(false);
   });
 
+  it("publishes the one sign-up entry and keeps it out of the portable core and the Buzz bundle", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(pkg.exports["./one-sign-up"]).toEqual({ types: "./dist/core/one-sign-up.d.ts", import: "./dist/core/one-sign-up.js" });
+    const core = importClosure(join(SRC, "core/index.ts"));
+    expect([...core].some((file) => /one-sign-up/.test(file))).toBe(false);
+  });
+
   it("ships only code published entries reach, with no persistence or file writes outside the join key store", () => {
     const closure = new Set([...importClosure(join(SRC, "stdio.ts")), ...importClosure(join(SRC, "core/index.ts")),
-      ...importClosure(join(SRC, "key-custody.ts"))]);
+      ...importClosure(join(SRC, "key-custody.ts")), ...importClosure(join(SRC, "core/one-sign-up.ts"))]);
     for (const file of closure) {
       expect(statSync(file).isFile(), relative(ROOT, file)).toBe(true);
       if (WRITE_ALLOWED.has(relative(ROOT, file))) continue;

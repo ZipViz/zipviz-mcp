@@ -9,6 +9,10 @@ All notable changes to this project are listed here.
 - `zipviz-mcp/key-custody`: session keys and owner key rotation for the registry's key custody
   routes, which are off by default. Builds and checks the signed requests, a crash-safe rotation
   flow with recovery, and card checks for session keys. It holds no key and adds no MCP tool.
+- One sign-up contract (`contracts/one-sign-up.json`, `docs/one-sign-up.md`): the five sign-up
+  steps, the start hint, the platform list, where-the-key-is-held labels, and shared public
+  test vectors that the Mac host library and the portable core both pass. `zipviz-mcp/one-sign-up`
+  exports `parseStartHint`, `adoptDecision`, `isSignerLabel` and `isCustodyLabel`; the Buzz bundle is unchanged. Nothing is live.
 - The verify tool accepts the five `403 E_SESSION_KEY_*` refusals as verdicts and reports
   `key_kind: "session"` when a session key signed.
 

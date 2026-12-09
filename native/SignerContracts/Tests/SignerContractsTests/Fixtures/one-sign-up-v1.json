@@ -1,0 +1,694 @@
+{
+  "schema_version": "1.0",
+  "test_only": true,
+  "description": "Public synthetic vectors for the one sign-up contract (ELU-1244). Both the Mac host library and the server signer must give these exact answers. No key, seed, address or name here belongs to anyone.",
+  "vectors": [
+    {
+      "id": "hint.buzz.register",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.buzz.choose-minimal",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"choose\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.buzz.link",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"link\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.mcp.register-no-agent-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"mcp\",\"action\":\"register\",\"wanted_name\":\"fixture-mcp\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.band.with-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"band\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-band-agent\"},\"owner_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-band-owner\"}}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.band.no-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"band\",\"action\":\"register\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.langchain.with-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"langchain\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture:langchain:agent\"}}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.ans.link",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"ans\",\"action\":\"link\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture.example\"}}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.refuse.ans-register-link-only",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"ans\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture.example\"}}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.langchain-owner-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"langchain\",\"action\":\"register\",\"owner_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-owner\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.unknown-field",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"colour\":\"blue\"}",
+      "expected": {
+        "code": "E_HINT_UNKNOWN_FIELD"
+      }
+    },
+    {
+      "id": "hint.refuse.approved",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"approved\":true}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.auto-approve",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"auto_approve\":true}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.pick-public-key",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"public_key\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.pick-existing-key",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"existing_key\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.key-path",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"key_path\":\"/home/agent/.zipviz/key\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.seed",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"seed\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.custody",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"custody\":\"mac-app\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.owner-email",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"owner_email\":\"fixture-owner@example.invalid\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.authority-inside-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"approved\":true},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.authority-and-unknown",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\",\"colour\":\"blue\",\"approved\":true}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.unknown-inside-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"note\":\"x\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_UNKNOWN_FIELD"
+      }
+    },
+    {
+      "id": "hint.refuse.mcp-sets-signer-label",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"mcp\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"signer-label\",\"value\":\"sl1_AbCdEfGhIjKlMnOpQrStUv\"}}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.buzz-sets-signer-label",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"signer-label\",\"value\":\"sl1_AbCdEfGhIjKlMnOpQrStUv\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.owner-sets-signer-label",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"signer-label\",\"value\":\"sl1_AbCdEfGhIjKlMnOpQrStUv\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
+      "id": "hint.refuse.mcp-has-agent-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"mcp\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-host\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.mcp-owner-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"mcp\",\"action\":\"register\",\"owner_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-owner\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.buzz-missing-agent-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.ans-missing-agent-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"ans\",\"action\":\"link\"}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.buzz-wrong-kind",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.buzz-uppercase-key",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.ref-email",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"band\",\"action\":\"register\",\"owner_ref\":{\"kind\":\"platform-id\",\"value\":\"owner@example.invalid\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.ref-path",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"band\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"/home/agent/.zipviz/key\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.ref-unknown-kind",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"hostname\",\"value\":\"fixture\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.ref-null",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":null,\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.platform-unknown",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"slack\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_PLATFORM"
+      }
+    },
+    {
+      "id": "hint.refuse.platform-case",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"Buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_PLATFORM"
+      }
+    },
+    {
+      "id": "hint.refuse.action-approve",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"approve\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.version",
+      "kind": "hint",
+      "input": "{\"v\":2,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.version-bool",
+      "kind": "hint",
+      "input": "{\"v\":true,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.type",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.start\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.missing-action",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.duplicate-key",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"mcp\",\"action\":\"register\",\"platform\":\"buzz\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.array",
+      "kind": "hint",
+      "input": "[]",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.not-json",
+      "kind": "hint",
+      "input": "{\"v\":1,",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.oversize",
+      "kind": "hint",
+      "input": "{                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 \"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.name-uppercase",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"Fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.name-leading-dash",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"-fixture\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.name-too-long",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":\"fffffffffffffffffffff\"}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "hint.refuse.name-not-string",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"buzz\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"owner_ref\":{\"kind\":\"platform-key\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"wanted_name\":7}",
+      "expected": {
+        "code": "E_HINT_INVALID"
+      }
+    },
+    {
+      "id": "adopt.approved-own-key",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "approved",
+        "viz_domain": "fixture.example.viz",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "adopt",
+        "viz_domain": "fixture.example.viz"
+      }
+    },
+    {
+      "id": "adopt.pending",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "pending",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "wait"
+      }
+    },
+    {
+      "id": "adopt.refused",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "refused",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_NOT_APPROVED"
+      }
+    },
+    {
+      "id": "adopt.expired",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "expired",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_NOT_APPROVED"
+      }
+    },
+    {
+      "id": "adopt.other-key",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "approved",
+        "viz_domain": "fixture.example.viz",
+        "public_key": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_KEY_MISMATCH"
+      }
+    },
+    {
+      "id": "adopt.other-signup",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000002",
+        "state": "approved",
+        "viz_domain": "fixture.example.viz",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_SIGNUP_MISMATCH"
+      }
+    },
+    {
+      "id": "adopt.approved-no-name",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "approved",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_INVALID"
+      }
+    },
+    {
+      "id": "adopt.extra-field",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "approved",
+        "viz_domain": "fixture.example.viz",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "note": "fixture"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_INVALID"
+      }
+    },
+    {
+      "id": "adopt.bad-domain",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "approved",
+        "viz_domain": "fixture.example.com",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_INVALID"
+      }
+    },
+    {
+      "id": "adopt.unknown-state",
+      "kind": "adopt",
+      "signer": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "approval": {
+        "signup_id": "00000000-0000-4000-8000-000000000001",
+        "state": "maybe",
+        "public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "decision": "refuse",
+        "code": "E_ADOPT_INVALID"
+      }
+    },
+    {
+      "id": "label.valid",
+      "kind": "signer-label",
+      "input": "sl1_AbCdEfGhIjKlMnOpQrStUv",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "label.valid-symbols",
+      "kind": "signer-label",
+      "input": "sl1_-_0123456789abcdefghij",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "label.too-short",
+      "kind": "signer-label",
+      "input": "sl1_fixture",
+      "expected": {
+        "ok": false
+      }
+    },
+    {
+      "id": "label.too-long",
+      "kind": "signer-label",
+      "input": "sl1_AbCdEfGhIjKlMnOpQrStUvW",
+      "expected": {
+        "ok": false
+      }
+    },
+    {
+      "id": "label.no-prefix",
+      "kind": "signer-label",
+      "input": "AbCdEfGhIjKlMnOpQrStUvWx",
+      "expected": {
+        "ok": false
+      }
+    },
+    {
+      "id": "label.path",
+      "kind": "signer-label",
+      "input": "sl1_/home/agent/key/abcdef",
+      "expected": {
+        "ok": false
+      }
+    },
+    {
+      "id": "custody.mac-app",
+      "kind": "custody",
+      "input": "mac-app",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "custody.server-signer",
+      "kind": "custody",
+      "input": "server-signer",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "custody.os-password-store",
+      "kind": "custody",
+      "input": "os-password-store",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "custody.session",
+      "kind": "custody",
+      "input": "session",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "custody.file-legacy",
+      "kind": "custody",
+      "input": "file-legacy",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "custody.keychain",
+      "kind": "custody",
+      "input": "keychain",
+      "expected": {
+        "ok": false
+      }
+    },
+    {
+      "id": "custody.case",
+      "kind": "custody",
+      "input": "Mac-App",
+      "expected": {
+        "ok": false
+      }
+    },
+    {
+      "id": "custody.empty",
+      "kind": "custody",
+      "input": "",
+      "expected": {
+        "ok": false
+      }
+    }
+  ]
+}
