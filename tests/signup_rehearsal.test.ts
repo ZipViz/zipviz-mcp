@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assertLoopbackRegistry, syntheticName } from "../scripts/rehearsal/loopback-guard.js";
+import { assertLoopbackRegistry, loopbackTarget, syntheticName } from "../scripts/rehearsal/loopback-guard.js";
 
 // Acceptance tests for the sign-up rehearsal on test identities. Everything runs
 // against a fake registry on the loopback address; nothing leaves the machine.
@@ -14,7 +14,8 @@ const script = "scripts/signup-rehearsal.mjs";
 const run = (...args: string[]) => exec(process.execPath, [script, ...args], { timeout: 120_000, maxBuffer: 1024 * 1024 });
 
 const RUNNABLE = ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start", "no-signer"];
-const PENDING = ["server-signer-real", "mac-native-core", "server-band-langchain", "os-store-windows", "short-lived-key", "hand-over", "buzz-link", "ans-link", "zipviz-join"];
+const PRIVATE = ["server-signer-real"];
+const PENDING = ["mac-native-core", "server-band-langchain", "os-store-windows", "short-lived-key", "hand-over", "buzz-link", "ans-link", "zipviz-join"];
 
 let scratch: string;
 let summary: any;
@@ -40,10 +41,10 @@ describe("sign-up rehearsal against the fake registry", () => {
   it("lists every route, and says which are scripted and which are still pending", async () => {
     const { stdout } = await run("list");
     const routes = JSON.parse(stdout).routes as Array<{ id: string; status: string; reason?: string }>;
-    expect(routes.map(r => r.id).sort()).toEqual([...RUNNABLE, ...PENDING].sort());
+    expect(routes.map(r => r.id).sort()).toEqual([...RUNNABLE, ...PRIVATE, ...PENDING].sort());
     for (const route of routes) {
-      expect(["scripted", "pending"]).toContain(route.status);
-      if (route.status === "pending") expect(route.reason).toMatch(/\S/);
+      expect(["scripted", "pending", "private"]).toContain(route.status);
+      if (route.status !== "scripted") expect(route.reason).toMatch(/\S/);
     }
   });
 
@@ -113,6 +114,31 @@ describe("sign-up rehearsal against the fake registry", () => {
       const bad = join(scratch, `bad-${field}.json`);
       await writeFile(bad, JSON.stringify({ ...transfer, [field]: value }));
       await expect(run("verify", "--input", bad)).rejects.toMatchObject({ code: 1 });
+    }
+  });
+
+  it("lists the real server signer as rehearsed privately: result and private ref only", async () => {
+    const real = summary.routes.find((r: any) => r.route === "server-signer-real");
+    expect(real).toMatchObject({ status: "private", result: "passed", privateRef: "f56f19ba" });
+    expect(JSON.stringify(real)).not.toMatch(/github|Elusor|http/i);
+  });
+
+  it("dry-run --route no-signer passes on its own: the search self-test does not need a key from the run", async () => {
+    const { stdout } = await run("dry-run", "--out", join(scratch, "no-signer-only"), "--route", "no-signer");
+    expect(JSON.parse(stdout)).toMatchObject({ result: "passed", leakScan: { selfTestTripped: true, privateKeyMatches: 0, ownerEmailMatches: 0 } });
+  }, 60_000);
+
+  it("searches for every encoding of an OS store key, not just the stored value", async () => {
+    const { stdout } = await run("dry-run", "--out", join(scratch, "store-only"), "--route", "os-store-linux");
+    // The stored value (PKCS#8 base64) plus the seed as hex, base64 and base64url.
+    expect(JSON.parse(stdout).leakScan.keysSearched).toBe(4);
+  }, 60_000);
+
+  it("every request stays on the registry's own origin: no other host, no scheme-relative path", () => {
+    const origin = assertLoopbackRegistry("http://127.0.0.1:43210");
+    expect(loopbackTarget(origin, "/v1/signup/start").href).toBe("http://127.0.0.1:43210/v1/signup/start");
+    for (const bad of ["//api.zipviz.ai/v1/signup/start", "https://api.zipviz.ai/v1", "http://127.0.0.1:43211/v1", "v1/no-slash", "/\\evil.example/x"]) {
+      expect(() => loopbackTarget(origin, bad), bad).toThrow(/loopback/);
     }
   });
 
