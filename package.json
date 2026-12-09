@@ -78,6 +78,10 @@
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core/index.js"
     },
+    "./one-sign-up": {
+      "types": "./dist/core/one-sign-up.d.ts",
+      "import": "./dist/core/one-sign-up.js"
+    },
     "./key-custody": {
       "types": "./dist/key-custody.d.ts",
       "import": "./dist/key-custody.js"
