@@ -30,6 +30,7 @@ jobs:
       - run: node scripts/generate-owner-proof-contracts.mjs --check
       - run: node scripts/generate-owner-setup-contracts.mjs --check
       - run: node scripts/generate-one-sign-up-contracts.mjs --check
+      - run: node scripts/generate-nostr-link-contracts.mjs --check
       - run: npm test
 
   native-contracts:
