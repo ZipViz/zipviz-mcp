@@ -24,6 +24,13 @@ All notable changes to this project are listed here.
   `ZIPVIZ_KEY_FILE_MODE=test-only` and never for the live registry (start, resume, cancel and adopt; default transport or live audience in any spelling). `zipviz_sign_message` and
   `zipviz_send` sign through the signer, or through the OS password store for a name adopted there (Windows and Linux). Tool names and input shapes are unchanged. See
   `docs/local-signer-route.md`.
+- Short-lived keys for unattended and hosted agents (ELU-1258), off unless `ZIPVIZ_SESSION_KEYS=1`:
+  `zipviz_session_key_request`, `zipviz_session_key_status` and `zipviz_session_key_sign`. The agent
+  makes the key and keeps it in `~/.zipviz/session-keys` (owner-only); only the public request leaves.
+  The owner's signer approves through one closed operation, `session-grant`: it signs a grant and
+  nothing else, refuses more than 30 days, uses off the fixed list, requests over 24 hours old and
+  requests changed after the review, and asks the owner first. Card label `session`. No renewal.
+  Off, the tool list is unchanged. See `docs/session-keys.md`.
 - The verify tool accepts the five `403 E_SESSION_KEY_*` refusals as verdicts and reports
   `key_kind: "session"` when a session key signed.
 
