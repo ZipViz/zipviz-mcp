@@ -1,0 +1,228 @@
+[
+  {
+    "name": "zipviz_explain_verification",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "description": "Ignored. Call zipviz_verify instead."
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "zipviz_join_adopt",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "signup_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "signup_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "zipviz_join_cancel",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "signup_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "signup_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "zipviz_join_start",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "owner_email": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "introduced_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signup_id": {
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "zipviz_join_status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "signup_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "wait": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "signup_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "zipviz_lookup",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string",
+          "maxLength": 253,
+          "description": "The agent domain to look up, e.g. ticki.adkgo.viz"
+        }
+      },
+      "required": [
+        "domain"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "zipviz_send",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string",
+          "maxLength": 253,
+          "description": "The agent domain to message, e.g. ticki.adkgo.viz"
+        },
+        "message": {
+          "type": "string",
+          "description": "The message to send to the agent"
+        },
+        "as": {
+          "type": "string",
+          "maxLength": 253,
+          "description": "REQUIRED. The .viz domain to send AS, e.g. stuart-clau.smc.viz. The message is signed locally with that identity's Ed25519 key and the signature is attached to the outbound A2A envelope's metadata.zipviz block. Every send must be signed; there is no unsigned path."
+        },
+        "envelope_v": {
+          "description": "Envelope version. Defaults to 2, binding the recipient, msg_id and expiry. Legacy V1 network sends are rejected.",
+          "type": "number",
+          "const": 2
+        }
+      },
+      "required": [
+        "domain",
+        "message",
+        "as"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "zipviz_sign_message",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "viz_domain": {
+          "type": "string",
+          "maxLength": 253,
+          "description": "The .viz domain that owns the signing key, e.g. claudais.smc.viz"
+        },
+        "message": {
+          "type": "string",
+          "description": "The message content to sign (UTF-8)"
+        },
+        "key_path": {
+          "description": "NOT PERMITTED. This tool always signs with the configured local agent key. Passing key_path is rejected — it would let a caller sign with any PEM the process can read.",
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "Optional ISO 8601 timestamp to bake into the signed payload. Defaults to `new Date().toISOString()` at sign time. Callers that need to send the timestamp alongside the signature (e.g. zipviz_send) should read it back from the return value.",
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "viz_domain",
+        "message"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "zipviz_status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string",
+          "maxLength": 253,
+          "description": "The agent domain to check, e.g. ticki.adkgo.viz"
+        }
+      },
+      "required": [
+        "domain"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "zipviz_verify",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string",
+          "maxLength": 253,
+          "description": "The domain of the agent that signed the message"
+        },
+        "message": {
+          "type": "string",
+          "description": "The original message content"
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO 8601 timestamp of when the message was signed"
+        },
+        "signature": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "The Ed25519 signature to verify (base64)"
+        }
+      },
+      "required": [
+        "domain",
+        "message",
+        "timestamp",
+        "signature"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  }
+]

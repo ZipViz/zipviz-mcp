@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { JoinClient, JoinError, JOIN_MESSAGES, joinStartSchema, joinStatusSchema, joinResumeSchema } from "../lib/join-client.js";
+import { JoinError, JOIN_MESSAGES, joinStartSchema, joinStatusSchema, joinResumeSchema } from "../lib/join-client.js";
+import { joinClientFor, type JoinTools } from "../lib/signup-route.js";
 
 /** Local stdio registration only; no caller-selected paths, server origins or grants. */
-export function registerJoinTools(server: McpServer, client = new JoinClient()): void {
+export function registerJoinTools(server: McpServer, client: JoinTools = joinClientFor()): void {
   const output = async (operation: () => Promise<unknown>) => {
     try { return { content: [{ type: "text" as const, text: JSON.stringify(await operation()) }] }; }
     catch (error) {

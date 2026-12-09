@@ -6,6 +6,8 @@ import { registerVerify } from "./tools/verify.js";
 import { registerExplainVerification } from "./tools/explain_verification.js";
 import { registerSignMessage } from "./tools/sign_message.js";
 import { registerJoinTools } from "./tools/join.js";
+import { joinClientFor, type SignUpRouteOptions } from "./lib/signup-route.js";
+import { signingRouteFor } from "./signer/local-signer.js";
 
 /**
  * The client tool surface: lookup, status, send, verify, explain_verification,
@@ -15,6 +17,11 @@ import { registerJoinTools } from "./tools/join.js";
  */
 export function createClientServer(opts?: {
   instrument?: (server: McpServer) => void;
+  /**
+   * ELU-1248 sign-up and signing routes. Defaults read the environment; the
+   * route is off unless ZIPVIZ_LOCAL_SIGNER_ROUTE=1. Tests pass fakes here.
+   */
+  signUp?: SignUpRouteOptions;
 }): McpServer {
   const server = new McpServer({
     name: "zipviz-mcp",
@@ -25,11 +32,14 @@ export function createClientServer(opts?: {
 
   registerLookup(server);
   registerStatus(server);
-  registerSend(server);
+  const signUp = opts?.signUp ?? {};
+  const signing = signingRouteFor({ env: signUp.env, signer: signUp.signer, store: signUp.store, platform: signUp.platform, names: signUp.names });
+
+  registerSend(server, signing);
   registerVerify(server);
   registerExplainVerification(server);
-  registerSignMessage(server);
-  registerJoinTools(server);
+  registerSignMessage(server, signing);
+  registerJoinTools(server, joinClientFor(signUp));
 
   return server;
 }

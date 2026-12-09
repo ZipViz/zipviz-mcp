@@ -321,3 +321,78 @@ export class JoinStore {
     return result;
   }
 }
+
+const MAX_PUBLIC_RECORD_BYTES = 4096;
+
+/**
+ * Public records only (never a key), for Windows, where the POSIX owner and
+ * mode checks above cannot hold: no links followed (symlinks and junctions are
+ * refused), a fresh temporary file renamed into place, bounded reads. Access
+ * is the user profile's own. Used by os-store-names on win32 (ELU-1248).
+ */
+export class PublicRecordStore {
+  private readonly pending: string;
+  constructor(private readonly root: string) { this.pending = join(root, "pending"); }
+
+  private async folders(): Promise<void> {
+    // The parent (~/.zipviz) may be shared with other ZipViz files, but must
+    // not be a link either.
+    try {
+      const parent = await lstat(dirname(this.root));
+      if (parent.isSymbolicLink() || !parent.isDirectory()) fail();
+    } catch (error) { if (!enoent(error)) throw error; }
+    for (const dir of [this.root, this.pending]) {
+      try { await mkdir(dir, { recursive: true }); } catch (error) { if (!exists(error)) throw error; }
+      const stat = await lstat(dir);
+      if (stat.isSymbolicLink() || !stat.isDirectory()) fail();
+    }
+  }
+
+  private path(id: string): string {
+    if (!JOIN_ID.test(id)) fail();
+    return join(this.pending, `${id}.json`);
+  }
+
+  private async plainFileOrNone(path: string): Promise<boolean> {
+    try {
+      const stat = await lstat(path);
+      if (stat.isSymbolicLink() || !stat.isFile()) fail();
+      return true;
+    } catch (error) { if (enoent(error)) return false; throw error; }
+  }
+
+  async read(id: string): Promise<unknown> {
+    const path = this.path(id);
+    await this.folders();
+    if (!await this.plainFileOrNone(path)) fail();
+    const handle = await open(path, constants.O_RDONLY);
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > MAX_PUBLIC_RECORD_BYTES) fail();
+      const bytes = Buffer.alloc(MAX_PUBLIC_RECORD_BYTES + 1);
+      const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+      if (bytesRead > MAX_PUBLIC_RECORD_BYTES) fail();
+      return JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")) as unknown;
+    } finally { await handle.close(); }
+  }
+
+  async write(id: string, value: unknown): Promise<void> {
+    const destination = this.path(id);
+    const bytes = Buffer.from(JSON.stringify(value), "utf8");
+    if (bytes.length > MAX_PUBLIC_RECORD_BYTES) fail();
+    await this.folders();
+    await this.plainFileOrNone(destination);
+    const temporary = join(this.pending, `.${id}.${randomUUID()}.tmp`);
+    const handle = await open(temporary, "wx");
+    try {
+      await handle.writeFile(bytes);
+      await handle.sync();
+      await handle.close();
+      await this.plainFileOrNone(destination);
+      await rename(temporary, destination);
+    } finally {
+      await handle.close().catch(() => {});
+      await unlink(temporary).catch((error: unknown) => { if (!enoent(error)) throw error; });
+    }
+  }
+}
