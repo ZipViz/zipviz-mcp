@@ -1,4 +1,4 @@
-// ELU-1258: tools for an agent's short-lived key (custody label "session").
+// Tools for an agent's short-lived key (custody label "session").
 // Registered only when ZIPVIZ_SESSION_KEYS=1, so the default tool list is
 // unchanged. The key is made on this machine and never leaves it: requests
 // carry only the public half, and no tool returns or takes a private key.

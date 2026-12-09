@@ -1,6 +1,6 @@
-# Short-lived keys for unattended and hosted agents (ELU-1258)
+# Short-lived keys for unattended and hosted agents
 
-Stu's decision 2 (ELU-1238, 09/12/2026): yes, clearly labeled. 30 days at most, limited uses, granted by the owner, shown on the card. Card label: `session` (ELU-1244 contract, shown through ELU-1245). The app-held kind, `app-session`, is ELU-1260 and is not here.
+Decided 09/12/2026: yes, clearly labeled. 30 days at most, limited uses, granted by the owner, shown on the card. Card label: `session` (one sign-up contract). The app-held kind, `app-session`, is separate and is not here.
 
 Off by default. Nothing happens unless `ZIPVIZ_SESSION_KEYS=1`. Off, the MCP tool list is unchanged.
 
@@ -35,11 +35,11 @@ Owner signers in this package:
 
 | Signer | Adapter | State |
 | -- | -- | -- |
-| OS password store (ELU-1259), from the command line | `osStoreGrantSigner` | Built and tested here. The command line (ELU-1249) wires it in. |
-| Mac app or server signer through ELU-1248's `LocalSigner` | `localSignerGrantSigner` | Interface only. Refuses with `E_GRANT_UNSUPPORTED` until the signer has the operation. |
+| OS password store, from the command line | `osStoreGrantSigner` | Built and tested here. The command line wires it in. |
+| Mac app or server signer through the `LocalSigner` interface | `localSignerGrantSigner` | Interface only. Refuses with `E_GRANT_UNSUPPORTED` until the signer has the operation. |
 | Mac app native operation (Swift, `native/SignerHost`) | | Its own PR from a Mac, with grant and revoke. |
-| Server signer admin command | `zipviz-server-signer session-grant` and `session-revoke` | Built in the server signer, with two closed operations: `session-grant-v1` and `session-revoke-v1`. |
+| Server signer admin command | `zipviz-server-signer session-grant` and `session-revoke` | Two closed operations, `session-grant-v1` and `session-revoke-v1`. The server signer ships separately. |
 
 ## Live use
 
-Needs Stu to apply zipviz-api migration 022 and switch on the key custody routes. Test identities only (`.example.viz`, synthetic fixtures) until then.
+Needs the registry's key custody routes switched on. Test identities only (`.example.viz`, synthetic fixtures) until then.

@@ -22,7 +22,7 @@ import {
   localSignerGrantSigner, osStoreGrantSigner, signerGrantKey, type OwnerGrantSigner,
 } from "../src/lib/session-grant-approval.js";
 
-// ELU-1258: short-lived keys for unattended and hosted agents. The agent makes
+// Short-lived keys for unattended and hosted agents. The agent makes
 // the key locally; only the public request leaves. The owner's signer reviews
 // it (agent, uses, end date), asks the owner, and signs the grant with the one
 // new closed operation. Everything is off unless ZIPVIZ_SESSION_KEYS=1. A fake
@@ -38,7 +38,7 @@ const rawPublic = (key: KeyObject) =>
   (createPublicKey(key).export({ type: "spki", format: "der" }) as Buffer).subarray(-32).toString("hex");
 const custody = (key: KeyObject): CustodyKey => ({ publicKey: rawPublic(key), sign: (b) => sign(null, Buffer.from(b), key) });
 
-/** A fake registry that follows zipviz-api docs/key-custody.md closely enough for these tests. */
+/** A fake registry that follows the registry's key custody rules closely enough for these tests. */
 function fakeRegistry(clock: { now: number }) {
   let owner = generateKeyPairSync("ed25519").privateKey;
   let keyEpoch = 3;
@@ -136,7 +136,7 @@ function setup(opts: { touchId?: () => boolean } = {}) {
   return { clock, registry, agent, owner, approve };
 }
 
-describe("ELU-1258 switched off by default", () => {
+describe("switched off by default", () => {
   it("is off unless the flag is exactly 1", () => {
     expect(sessionKeysEnabled({})).toBe(false);
     expect(sessionKeysEnabled({ [SESSION_KEYS_FLAG]: "true" })).toBe(false);
@@ -167,8 +167,8 @@ describe("ELU-1258 switched off by default", () => {
   });
   it("reports the contract's session label, not app-session", () => {
     expect(SESSION_KEY_LABEL).toBe("session");
-    const labels = (ONE_SIGN_UP_CONTRACT as unknown as { "x-zipviz": { custody: { labels: Record<string, { ticket?: string }> } } })["x-zipviz"].custody.labels;
-    expect(labels[SESSION_KEY_LABEL]?.ticket).toBe("ELU-1258");
+    const labels = (ONE_SIGN_UP_CONTRACT as unknown as { "x-zipviz": { custody: { labels: Record<string, { maxLifetimeDays?: number; limitedUses?: boolean }> } } })["x-zipviz"].custody.labels;
+    expect(labels[SESSION_KEY_LABEL]).toMatchObject({ maxLifetimeDays: 30, limitedUses: true });
   });
 });
 
@@ -423,7 +423,7 @@ describe("the other owner signers", () => {
   });
 });
 
-describe("G's REQUEST CHANGES on 942b47e5", () => {
+describe("signed times, review bytes and asking again", () => {
   async function active(days = 7) {
     const s = setup();
     const asked = await s.agent.request({ domain: DOMAIN, uses: ["message-v1"], days });

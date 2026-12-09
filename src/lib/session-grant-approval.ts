@@ -1,4 +1,4 @@
-// ELU-1258: the owner's side of a short-lived key (custody label "session").
+// The owner's side of a short-lived key (custody label "session").
 //
 // An agent that cannot have a person approve each signature, or that runs
 // where no signer can be installed, asks for a short-lived key. The agent makes
@@ -35,16 +35,16 @@ import {
 import { KeyCustodyClient, type SessionKeyResult } from "./key-custody-client.js";
 import type { JoinTransport } from "./join-client.js";
 
-/** The custody label the card shows for these keys (ELU-1244 contract, ELU-1245 card). */
+/** The custody label the card shows for these keys (one sign-up contract, shown on the card). */
 export const SESSION_GRANT_LABEL = "session" as const;
-/** The closed operation's name in the ELU-1244 contract (`ownerOperations`). */
+/** The closed operation's name in the one sign-up contract (`ownerOperations`). */
 export const SESSION_GRANT_OPERATION = "session-grant" as const;
 
 export type SessionGrantRefusalCode =
   | "E_GRANT_SHAPE" | "E_GRANT_TOO_LONG" | "E_GRANT_USES" | "E_GRANT_STALE" | "E_GRANT_SIGNATURE"
   | "E_GRANT_CHANGED" | "E_GRANT_DECLINED" | "E_GRANT_NAME" | "E_GRANT_UNSUPPORTED";
 
-/** Draft wording; Stu may change it. */
+/** Draft wording; it may change. */
 export const SESSION_GRANT_MESSAGES: Readonly<Record<SessionGrantRefusalCode, string>> = Object.freeze({
   E_GRANT_SHAPE: "This is not a short-lived key request. Nothing was signed.",
   E_GRANT_TOO_LONG: "A short-lived key can last 30 days at most. Nothing was signed.",
@@ -81,7 +81,7 @@ export interface SessionGrantReview {
   note: string;
 }
 
-/** Draft wording; Stu may change it. */
+/** Draft wording; it may change. */
 export const SESSION_GRANT_NOTE =
   "This lets the agent sign the listed uses by itself until the end date, with a key the agent holds and can read. " +
   "It can't change the name, grant another key or sign a payment. Revoke it at any time.";
@@ -266,12 +266,12 @@ export async function approveSessionKeyGrant(p: {
   return { review, result };
 }
 
-/** What the OS password store route needs to approve a grant (ELU-1259 types, kept structural). */
+/** What the OS password store route needs to approve a grant (the store's types, kept structural). */
 export interface GrantStore { signSync(account: string, bytes: Buffer): Buffer }
 export interface GrantNames { lookup(domain: string): Promise<{ signupId: string; publicKey: string } | null> }
 
 /**
- * The OS password store route as an owner signer (ELU-1259): the command line
+ * The OS password store route as an owner signer: the command line
  * approves the grant with the stored owner key, after the owner types yes.
  * Only a name adopted through the store on this computer can approve.
  */
@@ -293,7 +293,7 @@ export function osStoreGrantSigner(p: {
 }
 
 /**
- * The installed signer (Mac app or server signer, ELU-1248's LocalSigner) as
+ * The installed signer (Mac app or server signer, through the LocalSigner interface) as
  * an owner signer. The signer runs the closed operation itself, review and
  * Touch ID or typed yes included; this side checks the bytes first.
  */

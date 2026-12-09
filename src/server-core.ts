@@ -25,7 +25,7 @@ export function createClientServer(opts?: {
    */
   signUp?: SignUpRouteOptions;
   /**
-   * ELU-1258 short-lived key tools. Registered only when
+   * Short-lived key tools. Registered only when
    * ZIPVIZ_SESSION_KEYS=1; off, the tool list is unchanged. Tests pass fakes here.
    */
   sessionKeys?: SessionKeyAgentOptions;

@@ -1,4 +1,4 @@
-// ELU-1258: the agent's side of a short-lived key (custody label "session").
+// The agent's side of a short-lived key (custody label "session").
 //
 // For an agent that can't have a person approve each signature, or that runs
 // where no signer can be installed. The agent makes the short-lived key here,
@@ -33,7 +33,7 @@ import { SESSION_GRANT_LABEL } from "./session-grant-approval.js";
 
 /** The route is used only when this is exactly "1". Off by default. */
 export const SESSION_KEYS_FLAG = "ZIPVIZ_SESSION_KEYS";
-/** The custody label from the ELU-1244 contract, shown on the card through ELU-1245. */
+/** The custody label from the one sign-up contract, shown on the card. */
 export const SESSION_KEY_LABEL = SESSION_GRANT_LABEL;
 export const SESSION_KEYS_DIR = "session-keys";
 const DAY_MS = 86_400_000;
@@ -49,7 +49,7 @@ export type SessionKeyErrorCode =
   | "E_SESSION_KEY_UNVERIFIED" | "E_SESSION_KEY_PURPOSE" | "E_SESSION_KEY_NOT_YET_VALID" | "E_SESSION_KEY_EXPIRED"
   | "E_SESSION_KEY_REVOKED" | "E_SESSION_KEY_EPOCH" | "E_SESSION_KEY_OUTLIVES" | "E_SESSION_KEY_STORE";
 
-/** Draft wording; Stu may change it. Every message says nothing was signed where that is the outcome. */
+/** Draft wording; it may change. Every message says nothing was signed where that is the outcome. */
 export const SESSION_KEY_MESSAGES: Readonly<Record<SessionKeyErrorCode, string>> = Object.freeze({
   E_SESSION_KEY_OFF: "Short-lived keys are switched off. Nothing was made or signed.",
   E_SESSION_KEY_INPUT: `Ask for 1 to ${MAX_DAYS} days and at least one use from the allowed list. Nothing was made.`,
@@ -74,7 +74,7 @@ export class SessionKeyError extends Error {
 }
 const fail = (code: SessionKeyErrorCode): never => { throw new SessionKeyError(code); };
 
-/** Draft wording; Stu may change it. Shown with every request and status. */
+/** Draft wording; it may change. Shown with every request and status. */
 export const SESSION_KEY_ROUTE_NOTE =
   "Short-lived key: the weaker route. This agent holds the key and can read it. It lasts at most 30 days, " +
   "signs only the uses its owner granted, and ends on time, on revoke or when the owner key changes. " +

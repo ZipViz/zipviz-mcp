@@ -1,7 +1,7 @@
 // Node entry for session keys and owner key rotation. It is separate from
 // ./core because it needs node:crypto, and it adds no MCP tool. Rotation and
 // grants hold no key: callers pass a CustodyKey from their own key store. The
-// one exception is SessionKeyAgent (ELU-1258), which makes and keeps an
+// one exception is SessionKeyAgent, which makes and keeps an
 // agent's short-lived key on the agent's side, by design.
 export {
   KEY_CUSTODY_LABELS, KEY_CUSTODY_TYPES, SESSION_KEY_PURPOSES, ROTATION_REASONS, SESSION_KEY_MAX_LIFE_MS,
@@ -15,7 +15,7 @@ export type {
 } from "./lib/key-custody.js";
 export { KeyCustodyClient, KeyCustodyClientError, KEY_CUSTODY_MESSAGES } from "./lib/key-custody-client.js";
 export type { RotationStore, KeyState, RotationResult, SessionKeyResult, KeyCustodyClientOptions } from "./lib/key-custody-client.js";
-// ELU-1258: short-lived keys for unattended and hosted agents (label "session").
+// Short-lived keys for unattended and hosted agents (label "session").
 // The agent side makes and keeps the key; the owner side runs the closed
 // session-grant operation. Both off unless ZIPVIZ_SESSION_KEYS=1 (agent side).
 export {
