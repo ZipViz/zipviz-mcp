@@ -6,6 +6,11 @@ All notable changes to this project are listed here.
 
 ### Added
 
+- LangChain adapter (`integrations/langchain`, ELU-1255): a thin LangChain JS adapter on the
+  shared core. Lookup, verify and standing, plus signing through the local signer as platform
+  `langchain` only when a signer and the agent's reference are passed; read-only by default. No
+  sign-up logic, key storage, crypto or new dependency. Python LangChain, LangGraph and CrewAI
+  load the existing `zipviz-mcp` server unchanged. Source only, not in the npm package.
 - `zipviz-mcp/key-custody`: session keys and owner key rotation for the registry's key custody
   routes, which are off by default. Builds and checks the signed requests, a crash-safe rotation
   flow with recovery, and card checks for session keys. It holds no key and adds no MCP tool.

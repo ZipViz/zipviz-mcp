@@ -37,7 +37,7 @@
     "dev": "tsx src/stdio.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.buzz.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.buzz.json && tsc -p tsconfig.langchain.json",
     "prepublishOnly": "npm run build",
     "build:buzz": "node scripts/build-buzz-plugin.mjs",
     "check:buzz": "node scripts/build-buzz-plugin.mjs --check"
