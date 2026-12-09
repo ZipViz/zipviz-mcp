@@ -159,8 +159,8 @@ public enum SignUpStartChecks {
     static func testRegisterHintForMcpBandOrLangchainOpensTheReviewWithThatAgentFrozen() throws {
         let cases: [(String, [String: Any], String?)] = [
             ("mcp", ["wanted_name": "fixture"], nil),
-            ("band", ["agent_ref": ["kind": "platform-id", "value": "band-agent.example"],
-                      "owner_ref": ["kind": "platform-id", "value": "band-owner.example"], "wanted_name": "fixture"], "band-agent.example"),
+            ("band", ["agent_ref": ["kind": "platform-id", "value": "00000000-0000-4000-8000-00000000b4d1"],
+                      "wanted_name": "fixture"], "00000000-0000-4000-8000-00000000b4d1"),
             ("langchain", ["wanted_name": "fixture"], nil),
             ("langchain", ["agent_ref": ["kind": "platform-id", "value": "lc:graph-1"]], "lc:graph-1"),
         ]
@@ -181,8 +181,7 @@ public enum SignUpStartChecks {
                 try truth(started.agentRefAssigned)
             }
             try equal(started.owner.subject.platformAgentRef, started.agentRef.value)
-            if platform == "band" { try equal(started.owner.subject.platformOwnerRef, "band-owner.example") }
-            else { try equal(started.owner.subject.platformOwnerRef, SignUpStartRoute.noOwnerRef) }
+            try equal(started.owner.subject.platformOwnerRef, SignUpStartRoute.noOwnerRef)
             try equal(started.report, SignUpReport(platform: platform, platformRef: started.agentRef, custody: "mac-app"))
 
             // The review window freezes the agent: a typed form cannot replace it.

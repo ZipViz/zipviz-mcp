@@ -10,10 +10,10 @@ import { canonicalMessageV1, type CoreHostRequest, type CoreHostResponse } from 
 import { parseStartHint } from '../src/core/one-sign-up.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// Synthetic Band agent id in the UUID shape Band's docs show, and a synthetic owner id.
-const AGENT = { agentId: '00000000-0000-4000-8000-00000000b4d1', ownerRef: 'fixture-band-owner' };
+// Synthetic Band agent ID in the UUID shape Band's docs show. Band has no owner reference.
+const AGENT = { agentId: '00000000-0000-4000-8000-00000000b4d1' };
 const DOMAIN = 'fixture.example.viz';
-const SUBJECT = { platformId: 'band', platformOwnerRef: AGENT.ownerRef, platformAgentRef: AGENT.agentId };
+const SUBJECT = { platformId: 'band', platformOwnerRef: '(none)', platformAgentRef: AGENT.agentId };
 
 const text = async (tool: BandToolRegistration | undefined, args: Record<string, unknown>) => {
   const out = await tool!.execute(args, {});
@@ -144,8 +144,9 @@ describe('Band adapter signing goes through the local signer only', () => {
     const cases: Array<[Parameters<typeof zipvizBandTools>[0], string]> = [
       [{ request: noNetwork, agent: AGENT, enabled: true }, 'E_SIGNER_UNAVAILABLE'],
       [{ request: noNetwork, signer, enabled: true }, 'E_CALLER_INELIGIBLE'],
-      [{ request: noNetwork, signer, enabled: true, agent: { agentId: '@fixture/agent', ownerRef: AGENT.ownerRef } }, 'E_CALLER_INELIGIBLE'],
-      [{ request: noNetwork, signer, enabled: true, agent: { agentId: AGENT.agentId, ownerRef: 'owner@example.invalid' } }, 'E_CALLER_INELIGIBLE'],
+      [{ request: noNetwork, signer, enabled: true, agent: { agentId: '@fixture/agent' } }, 'E_CALLER_INELIGIBLE'],
+      [{ request: noNetwork, signer, enabled: true, agent: { agentId: 'fixture-band-agent' } }, 'E_CALLER_INELIGIBLE'],
+      [{ request: noNetwork, signer, enabled: true, agent: { agentId: AGENT.agentId, ownerRef: 'fixture-band-owner' } as never }, 'E_CALLER_INELIGIBLE'],
     ];
     for (const [options, code] of cases) {
       const out = JSON.parse(await text(byName(zipvizBandTools(options)).get('zipviz_sign_message'), { message: 'm' }));
@@ -198,17 +199,18 @@ describe('Band adapter follows the ticket 01 sign-up contract', () => {
     }
   });
 
-  it('accepts exactly the band refs the contract accepts', () => {
-    // Only the vectors that turn on the refs themselves: accepted, or refused as E_HINT_REF.
-    for (const v of vectors.filter(x => x.expected.code === undefined || x.expected.code === 'E_HINT_REF')) {
-      const hint = JSON.parse(v.input);
-      const agentId = hint.agent_ref?.value ?? AGENT.agentId;
-      const ownerRef = hint.owner_ref?.value ?? AGENT.ownerRef;
-      expect(isBandAgent({ agentId, ownerRef }), v.id).toBe(v.expected.code === undefined);
-    }
+  it('takes no owner reference for band, and the agent reference is the Band agent UUID', () => {
+    const refusal = vectors.find(v => v.id === 'hint.refuse.band-owner-ref');
+    expect(refusal?.expected.code).toBe('E_HINT_REF');
+    // Every band vector that carries only an agent ref, and turns on that ref: accepted or E_HINT_REF.
+    const agentOnly = vectors.filter(v => { const h = JSON.parse(v.input); return h.agent_ref && !h.owner_ref; })
+      .filter(v => v.expected.code === undefined || v.expected.code === 'E_HINT_REF');
+    expect(agentOnly.length).toBeGreaterThanOrEqual(3);
+    for (const v of agentOnly) expect(isBandAgent({ agentId: JSON.parse(v.input).agent_ref.value }), v.id).toBe(v.expected.code === undefined);
     expect(isBandAgent(AGENT)).toBe(true);
-    expect(isBandAgent({ agentId: '@fixture/research-bot', ownerRef: AGENT.ownerRef })).toBe(false);
-    expect(isBandAgent({ agentId: AGENT.agentId, ownerRef: '' })).toBe(false);
-    expect(isBandAgent({ agentId: AGENT.agentId, ownerRef: AGENT.ownerRef, extra: 1 } as never)).toBe(false);
+    expect(isBandAgent({ agentId: '@fixture/research-bot' })).toBe(false);
+    expect(isBandAgent({ agentId: 'fixture-band-agent' })).toBe(false);
+    expect(isBandAgent({ agentId: AGENT.agentId.toUpperCase() })).toBe(false);
+    expect(isBandAgent({ agentId: AGENT.agentId, ownerRef: 'fixture-band-owner' })).toBe(false);
   });
 });

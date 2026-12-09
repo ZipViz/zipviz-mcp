@@ -377,11 +377,8 @@ enum OneSignUpSchema {
         "agentRefKinds": [
           "platform-id"
         ],
-        "ownerRefKinds": [
-          "platform-id"
-        ],
-        "formatConfirmed": false,
-        "confirmIn": "ELU-1254",
+        "ownerRefKinds": [],
+        "formatConfirmed": true,
         "actions": [
           "link",
           "register",

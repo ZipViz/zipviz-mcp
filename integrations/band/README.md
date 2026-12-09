@@ -26,8 +26,10 @@ entries, the core and the sign-up contract (`tests/band_adapter.test.ts`).
   `agent_ref` (`platform-id`) for the `band` platform in the
   [sign-up contract](../../docs/one-sign-up.md). A Band handle such as
   `@owner/agent` does not fit a `platform-id` and is refused.
+- Band has no owner reference in the contract: Band documents no owner ID and
+  handles can be renamed. References carry no proof weight either way.
 - Band's tool handlers are not told which agent is running, so the host passes the
-  agent ID and the owner reference once, when it builds the tools.
+  agent ID once, when it builds the tools.
 
 ## Wiring
 
@@ -36,7 +38,7 @@ import { zipvizBandTools } from './integrations/band/adapter.js';
 
 const tools = zipvizBandTools({
   enabled: true,                      // off unless exactly true
-  agent: { agentId: '<band-agent-uuid>', ownerRef: '<owner-reference>' },
+  agent: { agentId: '<band-agent-uuid>' },
   request: hostHttpsRequest,          // the host's HTTPS call to api.zipviz.ai
   signer: localSignerTransport,       // the host's transport to the local ZipViz signer
 });
@@ -46,13 +48,12 @@ const tools = zipvizBandTools({
 Without `signer`, signing answers `E_SIGNER_UNAVAILABLE`; without a valid `agent`,
 it answers `E_CALLER_INELIGIBLE`. The read-only tools work either way.
 
-## Open items
+## Signer transport
 
-- `ownerRef`: Band's docs do not give the owner's public id or its format. Until
-  that is confirmed, the sign-up contract keeps `band` marked unconfirmed.
-- The local signer transport is not in the public package yet (see
-  [local signer route](../../docs/local-signer-route.md)). Tests use a fake signer
-  that speaks the closed signer protocol.
+The local signer transport is not in the public package yet (see
+[local signer route](../../docs/local-signer-route.md)), so signing from Band answers
+`E_SIGNER_UNAVAILABLE` until it is. Tests use a fake signer that speaks the closed
+signer protocol.
 
 ## Verification
 

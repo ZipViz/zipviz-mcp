@@ -15,8 +15,16 @@ import { parseStartHint } from '../../src/core/one-sign-up.js';
 export const BAND_TOOL_NAMES = ['zipviz_lookup', 'zipviz_verify', 'zipviz_status', 'zipviz_sign_message'] as const;
 export type BandToolName = (typeof BAND_TOOL_NAMES)[number];
 
-/** Band's public references for the running agent: its agent ID and its owner's id. Public, unverified hints. */
-export type BandAgent = Readonly<{ agentId: string; ownerRef: string }>;
+/**
+ * The running Band agent's public reference: its Band agent ID (a UUID). Band has
+ * no owner reference: Band documents no owner ID and handles can be renamed, so
+ * the sign-up contract gives `band` none. Public, unverified, no proof weight.
+ */
+export type BandAgent = Readonly<{ agentId: string }>;
+
+/** The subject's owner slot when a platform has no owner reference (the Mac host's `SignUpStartRoute.noOwnerRef`). */
+const NO_OWNER_REF = '(none)';
+const BAND_AGENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type BandToolResult = { content: [{ type: 'text'; text: string }] };
 /** Matches Band's `McpToolRegistration`. The second `execute` argument (room tools) is not used. */
@@ -39,22 +47,22 @@ export type BandAdapterOptions = {
 };
 
 /**
- * True when both references fit the sign-up contract's `band` platform rule
- * (`platform-id`: ASCII letters, digits and `. _ : -`, at most 128). A Band handle
- * such as `@owner/agent` does not fit; the agent ID does.
+ * True when the agent ID is a lower-case Band agent UUID and fits the sign-up
+ * contract's `band` agent reference (`platform-id`). A Band handle such as
+ * `@owner/agent` never fits.
  */
 export function isBandAgent(agent: unknown): agent is BandAgent {
   if (!agent || typeof agent !== 'object' || Array.isArray(agent)) return false;
   const a = agent as Record<string, unknown>;
-  if (Object.keys(a).length !== 2 || typeof a.agentId !== 'string' || typeof a.ownerRef !== 'string') return false;
+  if (Object.keys(a).length !== 1 || typeof a.agentId !== 'string' || !BAND_AGENT_ID.test(a.agentId)) return false;
   return parseStartHint(JSON.stringify({ v: 1, type: 'zipviz.signup.hint', platform: 'band', action: 'link',
-    agent_ref: { kind: 'platform-id', value: a.agentId }, owner_ref: { kind: 'platform-id', value: a.ownerRef } })).ok;
+    agent_ref: { kind: 'platform-id', value: a.agentId } })).ok;
 }
 
 export function zipvizBandTools(options: BandAdapterOptions): BandToolRegistration[] {
   if (options.enabled !== true) return [];
   const subject: AgentSubject | undefined = isBandAgent(options.agent)
-    ? Object.freeze({ platformId: 'band', platformOwnerRef: options.agent.ownerRef, platformAgentRef: options.agent.agentId })
+    ? Object.freeze({ platformId: 'band', platformOwnerRef: NO_OWNER_REF, platformAgentRef: options.agent.agentId })
     : undefined;
   const core = createZipVizCore({
     request: input => options.request(input),
