@@ -192,6 +192,60 @@ needed for safety here.
 Not done here: Buzz Link publishing (ELU-1252), the short-lived key holder
 (ELU-1260), hand-over (ELU-1251), and turning the switch on (ELU-1257).
 
+## Buzz Link: the co-signed Nostr proof (switched off)
+
+The link between a Buzz agent's Nostr key and its .viz name is a public proof
+with two halves over one fixed statement (the registry's `zipviz:identity-link:v2`
+format). Each key signs its own half; neither key moves.
+
+1. The Buzz plugin's `zipviz_link_nostr` tool (`src/core/nostr-link.ts`) asks the
+   signer for its public link for this agent (`--owner-status`), reads the
+   statement from the registry and checks it before anyone signs.
+2. Buzz signs the agent's half with the agent's own key (`client.publish`, kind
+   30388). Buzz also posts that event to the agent's community: it is the only
+   signing path Buzz offers a plugin (an open question).
+3. The plugin starts `zipviz-signer --nostr-link <base64url request>` with public
+   data only: purpose, the agent, the .viz name and the agent's signed event.
+4. `NostrLinkCoordinator` (SignerHostCore) refuses anything that is not this
+   agent's own protected link, checks the registry still names that key, rereads
+   the registry's current statement values and binds them to the exact statement
+   the agent signed, and checks the agent's event (author, kind, tags, content,
+   time and event id). The registry mints a new `issued_at` on every read, so the
+   binding compares every other field and checks the signed statement's own window.
+   The signer does not check the agent half's BIP-340 signature (it carries no
+   secp256k1 code); the registry checks it together with the .viz signature and
+   refuses a forged half (`E_NOSTR_SIG_INVALID`). The review copy says so.
+5. Only then does the owner see the exact statement and authenticate. The
+   ticket has the signing scope (like a message), the linked credential signs the
+   statement bytes, and both halves go to the registry in one consent document.
+   The registry's answer must be its exact shape: a link answers 201
+   with `proof_id`, `domain`, `subject`, `generation`, `status` and `verified_at`;
+   a revoke answers 200 with `proof_id`, `domain`, `subject`, `status` and
+   `revoked_at`, and no `generation`. Numbers must be integers, never booleans.
+   The app prints one public result line, with the generation it signed, and exits.
+
+Revoke is the same, with `purpose=revoke`; the agent's half is optional, since
+the registry accepts either owner. A revoked link never comes back: the next
+link takes a new generation, so an old agent half no longer matches.
+
+Refusals, all before any signature is asked for: `E_LINK_ONE_SIDED`,
+`E_LINK_SWAPPED`, `E_LINK_EXPIRED`, `E_LINK_WRONG_AGENT`, `E_LINK_WRONG_IDENTITY`,
+`E_LINK_STATEMENT`, `E_LINK_EVENT`, `E_LINK_SHAPE`. The shared synthetic vectors
+(`test-vectors/nostr-link-v1.json`) run through both the TypeScript checks and
+the Swift checks.
+
+Switched off: the app honors `--nostr-link` only when its own `Info.plist` has
+`ZipVizNostrLink` set to boolean `true`, checked before AppKit or any Keychain
+work. Packaging writes no such key. The plugin registers the tool only when a
+reviewed build sets `integrations/buzz/nostr-link.json` to `{"enabled": true}`.
+The registry routes stay off behind `NOSTR_LINKS_ENABLED`. Turning any of these
+on is a separate decision, after the relay question is answered.
+
+The transport admits exactly these routes: `GET
+/v1/agent/<name>/links/nostr/<hex>/challenge?purpose=link|revoke`, `POST
+/v1/agent/<name>/links/nostr` and `POST /v1/agent/<name>/links/nostr/<hex>/revoke`,
+with a consent body up to 8192 bytes.
+
 ## One-use state and process boundary
 
 The stdio plane accepts only `prepare-message`, `commit-message` and

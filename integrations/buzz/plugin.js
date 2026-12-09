@@ -1130,6 +1130,40 @@ function apply(ctx) {
       }
     });
   }
+  if (false) {
+    ctx.agents.addTool({
+      name: "zipviz_link_nostr",
+      description: "Publish (or revoke) the public proof that this Buzz agent and its linked .viz name belong together. You sign your half with your own Buzz key; the owner reviews and approves the .viz half in ZipVizSigner. Your half is posted to this community.",
+      inputSchema: { type: "object", properties: { action: { type: "string", enum: ["link", "revoke"] } }, required: ["action"], additionalProperties: false },
+      async call(client, _context, args) {
+        try {
+          const action = args.action;
+          if (action !== "link" && action !== "revoke" || Object.keys(args).length !== 1) throw new NostrLinkError2("E_LINK_SHAPE");
+          if (typeof client.publish !== "function") throw new NostrLinkError2("E_LINK_ONE_SIDED");
+          const caller = resolve(client);
+          if (!caller) throw new NostrLinkError2("E_INELIGIBLE");
+          const publish = client.publish.bind(client);
+          const result = await runNostrLink2({
+            host: { request: (input) => ctx.host.request(input), runCommand: ctx.host.runCommand?.bind(ctx.host), spawn: ctx.host.spawn?.bind(ctx.host) },
+            artifacts: define_ZIPVIZ_SIGNER_ARTIFACTS_default,
+            subject: caller.subject,
+            purpose: action,
+            publish,
+            signal: client.signal,
+            revalidate: () => {
+              const current = resolve(client);
+              return active && !!current && current.key === caller.key && current.relay === caller.relay && current.subject.platformOwnerRef === caller.subject.platformOwnerRef && current.subject.platformAgentRef === caller.subject.platformAgentRef;
+            }
+          });
+          return JSON.stringify(result);
+        } catch (error) {
+          const code = error instanceof NostrLinkError2 ? error.code : "E_SIGNER_UNAVAILABLE";
+          const registry = error instanceof NostrLinkError2 && error.registryCode ? { registry_code: error.registryCode } : {};
+          return JSON.stringify({ error: code, ...registry });
+        }
+      }
+    });
+  }
   ctx.agents.addInstructions({ id: "verify-peer", text: VERIFY_PEER_INSTRUCTIONS });
   ctx.agents.registerTab({
     id: "identity",
