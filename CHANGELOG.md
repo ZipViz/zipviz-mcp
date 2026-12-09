@@ -18,6 +18,14 @@ All notable changes to this project are listed here.
   fixed on screen, and a registration started this way reports `mac-app` in the signed sign-up.
   A hint never makes or picks a key or skips the review and Touch ID. Switched off: no bundle
   declares the URL scheme or the `ZipVizSignUpStart` key yet (ELU-1247).
+- Buzz Link through the signer: the Buzz plugin's `zipviz_link_nostr` tool reads the
+  registry's fixed link statement, has the Buzz agent sign its own half with its own key through
+  Buzz, and hands that public event to the signer (`--nostr-link`). The signer rereads the
+  registry, checks the agent's half (statement, author, event ID; the registry checks its BIP-340
+  signature), shows the statement for review and Touch ID, signs the .viz half and submits both. Revoke works the same way. One-sided, swapped, expired and wrong-agent requests are
+  refused before any signature is asked for. The plugin gains no crypto or key code. Switched off in
+  both places: `integrations/buzz/nostr-link.json` is `false` and no bundle declares `ZipVizNostrLink`;
+  the registry routes stay behind `NOSTR_LINKS_ENABLED`.
 - Sign-up and signing through the local signer, off unless
   `ZIPVIZ_LOCAL_SIGNER_ROUTE=1`: the join tools use the Mac app or server signer, then the OS
   password store route, then a plain message; key files only with
