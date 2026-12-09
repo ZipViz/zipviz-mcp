@@ -18,13 +18,16 @@ export function registerJoinTools(server: McpServer, client: JoinTools = joinCli
   // Use strict object schemas at the MCP boundary; the start union is checked
   // inside the handler so tools/list remains an object schema for MCP clients.
   server.registerTool("zipviz_join_start", {
-    description: "Prepare a local Ed25519 join request and return the human approval URL, code and key fingerprint. Give all three to your human. To resume, pass only signup_id; the exact private attempts are retained. Does not approve, enroll grants or send messages.",
+    description: "Prepare a local Ed25519 join request and return the human approval URL, code and key fingerprint. Give all three to your human. To resume, pass only signup_id; the exact private attempts are retained. If the answer has state \"warning\", no key was made: show the warning to your human, and only if they agree call again with the same fields and accept_store_warning: true. Does not approve, enroll grants or send messages.",
     inputSchema: z.object({ name: z.string().optional(), owner_email: z.string().optional(),
-      runtime: z.string().optional(), introduced_by: z.string().nullable().optional(), signup_id: z.string().optional() }).strict(),
+      runtime: z.string().optional(), introduced_by: z.string().nullable().optional(), signup_id: z.string().optional(),
+      accept_store_warning: z.literal(true).optional() }).strict(),
   }, async args => output(async () => {
-    const parsed = joinStartSchema.safeParse(args);
+    // The acceptance is not a sign-up field: it never reaches the signed request.
+    const { accept_store_warning: acceptStoreWarning, ...fields } = args;
+    const parsed = joinStartSchema.safeParse(fields);
     if (!parsed.success) throw new JoinError("E_JOIN_INPUT");
-    return client.start(parsed.data);
+    return client.start(parsed.data, { acceptStoreWarning: acceptStoreWarning === true });
   }));
   server.registerTool("zipviz_join_status", {
     description: "Poll a signup. Never reads or moves keys and never adopts. Optional wait honors the registry interval and slow-down; returns after a terminal state or ten polls.",

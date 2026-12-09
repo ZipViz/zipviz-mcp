@@ -70,7 +70,8 @@ private struct SystemRuntimeReader: RuntimeReading {
         var code: SecCode?
         guard SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess, let code else { throw HostFailure.unavailable }
         var requirement: SecRequirement?
-        let source = #"anchor apple generic and identifier "ai.zipviz.signer" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+        // Pinned to the release Team ID, the same requirement the install check uses.
+        let source = #"anchor apple generic and identifier "ai.zipviz.signer" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "WGUXMG2GU6""#
         guard SecRequirementCreateWithString(source as CFString, SecCSFlags(), &requirement) == errSecSuccess,
               let requirement,
               SecCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess else {

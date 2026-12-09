@@ -288,7 +288,16 @@ const check = (steps: Step[], step: string, ok: boolean, detail?: Record<string,
 async function signUpAndSign(call: Awaited<ReturnType<typeof connect>>, registry: ReturnType<typeof fakeRegistry>, name: string,
   keyMade: (signupId: string, publicKey: string) => Promise<boolean>, opts: { sign?: boolean } = {}) {
   const steps: Step[] = [];
-  const started = await call("zipviz_join_start", { name, owner_email: OWNER_EMAIL, runtime: "other" });
+  const fields = { name, owner_email: OWNER_EMAIL, runtime: "other" };
+  const before = registry.requests.length;
+  let started = await call("zipviz_join_start", fields);
+  if (started.json.state === "warning") {
+    // OS password store route: the owner sees the warning before any key is
+    // made or anything is sent, then accepts it on a second call.
+    check(steps, "owner-warning", !started.isError && typeof started.json.warning === "string" && started.json.signup_id === undefined
+      && registry.requests.length === before, { route: started.json.route });
+    started = await call("zipviz_join_start", { ...fields, accept_store_warning: true });
+  }
   const signupId = String(started.json.signup_id ?? "");
   check(steps, "start", !started.isError && /^https:\/\/zipviz\.ai\/approve\//.test(String(started.json.approval_url)),
     { ...(started.isError ? { code: started.json.code } : {}), route: started.json.route, custodyReported: started.json.custody_reported, keyFingerprint: started.json.key_fingerprint });

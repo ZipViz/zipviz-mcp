@@ -67,7 +67,8 @@ describe("sign-up rehearsal against the fake registry", () => {
   it("each signing route goes start, make key, approve, adopt, sign, verify in a fresh process, and a tampered message fails", async () => {
     for (const route of ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start"]) {
       const record = JSON.parse(await readFile(join(out(), route, "record.json"), "utf8"));
-      expect(record.steps.map((s: any) => s.step)).toEqual(["start", "make-key", "approve", "adopt", "sign", "verify", "tampered"]);
+      const warned = route === "os-store-linux" ? ["owner-warning"] : [];
+      expect(record.steps.map((s: any) => s.step)).toEqual([...warned, "start", "make-key", "approve", "adopt", "sign", "verify", "tampered"]);
       expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
       expect(record.verify).toMatchObject({ verified: true, tamperedRejected: true, freshProcess: true });
       expect(record.domain).toMatch(/^rh-[a-z]{1,6}-[a-z0-9]{5}\.z\.viz$/);
@@ -81,7 +82,7 @@ describe("sign-up rehearsal against the fake registry", () => {
   it("a hosted agent signs with a short-lived key the owner granted, a fresh process verifies it from the card, and it ends", async () => {
     const record = JSON.parse(await readFile(join(out(), "short-lived-key", "record.json"), "utf8"));
     expect(record.steps.map((s: any) => s.step)).toEqual(
-      ["start", "make-key", "approve", "adopt", "request", "grant", "sign", "verify", "tampered", "ended"]);
+      ["owner-warning", "start", "make-key", "approve", "adopt", "request", "grant", "sign", "verify", "tampered", "ended"]);
     expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
     expect(record).toMatchObject({ custodyReported: "os-store", keyKind: "session" });
     expect(record.session).toMatchObject({ uses: ["message-v1"], days: 1, ownerReviewed: true, endedCode: "E_SESSION_KEY_EXPIRED",
