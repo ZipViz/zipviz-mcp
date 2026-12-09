@@ -1,4 +1,4 @@
-# Sign-up and signing through the local signer (ELU-1248)
+# Sign-up and signing through the local signer
 
 Switched off. Nothing here changes behavior unless `ZIPVIZ_LOCAL_SIGNER_ROUTE=1`.
 Off, the join tools and the signing tools work exactly as before.
@@ -12,7 +12,7 @@ in this fixed order:
 | -- | -- | -- | -- |
 | 1 | `signer` | a ZipViz signer is installed (the Mac app or the server signer) | nothing. The signer makes and holds the key |
 | 2 | `key-file` | no signer, and `ZIPVIZ_KEY_FILE_MODE=test-only` | the pending key under `~/.zipviz/keys/`, as before. **Test only:** start, resume, cancel and adopt are refused (`E_JOIN_TEST_ONLY`) whenever the request would reach the live registry: the default transport, or an audience that is `api.zipviz.ai` in any case, with spaces, a scheme, a `:443` port or trailing slashes or dots |
-| 3 | `os-store` | no signer, Windows or Linux with a keyring, and `ZIPVIZ_OS_STORE_ROUTE=1` (ELU-1259) | nothing. The key goes straight into the OS password store |
+| 3 | `os-store` | no signer, Windows or Linux with a keyring, and `ZIPVIZ_OS_STORE_ROUTE=1` | nothing. The key goes straight into the OS password store |
 | 4 | none | anything else | nothing. No key is made; the tool returns a plain message saying which route fits (`E_ROUTE_*`) |
 
 - The signer route sends a contract start hint (`platform: "mcp"`, `action:
@@ -22,7 +22,7 @@ in this fixed order:
   signer's custody (`mac-app` or `server-signer`).
 - The store route reports `os-store` and returns `route_note`, which says in plain
   words that this is the weaker route and names the stronger ones, plus `warning`
-  (still `[COPY NEEDED]`, ELU-1259).
+  (still `[COPY NEEDED]`).
 - A signer being present means the store route is never offered, and the store is
   not touched.
 - Status polling never opens a key, a store entry or a file.
@@ -54,8 +54,8 @@ The package still serves stdio only, so the join tools stay unreachable over HTT
 
 - **The signer's transport.** `discoverLocalSigner()` returns none in the public
   package: the server signer is published after the scan and the patent check
-  (ELU-1261), and the Mac app's hand-off is switched on in the signed release
-  (ELU-1257). Tests use a fake signer with the `LocalSigner` interface in
+ , and the Mac app's hand-off is switched on in the signed release
+ . Tests use a fake signer with the `LocalSigner` interface in
   `src/signer/local-signer.ts`.
 - **The README quickstart.** It still documents the published packages, which use
   `keygen`. It is rewritten without `keygen` when this route is switched on, so the

@@ -18,7 +18,7 @@ import { signingRouteFor } from "./signer/local-signer.js";
 export function createClientServer(opts?: {
   instrument?: (server: McpServer) => void;
   /**
-   * ELU-1248 sign-up and signing routes. Defaults read the environment; the
+   * Sign-up and signing routes. Defaults read the environment; the
    * route is off unless ZIPVIZ_LOCAL_SIGNER_ROUTE=1. Tests pass fakes here.
    */
   signUp?: SignUpRouteOptions;

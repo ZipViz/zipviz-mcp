@@ -98,7 +98,7 @@ export async function loadEd25519PrivateKey(
   return { privateKey, resolvedPath };
 }
 
-// ELU-1248: one place that picks how a payload is signed. Route off (the
+// One place that picks how a payload is signed. Route off (the
 // default), this is today's key-file path. Route on, it is the local signer,
 // or key files in explicit test mode, or a plain refusal. On the signer route
 // no key file is ever opened, and key_path is refused.

@@ -102,7 +102,7 @@ describe("client tool surface", () => {
     expect(pkg.exports["./os-store"]).toEqual({ types: "./dist/os-store.d.ts", import: "./dist/os-store.js" });
     const core = importClosure(join(SRC, "core/index.ts"));
     expect([...core].some((file) => /os-store/.test(file))).toBe(false);
-    // ELU-1248 wires the store route into the join tools, behind
+    // The local signer route wires the store route into the join tools, behind
     // ZIPVIZ_LOCAL_SIGNER_ROUTE and the store's own switch. Only the routed
     // sign-up, the signing route (names adopted through the store) and the join
     // messages (the route's stop messages) may import it,

@@ -328,7 +328,7 @@ const MAX_PUBLIC_RECORD_BYTES = 4096;
  * Public records only (never a key), for Windows, where the POSIX owner and
  * mode checks above cannot hold: no links followed (symlinks and junctions are
  * refused), a fresh temporary file renamed into place, bounded reads. Access
- * is the user profile's own. Used by os-store-names on win32 (ELU-1248).
+ * is the user profile's own. Used by os-store-names on win32.
  */
 export class PublicRecordStore {
   private readonly pending: string;

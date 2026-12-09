@@ -21,9 +21,9 @@ import {
   KEY_FILE_MODE_FLAG, KEY_FILE_TEST_ONLY, SIGNER_ROUTE_FLAG, signingRouteFor, type LocalSigner, type SignerPurpose,
 } from "../src/signer/local-signer.js";
 
-// ELU-1248: the join and signing tools go through the local signer (the Mac app
+// The join and signing tools go through the local signer (the Mac app
 // or the server signer). With no signer, Windows and Linux use the OS password
-// store route (ELU-1259); otherwise the tool says which route fits and writes
+// store route; otherwise the tool says which route fits and writes
 // nothing. Key files are test-only. All of it is off unless
 // ZIPVIZ_LOCAL_SIGNER_ROUTE=1. A fake signer, a fake store and a synthetic
 // registry stand in; nothing leaves the process.
@@ -164,7 +164,7 @@ type Route = Parameters<typeof createClientServer>[0] extends infer O ? O extend
 
 async function connect(signUp?: Route) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "elu-1248-test", version: "0.0.0" });
+  const client = new Client({ name: "local-signer-route-test", version: "0.0.0" });
   await Promise.all([createClientServer(signUp === undefined ? undefined : { signUp }).connect(serverSide), client.connect(clientSide)]);
   const call = async (name: string, args: Record<string, unknown>) => {
     const result = await client.callTool({ name, arguments: args }) as { isError?: boolean; content: Array<{ text: string }> };
@@ -192,7 +192,7 @@ const on = { [SIGNER_ROUTE_FLAG]: "1" };
 const joinOptions = (registry: ReturnType<typeof fakeRegistry>) =>
   ({ transport: registry.transport, now: () => NOW, uuid: () => SIGNUP_ID, wait: async () => {} });
 
-describe("ELU-1248: join start with a local signer", () => {
+describe("join start with a local signer", () => {
   it("creates no file under ~/.zipviz/keys and returns the approval link, the code and the key fingerprint", async () => {
     const registry = fakeRegistry();
     const fake = fakeSigner();
@@ -246,7 +246,7 @@ describe("ELU-1248: join start with a local signer", () => {
   });
 });
 
-describe("ELU-1248: no signer", () => {
+describe("no signer", () => {
   it("with a fake store present, signs up through the store, reports os-store, and writes no private key to a file", async () => {
     const registry = fakeRegistry();
     const store = fakeStore();
@@ -289,7 +289,7 @@ describe("ELU-1248: no signer", () => {
   });
 });
 
-describe("ELU-1248: key files are test-only", () => {
+describe("key files are test-only", () => {
   it("key-file mode needs the explicit setting and refuses to sign up a live name", async () => {
     const registry = fakeRegistry();
     const { call } = await connect({ env: { ...on, [KEY_FILE_MODE_FLAG]: KEY_FILE_TEST_ONLY }, signer: null, store: null,
@@ -318,7 +318,7 @@ describe("ELU-1248: key files are test-only", () => {
   });
 });
 
-describe("ELU-1248: signing goes through the signer", () => {
+describe("signing goes through the signer", () => {
   async function plantKeyFile(domain: string): Promise<KeyObject> {
     const { privateKey } = generateKeyPairSync("ed25519");
     await mkdir(join(home, ".zipviz", "keys"), { recursive: true, mode: 0o700 });
@@ -377,7 +377,7 @@ describe("ELU-1248: signing goes through the signer", () => {
   });
 });
 
-describe("ELU-1248: unchanged surface, off by default", () => {
+describe("unchanged surface, off by default", () => {
   it("tool names and input shapes are unchanged (tools/list snapshot), route off and on", async () => {
     const snapshot = JSON.parse(await readFile(join(HERE, "fixtures", "tools-list-input-shapes.json"), "utf8"));
     for (const signUp of [undefined, { env: on, signer: fakeSigner().signer, store: null, platform: "linux" }] as const) {
@@ -408,7 +408,7 @@ describe("ELU-1248: unchanged surface, off by default", () => {
   });
 });
 
-describe("ELU-1248 delta: an os-store name signs after adopt", () => {
+describe("an os-store name signs after adopt", () => {
   const storeOn = { ...on, [OS_STORE_ROUTE_FLAG]: "1" };
 
   async function plantKeyFile(domain: string): Promise<KeyObject> {

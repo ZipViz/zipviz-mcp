@@ -18,7 +18,7 @@ All notable changes to this project are listed here.
   fixed on screen, and a registration started this way reports `mac-app` in the signed sign-up.
   A hint never makes or picks a key or skips the review and Touch ID. Switched off: no bundle
   declares the URL scheme or the `ZipVizSignUpStart` key yet (ELU-1247).
-- Sign-up and signing through the local signer (ELU-1248), off unless
+- Sign-up and signing through the local signer, off unless
   `ZIPVIZ_LOCAL_SIGNER_ROUTE=1`: the join tools use the Mac app or server signer, then the OS
   password store route, then a plain message; key files only with
   `ZIPVIZ_KEY_FILE_MODE=test-only` and never for the live registry (start, resume, cancel and adopt; default transport or live audience in any spelling). `zipviz_sign_message` and

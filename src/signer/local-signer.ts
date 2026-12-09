@@ -1,4 +1,4 @@
-// ELU-1248: the local signer as the public package sees it.
+// The local signer as the public package sees it.
 //
 // The local signer is the ZipViz Mac app or the ZipViz server signer. It makes
 // every key for a live name, holds it, and signs with it. This package never
@@ -7,8 +7,8 @@
 //
 // This file is an interface only. The real transports are not in the public
 // package yet: the server signer ships after the scan and the patent check
-// (ELU-1261), and the Mac app's hand-off is switched on in the signed release
-// (ELU-1257). Until then discoverLocalSigner() finds none, and tests pass a fake.
+//, and the Mac app's hand-off is switched on in the signed release
+//. Until then discoverLocalSigner() finds none, and tests pass a fake.
 //
 // Switched off: nothing here changes behavior unless ZIPVIZ_LOCAL_SIGNER_ROUTE
 // is exactly "1". Off, signing and joining stay exactly as they were.
@@ -33,7 +33,7 @@ export type SignerCustody = "mac-app" | "server-signer";
 export type SignerBinding = { keyId: string; publicKey: string };
 
 export interface LocalSigner {
-  /** Where the signer holds its keys, as it reports it (ELU-1244 custody label). */
+  /** Where the signer holds its keys, as it reports it (contract custody label). */
   readonly custody: SignerCustody;
   /**
    * Step 2 of the one sign-up contract: make a new key for this sign-up, from a
@@ -107,7 +107,7 @@ export type SigningRoute =
   | Readonly<{ mode: "os-store"; store: OsStore; names: OsStoreNames }>
   | Readonly<{ mode: "none"; message: string }>;
 
-/** Draft wording; Stu may change it. */
+/** Draft wording; it may change. */
 export const NO_SIGNER_MESSAGE =
   "No ZipViz signer is installed on this machine, so nothing was signed. Sign with the ZipViz Mac app or the ZipViz server signer. Key files are for tests only.";
 
@@ -134,7 +134,7 @@ export function signingRouteFor(opts: {
   return Object.freeze({ mode: "none", message: NO_SIGNER_MESSAGE });
 }
 
-/** Draft wording; Stu may change it. */
+/** Draft wording; it may change. */
 export const NO_STORE_NAME_MESSAGE =
   "This name was not adopted through the OS password store on this computer, so nothing was signed. Adopt it first with zipviz_join_adopt.";
 

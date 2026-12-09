@@ -1,4 +1,4 @@
-// ELU-1248: the join tools' sign-up routes.
+// The join tools' sign-up routes.
 //
 // Switched off unless ZIPVIZ_LOCAL_SIGNER_ROUTE=1; off, the join tools use the
 // JoinClient exactly as before. On, the order is fixed:
@@ -6,7 +6,7 @@
 //   1. a local signer (Mac app or server signer) makes the key and signs;
 //   2. key files, only with ZIPVIZ_KEY_FILE_MODE=test-only, and never for the
 //      live registry;
-//   3. the OS password store (ELU-1259) on Windows, or Linux with a keyring,
+//   3. the OS password store on Windows, or Linux with a keyring,
 //      when its own switch is on;
 //   4. otherwise a plain message saying which route fits. No key is made and
 //      nothing is written.
@@ -61,8 +61,8 @@ export interface SignUpRouteOptions {
 }
 
 /*
- * Draft wording below; Stu may change it. The owner warning itself is
- * OS_STORE_WARNING, still "[COPY NEEDED]" on ELU-1259.
+ * Draft wording below; It may change. The owner warning itself is
+ * OS_STORE_WARNING, still "[COPY NEEDED]".
  */
 export const OS_STORE_ROUTE_NOTE =
   "This is the weaker route: the key is kept in this computer's password store, and any program you run can read it. " +

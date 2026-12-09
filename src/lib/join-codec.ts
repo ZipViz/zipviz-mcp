@@ -159,7 +159,7 @@ export function makeCancel(signupId: string, nonce: string, privateKey: JoinSign
 }
 
 /**
- * ELU-1248: a key held by a local signer. This package never sees the private
+ * A key held by a local signer. This package never sees the private
  * half; `sign` asks the signer for an Ed25519 signature over the given UTF-8
  * bytes and must return 64 bytes. Callers check the result (parseStart does).
  */

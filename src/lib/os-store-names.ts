@@ -1,6 +1,6 @@
-// ELU-1248: which OS password store entry holds an adopted name's key.
+// Which OS password store entry holds an adopted name's key.
 //
-// The store keeps the key under its sign-up id (ELU-1259). After adopt checks
+// The store keeps the key under its sign-up id. After adopt checks
 // the registry, this records the name -> sign-up id link so zipviz_sign_message
 // and zipviz_send can sign as that name. The record is public data only:
 // the name, the sign-up id and the public key. No secret is ever written.

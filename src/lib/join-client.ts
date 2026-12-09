@@ -73,7 +73,7 @@ export const JOIN_MESSAGES: Readonly<Record<string, string>> = {
   E_JOIN_STORE: "The private pending store is unavailable or unsafe.",
   E_JOIN_EXISTS: "A key already exists; no key was replaced.", E_JOIN_BUSY: "This pending signup is in use.",
   E_JOIN_INPUT: "Use the closed join input fields.",
-  // ELU-1248, only with ZIPVIZ_LOCAL_SIGNER_ROUTE=1. Draft wording; Stu may change it.
+  // Only with ZIPVIZ_LOCAL_SIGNER_ROUTE=1. Draft wording; it may change.
   E_JOIN_TEST_ONLY: "Key-file mode is test only and cannot sign up a live name. Nothing was saved.",
   E_JOIN_SIGNER: "The local ZipViz signer did not make the key or sign. Nothing was sent.",
   E_JOIN_OS_STORE: "The OS password store refused. Nothing was sent.",
@@ -143,7 +143,7 @@ export class JoinClient {
     this.audience = options.audience ?? "api.zipviz.ai";
     this.approvalOrigin = options.approvalOrigin ?? "https://zipviz.ai";
   }
-  /** @internal Also used by the routed sign-up (ELU-1248). */
+  /** @internal Also used by the routed sign-up. */
   receipt(body: unknown, id: string): Receipt {
     const value = parse(receiptSchema, body, id);
     if (value.signup_id !== id || value.approval_url !== `${this.approvalOrigin}/approve/${value.user_code}`) unexpected(id);
