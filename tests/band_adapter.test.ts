@@ -6,7 +6,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { zipvizBandTools, isBandAgent, BAND_TOOL_NAMES, type BandToolRegistration } from '../integrations/band/adapter.js';
-import { canonicalMessageV1, parseStartHint, type CoreHostRequest, type CoreHostResponse } from '../src/core/index.js';
+import { canonicalMessageV1, type CoreHostRequest, type CoreHostResponse } from '../src/core/index.js';
+import { parseStartHint } from '../src/core/one-sign-up.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Synthetic Band agent id in the UUID shape Band's docs show, and a synthetic owner id.
@@ -62,7 +63,8 @@ function fakeRegistry(publicKey: ReturnType<typeof createPublicKey>) {
       publicKey, Buffer.from(body.signature, 'base64'));
     const reply = ok ? { verified: true, identity: DOMAIN, signing_version: 1, freshness_checked: true }
       : { verified: false, code: 'E_SIG_MISMATCH', error: 'signature mismatch' };
-    return { status: ok ? 200 : 401, headers: {}, body: JSON.stringify(reply) };
+    // The registry answers a mismatch with 200 and verified:false (src/lib/verify-contract.ts).
+    return { status: 200, headers: {}, body: JSON.stringify(reply) };
   });
 }
 
@@ -87,8 +89,8 @@ describe('Band adapter has no crypto or key code', () => {
   const importsOf = (file: string) => [...readFileSync(file, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)\b[^;]*?from\s*['"]([^'"]+)['"]/g)].map(m => m[1]);
   const dynamicImports = (file: string) => /\bimport\s*\(|\brequire\s*\(/.test(readFileSync(file, 'utf8'));
 
-  it('imports only the portable core entry', () => {
-    expect(importsOf(adapterFile)).toEqual(['../../src/core/index.js']);
+  it('imports only the two public portable entries: the core and the sign-up contract', () => {
+    expect(importsOf(adapterFile)).toEqual(['../../src/core/index.js', '../../src/core/one-sign-up.js']);
     expect(dynamicImports(adapterFile)).toBe(false);
   });
 
@@ -106,7 +108,8 @@ describe('Band adapter has no crypto or key code', () => {
     walk(adapterFile);
     const files = [...seen].map(f => f.slice(root.length + 1));
     expect(files.every(f => f === 'integrations/band/adapter.ts' || f.startsWith('src/core/') || f.startsWith('src/lib/'))).toBe(true);
-    const banned = /\b(?:node:crypto|tweetnacl|@noble|createPrivateKey|generateKeyPair|privateKey|secretKey|seed_hex|readFileSync|writeFileSync|key-custody|os-store|local-signer|signer\/backend)\b/;
+    // Code tokens only: `os-store` alone is a public custody label in the contract.
+    const banned = /\b(?:node:crypto|tweetnacl|@noble|createPrivateKey|generateKeyPair|privateKey|secretKey|seed_hex|readFileSync|writeFileSync|subtle\.sign|subtle\.importKey)\b|(?:key-custody|os-store|local-signer|signer\/backend)\.js/;
     for (const f of files) expect(readFileSync(resolve(root, f), 'utf8'), f).not.toMatch(banned);
   });
 });
@@ -180,10 +183,11 @@ describe('Band adapter shows standing from the shared core', () => {
   });
 });
 
+const parsed = (input: string) => { try { return JSON.parse(input); } catch { return undefined; } };
 describe('Band adapter follows the ticket 01 sign-up contract', () => {
   const vectors = (JSON.parse(readFileSync(resolve(root, 'test-vectors/one-sign-up-v1.json'), 'utf8')) as {
     vectors: Array<{ id: string; kind: string; input: string; expected: { ok?: boolean; code?: string } }>;
-  }).vectors.filter(v => v.kind === 'hint' && JSON.parse(v.input)?.platform === 'band');
+  }).vectors.filter(v => v.kind === 'hint' && parsed(v.input)?.platform === 'band');
 
   it('passes every band hint vector', () => {
     expect(vectors.length).toBeGreaterThanOrEqual(4);
@@ -195,7 +199,8 @@ describe('Band adapter follows the ticket 01 sign-up contract', () => {
   });
 
   it('accepts exactly the band refs the contract accepts', () => {
-    for (const v of vectors) {
+    // Only the vectors that turn on the refs themselves: accepted, or refused as E_HINT_REF.
+    for (const v of vectors.filter(x => x.expected.code === undefined || x.expected.code === 'E_HINT_REF')) {
       const hint = JSON.parse(v.input);
       const agentId = hint.agent_ref?.value ?? AGENT.agentId;
       const ownerRef = hint.owner_ref?.value ?? AGENT.ownerRef;

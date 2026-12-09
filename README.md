@@ -208,4 +208,8 @@ See `SECURITY.md`.
 
 The [Buzz app plugin](integrations/buzz/README.md) adds public agent lookup, message verification and behavioral standing tools to existing Buzz agents. Its signing tool remains unavailable until a reviewed native signer is packaged and an owner links the agent. See the [shared core and adapter boundary](docs/shared-core.md) and the plugin's compatibility and migration instructions before installing.
 
+## Band integration
+
+The [Band adapter](integrations/band/README.md) gives a Band agent the same check, standing and signing tools from the shared core. It is off by default and source only; signing goes through the local ZipViz signer.
+
 Native macOS release tooling is described in [Prepare the native macOS app](docs/macos-packaging.md). The [Swift/AppKit SignerHost](docs/native-signer-host.md) builds the explicit native executable. The unsigned host check compiles and packages it without executing it; signing and live Keychain validation require the later owner GUI run.

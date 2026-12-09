@@ -5,6 +5,7 @@
     "noEmit": true
   },
   "include": [
-    "integrations/buzz/plugin-source.ts"
+    "integrations/buzz/plugin-source.ts",
+    "integrations/band/adapter.ts"
   ]
 }
