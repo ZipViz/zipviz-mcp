@@ -659,6 +659,14 @@
       }
     },
     {
+      "id": "custody.app-session",
+      "kind": "custody",
+      "input": "app-session",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
       "id": "custody.file-legacy",
       "kind": "custody",
       "input": "file-legacy",

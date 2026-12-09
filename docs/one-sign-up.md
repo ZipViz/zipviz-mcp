@@ -127,7 +127,8 @@ public card always shows it worded **reported** (decision 4).
 | `mac-app` | Mac Keychain on this Mac only, used with Touch ID or password | Mac app (reported) |
 | `server-signer` | a file only the server's admin account can read, used by one named agent | server signer (reported) |
 | `os-store` | the OS password store (Windows Credential Manager or a Linux keyring), no admin rights needed; the client makes the key straight into the store (ELU-1259). Any program run by the same user can read it | OS password store (reported) |
-| `session` | a short-lived key the owner's signer grants to an unattended or hosted agent: 30 days at most, limited uses (ELU-1258). The agent can read it | short-lived key (reported) |
+| `session` | an agent-side short-lived key the owner's signer grants to an unattended or hosted agent: 30 days at most, limited uses (ELU-1258). The agent can read it | short-lived key (reported) |
+| `app-session` | a short-lived key the Mac app holds and signs with without a person checking each signature (ELU-1260). Not as strong as `mac-app`, so a verifier can tell them apart. Ships after the scan, with its own security pass | app-held short-lived key (reported) |
 | `file-legacy` | a key file from before the signer, allowed only until the agent re-registers once (ELU-1251) | key file (reported) |
 
 Every label is reported by the client and never proven by the registry. The card's

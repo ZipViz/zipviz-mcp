@@ -107,6 +107,7 @@ enum OneSignUpSchema {
             "server-signer",
             "os-store",
             "session",
+            "app-session",
             "file-legacy"
           ]
         },
@@ -146,6 +147,7 @@ enum OneSignUpSchema {
             "server-signer",
             "os-store",
             "session",
+            "app-session",
             "file-legacy"
           ]
         }
@@ -443,7 +445,7 @@ enum OneSignUpSchema {
           "keyMadeBy": "the client, straight into the OS password store"
         },
         "session": {
-          "where": "a short-lived key the owner signer grants to an unattended or hosted agent; the agent can read it",
+          "where": "an agent-side short-lived key the owner signer grants to an unattended or hosted agent; the agent can read it",
           "card": "short-lived key (reported)",
           "maxLifetimeDays": 30,
           "limitedUses": true,
@@ -451,6 +453,14 @@ enum OneSignUpSchema {
           "decision": 2,
           "ticket": "ELU-1258",
           "keyMadeBy": "the owner signer grants it (ELU-1258)"
+        },
+        "app-session": {
+          "where": "a short-lived key the Mac app holds and signs with without a person checking each signature; not as strong as mac-app",
+          "card": "app-held short-lived key (reported)",
+          "keyMadeBy": "the Mac app",
+          "ticket": "ELU-1260",
+          "ships": "after the scan, with its own security pass",
+          "decidedBy": "Zorro, ELU-1260 comment 06fc77e9"
         },
         "file-legacy": {
           "where": "a key file from before the signer; allowed only until the agent re-registers once (ELU-1251)",

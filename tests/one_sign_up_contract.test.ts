@@ -144,7 +144,7 @@ describe("one sign-up contract (ELU-1244)", () => {
   describe("platforms, custody labels and Stu's decisions", () => {
     it("lists the five platforms and the custody labels", () => {
       expect(Object.keys(meta.platforms)).toEqual(["buzz", "mcp", "band", "langchain", "ans"]);
-      expect(Object.keys(meta.custody.labels)).toEqual(["mac-app", "server-signer", "os-store", "session", "file-legacy"]);
+      expect(Object.keys(meta.custody.labels)).toEqual(["mac-app", "server-signer", "os-store", "session", "app-session", "file-legacy"]);
       for (const rule of Object.values<any>(meta.custody.labels)) expect(rule.card).toMatch(/\(reported\)$/);
     });
     it("states who makes the key: the signer, or the client straight into the OS store", () => {
@@ -160,6 +160,11 @@ describe("one sign-up contract (ELU-1244)", () => {
       const defNames = Object.keys(contract.$defs).join(" ").toLowerCase();
       expect(defNames).not.toMatch(/hand|grant|session/);
       for (const op of meta.ownerOperations) expect(doc).toContain(op.id);
+    });
+    it("keeps the agent-side session key and the app-held app-session key apart (ELU-1260)", () => {
+      expect(meta.custody.labels.session.where).toMatch(/agent-side/);
+      expect(meta.custody.labels["app-session"]).toMatchObject({ ticket: "ELU-1260", keyMadeBy: "the Mac app" });
+      expect(meta.custody.labels["app-session"].card).not.toBe(meta.custody.labels.session.card);
     });
     it("uses the same actions as the Mac app owner setup", () => {
       expect(contract.$defs.StartHint.properties.action.enum).toEqual([...OWNER_SETUP_CONTRACT.actions]);
