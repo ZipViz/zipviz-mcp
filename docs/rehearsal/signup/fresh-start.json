@@ -1,0 +1,87 @@
+{
+  "format": "zipviz-signup-rehearsal-v1",
+  "fixtureOnly": true,
+  "route": "fresh-start",
+  "title": "Fresh start for a key that may have leaked",
+  "result": "passed",
+  "registry": "loopback-fake",
+  "registryAddress": "127.0.0.1",
+  "names": "Synthetic rh-<base>-<random>.z.viz names on the loopback fake registry. Never registered.",
+  "physicalMachines": 1,
+  "node": "v24.22.1",
+  "os": "linux",
+  "routeTaken": "signer",
+  "custodyReported": "server-signer",
+  "domain": "rh-fresh-3io8p.z.viz",
+  "publicKey": "db50c161a4a6f385af3c2b82d7a57a372dd9b91f02d5bef0c0f8174557bec0cd",
+  "keyFingerprint": "a3ea 0776 ef60 5f0e",
+  "signerOperations": [
+    "make",
+    "binding",
+    "sign",
+    "adopt"
+  ],
+  "freshStart": {
+    "leakedDomain": "rh-leaked-7yhn3.z.viz",
+    "newKeyDiffers": true,
+    "oldKeyRejectedForNewName": true
+  },
+  "registryRequests": 10,
+  "steps": [
+    {
+      "step": "start",
+      "ok": true,
+      "detail": {
+        "route": "signer",
+        "custodyReported": "server-signer",
+        "keyFingerprint": "a3ea 0776 ef60 5f0e"
+      }
+    },
+    {
+      "step": "make-key",
+      "ok": true
+    },
+    {
+      "step": "approve",
+      "ok": true,
+      "detail": {
+        "approvedBy": "fake owner on the fake registry"
+      }
+    },
+    {
+      "step": "adopt",
+      "ok": true
+    },
+    {
+      "step": "sign",
+      "ok": true,
+      "detail": {
+        "signingVersion": 1
+      }
+    },
+    {
+      "step": "verify",
+      "ok": true
+    },
+    {
+      "step": "tampered",
+      "ok": true
+    }
+  ],
+  "verify": {
+    "verified": true,
+    "tamperedRejected": true,
+    "freshProcess": true
+  },
+  "keyFilesUnderZipvizKeys": 0,
+  "filesWritten": 0,
+  "unproven": [
+    "Retiring the leaked name on the registry is not part of this run.",
+    "The real Mac Keychain and Touch ID: the Mac app route used a stand-in in its own process.",
+    "A signed, notarized and installed Mac app.",
+    "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
+    "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a loopback fake on this machine.",
+    "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
+  ]
+}
