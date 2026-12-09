@@ -75,7 +75,7 @@ give the same answer to the same bytes (full list in `x-zipviz.hint.refusalOrder
 | -- | -- | -- | -- | -- |
 | `buzz` | required, `platform-key` (Nostr public key) | `platform-key` | link, register, choose | yes |
 | `mcp` | none: the signer assigns a `signer-label` | none | link, register, choose | yes |
-| `band` | optional, `platform-id` | `platform-id` | link, register, choose | no, ELU-1254 confirms |
+| `band` | optional, `platform-id` (the Band agent ID, a UUID) | none | link, register, choose | yes |
 | `langchain` | optional, `platform-id` | none | link, register, choose | no, ELU-1255 confirms |
 | `ans` | required, `platform-id` (the ANS name) | none | link only | no, ELU-1253 confirms |
 
