@@ -14,6 +14,8 @@ public protocol OwnerAuthorizationTicket: AnyObject {
 }
 public enum OwnerOperation: String, Codable {
     case initialize, signMessage = "sign-message", link, register, createCredential, unlink, rebind, revoke, recover
+    /// ELU-1252: the .viz half of the co-signed Buzz link, and its revoke.
+    case nostrLink = "nostr-link", nostrRevoke = "nostr-revoke"
 }
 public struct NativeOwnerReview: Equatable {
     public let operationID: String

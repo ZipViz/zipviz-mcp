@@ -143,6 +143,16 @@ Every message signature still requires native review/authentication and a fresh
 authoritative registry match. An optional signing domain is an assertion against
 the agent's existing link, not a key selector.
 
+## Link proof for Buzz (switched off)
+
+`zipviz_link_nostr` (ELU-1252) publishes or revokes the public proof that this
+Buzz agent's key and its linked .viz name belong together. The agent signs its
+own half with its own Buzz key; Buzz posts that half to the agent's community.
+The owner reviews and approves the .viz half in ZipVizSigner with Touch ID. The
+plugin passes only public data and gains no crypto or key code. The tool is not
+registered unless a reviewed build sets `nostr-link.json` to `{"enabled": true}`;
+it is `false`. See [the native host](../../docs/native-signer-host.md).
+
 ## Maintainer checks
 
 ```sh

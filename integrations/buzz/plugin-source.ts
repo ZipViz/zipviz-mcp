@@ -4,6 +4,7 @@ import {
   createSignerClient, createJsonLineChannel, createOwnerSetup, selectSignerArtifact, OWNER_SETUP_CONTRACT,
   type OwnerSetupState,
   type AgentSubject, type SignerPort,
+  runNostrLink, NostrLinkError, type NostrEventTemplate,
 } from '../../src/core/index.js';
 
 type Args = Record<string, unknown>;
@@ -11,7 +12,11 @@ type Agent = {
   key: string; pubkey: string; owner: string; relay: string; place: string;
   deleting?: true; unfinished?: true; executionBinding?: unknown;
 };
-type Client = { key?: string; pubkey?: string; owner?: string; signal?: AbortSignal };
+type Client = {
+  key?: string; pubkey?: string; owner?: string; signal?: AbortSignal;
+  /** Buzz 1.0: signs a template as the agent, with the agent's own key, and posts it. */
+  publish?(template: NostrEventTemplate): Promise<unknown>;
+};
 type Process = {
   write(data: string): Promise<void>; kill(): Promise<void>; exited: Promise<number | null>;
 };
@@ -39,6 +44,8 @@ type Context = {
 type Artifact = Readonly<{ target: string; id: string }>;
 // Defined only at build time from the reviewed artifact catalog. No runtime override.
 declare const __ZIPVIZ_SIGNER_ARTIFACTS__: readonly Artifact[];
+// ELU-1252, defined only at build time from integrations/buzz/nostr-link.json. Off.
+declare const __ZIPVIZ_NOSTR_LINK__: boolean;
 
 export const inject = ['agents', 'host', 'react'];
 
@@ -138,6 +145,41 @@ export function apply(ctx: Context): void {
               current.subject.platformOwnerRef === caller.subject.platformOwnerRef && current.subject.platformAgentRef === caller.subject.platformAgentRef;
           },
         });
+      },
+    });
+  }
+  // A build that does not define the switch leaves it off.
+  if (typeof __ZIPVIZ_NOSTR_LINK__ !== 'undefined' && __ZIPVIZ_NOSTR_LINK__ === true) {
+    // ELU-1252. The agent signs its own half through Buzz; the signer signs the
+    // .viz half after review and Touch ID and submits both. No key passes here.
+    ctx.agents.addTool({
+      name: 'zipviz_link_nostr',
+      description: 'Publish (or revoke) the public proof that this Buzz agent and its linked .viz name belong together. You sign your half with your own Buzz key; the owner reviews and approves the .viz half in ZipVizSigner. Your half is posted to this community.',
+      inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['link', 'revoke'] } }, required: ['action'], additionalProperties: false },
+      async call(client, _context, args) {
+        try {
+          const action = args.action;
+          if ((action !== 'link' && action !== 'revoke') || Object.keys(args).length !== 1) throw new NostrLinkError('E_LINK_SHAPE');
+          if (typeof client.publish !== 'function') throw new NostrLinkError('E_LINK_ONE_SIDED');
+          const caller = resolve(client);
+          if (!caller) throw new NostrLinkError('E_INELIGIBLE');
+          const publish = client.publish.bind(client);
+          const result = await runNostrLink({
+            host: { request: input => ctx.host.request(input), runCommand: ctx.host.runCommand?.bind(ctx.host), spawn: ctx.host.spawn?.bind(ctx.host) },
+            artifacts: __ZIPVIZ_SIGNER_ARTIFACTS__, subject: caller.subject, purpose: action, publish,
+            signal: client.signal,
+            revalidate: () => {
+              const current = resolve(client);
+              return active && !!current && current.key === caller.key && current.relay === caller.relay &&
+                current.subject.platformOwnerRef === caller.subject.platformOwnerRef && current.subject.platformAgentRef === caller.subject.platformAgentRef;
+            },
+          });
+          return JSON.stringify(result);
+        } catch (error) {
+          const code = error instanceof NostrLinkError ? error.code : 'E_SIGNER_UNAVAILABLE';
+          const registry = error instanceof NostrLinkError && error.registryCode ? { registry_code: error.registryCode } : {};
+          return JSON.stringify({ error: code, ...registry });
+        }
       },
     });
   }

@@ -12,3 +12,8 @@ export type { SignerErrorCode, SignerTransport, JsonLineChannel } from "./signer
 export { createOwnerSetup, inspectSignerInstallation, selectSignerArtifact, ownerLaunchArguments, parseOwnerStatus, OWNER_PROCESS_ENV } from "./owner-setup.js";
 export { OWNER_SETUP_CONTRACT } from "./owner-contract.generated.js";
 export type { OwnerAction, OwnerSetupState, OwnerSetupHost, OwnerProcess, SetupArtifact, PublicOwnerLink, InstallationAdvice } from "./owner-setup.js";
+
+// ELU-1252: Buzz Link through the signer. Statement checks and hand-off only; no crypto or key code.
+export { runNostrLink, checkLinkChallenge, bindSignedStatement, checkAgentEvent, linkStatement, linkEventTemplate, nostrEventSerialization,
+  nostrLinkArguments, parseNostrLinkResult, NostrLinkError } from "./nostr-link.js";
+export type { NostrLinkPurpose, NostrLinkErrorCode, NostrEvent, NostrEventTemplate, LinkChallenge, LinkExpectation, NostrLinkResult, NostrLinkHost } from "./nostr-link.js";

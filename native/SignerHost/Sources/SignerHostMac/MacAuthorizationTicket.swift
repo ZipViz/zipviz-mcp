@@ -32,8 +32,7 @@ final class MacOwnerAuthorizationTicket: OwnerAuthorizationTicket {
     convenience init(review: NativeOwnerReview, context: LAContext,
                      now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
                      completion: (() async -> Void)? = nil) {
-        let scope: MacAuthorizationScope = review.operation == .signMessage ? .sign :
-            (review.operation == .createCredential ? .createCredential : .stateMutation)
+        let scope = Self.scope(for: review.operation)
         self.init(operationID: review.operationID, scope: scope, credentialRef: review.credentialRef,
                   expectedPublicKey: review.publicKey, canonicalDigest: review.canonicalDigest,
                   bindingRevision: review.bindingRevision, expiresAtMilliseconds: review.expiresAt,
@@ -61,6 +60,15 @@ final class MacOwnerAuthorizationTicket: OwnerAuthorizationTicket {
         self.sessionID = sessionID; self.context = authenticationContext
         self.reviewedOperation = reviewedOperation
         self.operation = operation ?? (scope == .sign ? .signMessage : scope == .createCredential ? .createCredential : nil)
+    }
+    /// A message signature and the .viz half of a Buzz link (ELU-1252) sign
+    /// reviewed bytes with the linked key; nothing else does.
+    static func scope(for operation: OwnerOperation) -> MacAuthorizationScope {
+        switch operation {
+        case .signMessage, .nostrLink, .nostrRevoke: return .sign
+        case .createCredential: return .createCredential
+        default: return .stateMutation
+        }
     }
     func validate(_ review: NativeOwnerReview) throws {
         lock.lock(); defer { lock.unlock() }

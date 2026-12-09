@@ -44,6 +44,13 @@ public enum OwnerReviewRenderer {
                       "Canonical payload:", visible(String(decoding: canonical, as: UTF8.self))]
         }
         if let digest = review.canonicalDigest { lines.append("Payload SHA-256: " + visible(digest)) }
+        if review.operation == .nostrLink || review.operation == .nostrRevoke {
+            // ELU-1252: say plainly what the .viz half does, and only claim what this Mac checked.
+            // The Buzz half's BIP-340 signature is checked by the registry, not here.
+            lines += ["", review.operation == .nostrLink
+                ? "This signs the .viz half of a public proof that this Buzz agent's key and this name belong together. The Buzz half came from the plugin. This Mac checked its statement, author and event ID; the registry checks its signature together with the .viz signature before anything is linked."
+                : "This signs the .viz half of revoking that public proof. A revoked link never comes back; linking again needs a new proof."]
+        }
         lines += ["", "Review applies only to this immutable operation. It does not replace this agent or another credential."]
         return lines.joined(separator: "\n")
     }

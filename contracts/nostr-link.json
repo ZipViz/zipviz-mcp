@@ -1,0 +1,34 @@
+{
+  "title": "ZipViz Buzz link through the signer (ELU-1252)",
+  "comment": "Public wire data only. The registry statement and consent format are frozen by ELU-684/ELU-724 (zipviz-api docs/nostr-link-flow.md). This file adds the hand-off between the Buzz plugin and the signer. It names no key and grants no authority.",
+  "version": "zipviz:identity-link:v2",
+  "audience": "api.zipviz.ai",
+  "kind": 30388,
+  "purposes": ["link", "revoke"],
+  "maxWindowMs": 600000,
+  "maxEventSkewSeconds": 300,
+  "maxConsentBytes": 8192,
+  "maxChallengeBytes": 8192,
+  "signer": {
+    "argument": "--nostr-link",
+    "infoKey": "ZipVizNostrLink",
+    "requestVersion": 1,
+    "requestKeys": ["v", "purpose", "subject", "domain", "nostr_event"],
+    "maxRequestBytes": 6144,
+    "resultKeys": ["v", "purpose", "domain", "nostr_pubkey", "generation", "status"],
+    "maxResultBytes": 1024
+  },
+  "challengeKeys": ["v", "purpose", "statement", "domain", "ed25519_key", "nostr_pubkey", "incarnation", "revision", "generation", "issued_at", "expires_at", "nostr_event_template"],
+  "eventKeys": ["id", "pubkey", "created_at", "kind", "tags", "content", "sig"],
+  "consentKeys": ["v", "statement", "ed25519_sig", "nostr_event"],
+  "refusals": [
+    "E_LINK_ONE_SIDED",
+    "E_LINK_SWAPPED",
+    "E_LINK_EXPIRED",
+    "E_LINK_WRONG_AGENT",
+    "E_LINK_WRONG_IDENTITY",
+    "E_LINK_STATEMENT",
+    "E_LINK_EVENT",
+    "E_LINK_SHAPE"
+  ]
+}

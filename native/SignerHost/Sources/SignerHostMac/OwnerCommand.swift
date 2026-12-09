@@ -21,6 +21,9 @@ public enum OwnerCommand: Equatable {
     /// ELU-1247: start-hint bytes from a plugin. Honored only when the bundle
     /// switches sign-up start on; parsed as untrusted public data.
     case signUpStart(Data)
+    /// ELU-1252: the plugin's public hand-off for the Buzz link. Honored only
+    /// when the bundle switches it on; every check runs before any review.
+    case nostrLink(NostrLinkRequest)
 
     public var agentRoute: OwnerAgentRoute? {
         if case .ownerAgent(let route) = self { return route }; return nil
@@ -39,6 +42,9 @@ public enum OwnerCommand: Equatable {
             if arguments.count == 2, arguments[0] == SignUpStartLink.argument {
                 return .signUpStart(try SignUpStartLink.hintBytes(encoded: arguments[1]))
             }
+            if arguments.count == 2, arguments[0] == NostrLinkContract.signerArgument {
+                do { return .nostrLink(try NostrLinkRequest(encoded: arguments[1])) } catch { throw HostFailure.protocolViolation }
+            }
             if arguments.count == 4, arguments[0] == OwnerSetupContract.statusArgument {
                 return .ownerStatus(try parseSubject(Array(arguments[1...3])))
             }
@@ -55,6 +61,7 @@ public enum OwnerCommand: Equatable {
            zipviz-signer --owner-agent <platform> <owner-public-ref> <agent-public-ref> <link|register|choose>
            zipviz-signer --owner-status <platform> <owner-public-ref> <agent-public-ref>
            zipviz-signer --start-hint <base64url start hint>   (off unless this build turns it on)
+           zipviz-signer --nostr-link <base64url link request>  (off unless this build turns it on)
     With no arguments, opens the native owner manager.
     Owner arguments route public context only. All changes require native owner review.
 

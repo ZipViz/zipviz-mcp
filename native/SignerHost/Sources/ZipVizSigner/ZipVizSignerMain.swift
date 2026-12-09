@@ -14,6 +14,7 @@ import Darwin
     private let approval: AppKitRegistrationPresenter
     private let host: NativeSignerHost
     private let coordinator: NativeOwnerCoordinator
+    private let nostrLink: NostrLinkCoordinator
     private let credentials: MacCredentialProvider
     private var manager: OwnerManagerController?
     private var signals: [DispatchSourceSignal] = []
@@ -34,6 +35,8 @@ import Darwin
         host = NativeSignerHost(store: store, owner: consent, registry: registry, signer: signer, hasher: hasher, clock: clock)
         coordinator = NativeOwnerCoordinator(store: store, owner: consent, registry: registry, ownerRegistry: registry,
                                               credentials: credentials, hasher: hasher, clock: clock)
+        nostrLink = NostrLinkCoordinator(store: store, owner: consent, identity: registry, registry: NativeNostrLinkRegistry(),
+                                         signer: signer, hasher: hasher, clock: clock)
         super.init()
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -48,6 +51,8 @@ import Darwin
             manager = OwnerManagerController(coordinator: coordinator, credentials: credentials, consent: consent, route: mode.agentRoute,
                 signUp: signUp, onClose: { [weak self] in Task { @MainActor in await self?.stop() } })
             manager?.show()
+        } else if case .nostrLink(let request) = mode {
+            startNostrLink(request)
         } else { startStdio() }
     }
     /// ELU-1247: zipviz-signer://start?hint=... from the website. Ignored unless this
@@ -59,6 +64,23 @@ import Darwin
             Self.diagnostic(HostFailure.protocolViolation.rawValue); return
         }
         manager.offer(route)
+    }
+    /// ELU-1252: one Buzz link or revoke, then exit. Every check runs before the
+    /// owner review; stdout carries only the public result line.
+    private func startNostrLink(_ request: NostrLinkRequest) {
+        let nostrLink = nostrLink
+        Task { @MainActor [weak self] in
+            do {
+                let result = try await nostrLink.run(request)
+                try FileHandle.standardOutput.write(contentsOf: result + Data([10]))
+                await self?.stop()
+            } catch {
+                let code = (error as? NostrLinkRefusal)?.rawValue ?? (error as? HostFailure)?.rawValue ?? HostFailure.unavailable.rawValue
+                Self.diagnostic(code)
+                self?.consent.cancelAll(); self?.approval.closeAll()
+                exit(2)
+            }
+        }
     }
     private func startStdio() {
         let host = host
@@ -108,6 +130,10 @@ private final class SerializedOutput: @unchecked Sendable {
                 let reply = try OwnerStatusReader(store: store).read(subject: subject)
                 try FileHandle.standardOutput.write(contentsOf: reply + Data([10]))
                 return
+            }
+            if case .nostrLink = command {
+                // Switched off unless this bundle turns it on. Checked before AppKit or any Keychain work.
+                guard NostrLinkSwitch.enabled(Bundle.main.infoDictionary) else { throw HostFailure.protocolViolation }
             }
             var mode = command, signUp: SignUpStartRoute?
             if case .signUpStart(let hint) = command {
