@@ -11,11 +11,16 @@
 // switches stay off.
 //
 // Names: the join tools accept only the registry's sign-up zone (.z.viz), so the
-// fake registry gives synthetic rh-*.z.viz names. They are never registered anywhere.
+// rehearsal uses synthetic rh-<base>-<random>.z.viz names. They are never registered.
+//
+// Registry: the fake listens on the loopback address only, and every request goes
+// through assertLoopbackRegistry first. Anything else aborts before it is sent.
 //
 // Output: one JSON line of public data on stdout. The encodings of each private
 // key made during the run go to file descriptor 3, for the log search only.
 import { spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { writeSync } from "node:fs";
 import { join } from "node:path";
@@ -30,6 +35,7 @@ import { canonicalMessageV1 } from "../../src/core/message-v1.js";
 import { LINUX_SECRET_TOOL, OsStore, OS_STORE_ROUTE_FLAG, type StoreCall, type ToolResult } from "../../src/os-store.js";
 import { SIGNER_ROUTE_FLAG, type LocalSigner, type SignerPurpose } from "../../src/signer/local-signer.js";
 import type { SignUpRouteOptions } from "../../src/lib/signup-route.js";
+import { assertLoopbackRegistry, syntheticName } from "./loopback-guard.js";
 
 export { canonicalMessageV1 };
 
@@ -53,7 +59,7 @@ function fakeRegistry() {
     `${ownerProofFormats.subjectIDPrefix}\0${canonicalize({ registry_origin: REGISTRY_ORIGIN, domain, incarnation })}`, "utf8"))
     .digest().toString("base64url")}`;
   const byDomain = (domain: string) => [...held.values()].find(e => e.domain === domain && e.approved);
-  const transport = async (path: string, method: "GET" | "POST", bytes?: string): Promise<JoinResponse> => {
+  const handle = (path: string, method: string, bytes?: string): JoinResponse => {
     // Paths and methods only: request bodies carry the owner's address and are never kept in a log.
     requests.push({ path, method });
     const now = Date.now();
@@ -85,8 +91,32 @@ function fakeRegistry() {
     }
     return { status: 404, body: { code: "E_SIGNUP_NOT_FOUND" } };
   };
+  // Loopback only: the server binds 127.0.0.1, and the client checks the address on every request.
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      let reply: JoinResponse;
+      try { reply = handle(request.url ?? "", request.method ?? "", chunks.length ? Buffer.concat(chunks).toString("utf8") : undefined); }
+      catch { reply = { status: 400, body: { code: "E_SIGNUP_INVALID" } }; }
+      response.writeHead(reply.status, { "content-type": "application/json" });
+      response.end(JSON.stringify(reply.body));
+    });
+  });
+  let origin = "";
+  const listening = new Promise<void>(resolve => server.listen(0, "127.0.0.1", () => {
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    resolve();
+  }));
+  const transport = async (path: string, method: "GET" | "POST", bytes?: string): Promise<JoinResponse> => {
+    const url = assertLoopbackRegistry(origin);
+    const response = await fetch(new URL(path, url), { method, ...(bytes === undefined ? {} : { body: bytes, headers: { "content-type": "application/json" } }) });
+    return { status: response.status, body: await response.json() };
+  };
   return {
-    transport, requests, held,
+    transport, requests, held, listening,
+    origin: () => origin,
+    close: () => new Promise<void>(resolve => server.close(() => resolve())),
     approve(id: string) { const entry = held.get(id); if (!entry) throw new Error("unknown sign-up"); entry.approved = true; },
     card(domain: string) { const entry = byDomain(domain); if (!entry) throw new Error("no card"); return { domain, publicKey: entry.publicKey }; },
   };
@@ -210,6 +240,13 @@ const joinOptions = (registry: ReturnType<typeof fakeRegistry>) => ({ transport:
 
 async function runRoute(route: RouteId): Promise<Record<string, unknown>> {
   const registry = fakeRegistry();
+  await registry.listening;
+  // Abort unless the registry is the loopback fake, before any tool is connected.
+  assertLoopbackRegistry(registry.origin());
+  try { return await runRouteWith(route, registry); } finally { await registry.close(); }
+}
+
+async function runRouteWith(route: RouteId, registry: ReturnType<typeof fakeRegistry>): Promise<Record<string, unknown>> {
   if (route === "server-signer-mcp" || route === "mac-signer" || route === "fresh-start") {
     const custody = route === "mac-signer" ? "mac-app" : "server-signer";
     const signer = signerProcess(custody);
@@ -219,12 +256,12 @@ async function runRoute(route: RouteId): Promise<Record<string, unknown>> {
       const keyMade = async (signupId: string, publicKey: string) =>
         (await signer.signer.binding(signupId, "join-v1")).publicKey === publicKey;
       if (route !== "fresh-start") {
-        const result = await signUpAndSign(call, registry, route === "mac-signer" ? "rh-mac" : "rh-server", keyMade);
+        const result = await signUpAndSign(call, registry, syntheticName(route === "mac-signer" ? "rh-mac" : "rh-server"), keyMade);
         return { ...result, signerOperations: [...new Set(signer.operations)], registryRequests: registry.requests.length };
       }
       // A key that may have leaked: the old name is left alone and a new sign-up starts clean.
-      const old = await signUpAndSign(call, registry, "rh-leaked", keyMade);
-      const fresh = await signUpAndSign(call, registry, "rh-fresh", keyMade);
+      const old = await signUpAndSign(call, registry, syntheticName("rh-leaked"), keyMade);
+      const fresh = await signUpAndSign(call, registry, syntheticName("rh-fresh"), keyMade);
       const canonical = canonicalMessageV1({ from: fresh.domain, message: MESSAGE, timestamp: fresh.transfer.timestamp });
       const oldSignature = await signer.signer.sign(old.domain, "message-v1", canonical);
       const oldKeyAccepted = verify(null, Buffer.from(canonical), publicFromHex(fresh.publicKey), Buffer.from(oldSignature, "base64"));
@@ -237,13 +274,13 @@ async function runRoute(route: RouteId): Promise<Record<string, unknown>> {
     const keyring = fakeKeyring();
     const call = await connect({ env: { ...ON, [OS_STORE_ROUTE_FLAG]: "1" }, signer: null, store: keyring.store, platform: "linux",
       join: joinOptions(registry) });
-    const result = await signUpAndSign(call, registry, "rh-store", async signupId => keyring.entries.has(signupId));
+    const result = await signUpAndSign(call, registry, syntheticName("rh-store"), async signupId => keyring.entries.has(signupId));
     return { ...result, keyringOperations: [...new Set(keyring.operations)], registryRequests: registry.requests.length };
   }
   // No signer and no store: no sign-up.
   const call = await connect({ env: { ...ON, [OS_STORE_ROUTE_FLAG]: "1" }, signer: null, store: null, platform: "linux",
     join: joinOptions(registry) });
-  const refused = await call("zipviz_join_start", { name: "rh-nosigner", owner_email: OWNER_EMAIL, runtime: "other" });
+  const refused = await call("zipviz_join_start", { name: syntheticName("rh-none"), owner_email: OWNER_EMAIL, runtime: "other" });
   if (!refused.isError || !/^E_ROUTE_/.test(String(refused.json.code))) throw new Error("expected a refusal");
   return { refusal: { code: refused.json.code }, registryRequests: registry.requests.length };
 }

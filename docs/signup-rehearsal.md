@@ -6,14 +6,19 @@ steps: **start, the signer makes the key, approve, adopt, sign, verify on the ot
 machine, and a tampered message fails.**
 
 Step 1 (this runbook) runs every route the public package can run today against a
-**fake registry inside the rehearsal**. Nothing leaves the machine. There is no live
-mode and no option to name a registry.
+**fake registry on the loopback address (127.0.0.1)**, started by the rehearsal
+itself. Nothing leaves the machine. There is no live mode and no option to name a
+registry.
 
 ## Rules
 
 - Test identities and synthetic fixtures only. The join tools accept only the
-  registry's sign-up zone, so the fake registry gives synthetic `rh-*.z.viz` names.
-  They are never registered anywhere.
+  registry's sign-up zone, so each run uses synthetic `rh-<base>-<random>.z.viz`
+  names with a fresh five-character random suffix. They are never registered, and
+  every record says so (`names`).
+- The run aborts unless the registry is the loopback fake: every request is checked
+  first (plain `http`, `127.0.0.1` or `[::1]`, an explicit port, nothing else), and
+  the check runs before any tool is connected.
 - The owner address is the synthetic `owner@rehearsal.example`. It goes into the
   signed start request only, and the log search proves it never reaches a record or
   a log.
@@ -48,7 +53,7 @@ for the whole run.
 | MCP tools | The real `zipviz_join_*` and `zipviz_sign_message` tools from `createClientServer` | |
 | Signer (Mac app, server signer) | | A stand-in in its own process (`scripts/rehearsal/signup-signer-double.mjs`). Keys live in its memory only and die with it |
 | OS password store | The real `OsStore` code | A fake Linux keyring in memory |
-| Registry | | A fake that checks each signed start, gives a name, and is told when the owner approves |
+| Registry | Real HTTP requests from the join tools, to the loopback address only | A fake on `127.0.0.1` that checks each signed start, gives a name, and is told when the owner approves |
 | Other machine | A fresh Node process that reads only `transfer.json` | One physical machine |
 
 ## Checklist
@@ -79,6 +84,7 @@ exit.
 | `os-store-linux` | scripted | Reports `os-store`. The only file written is the public name record under `~/.zipviz/os-store-names` |
 | `fresh-start` | scripted | A key that may have leaked: a new sign-up makes a new key, and the old key's signature does not verify as the new name |
 | `no-signer` | scripted | No signer and no store: refused with `E_ROUTE_*`, no request to the registry, no file written |
+| `server-signer-real` | pending | The real server signer is private until the security scan. It is rehearsed from the private repository against this same loopback fake registry, and that record stays private. This public run keeps the stand-in |
 | `mac-native-core` | pending | Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports, with the Buzz plugin |
 | `server-band-langchain` | pending | Server route with Band or LangChain, whichever adapter reaches main first |
 | `os-store-windows` | pending | Needs a Windows test machine agreed first |
@@ -105,14 +111,15 @@ exit.
 - The real server signer: it stays private until the security scan and the patent
   check, so the server route used a stand-in.
 - A real Linux desktop keyring and Windows Credential Manager.
-- The live registry, real owner approval on zipviz.ai and real names.
+- The live registry, real owner approval on zipviz.ai and real names. The registry
+  was a loopback fake on this machine.
 - Two physical machines.
 - The pending routes above.
 
 ## Recorded dry run
 
 [`rehearsal/signup/`](rehearsal/signup/) holds one recorded dry run per scripted
-route and the summary, from Linux with the fake registry. To refresh them, run
+route and the summary, from Linux with the loopback fake registry. To refresh them, run
 `dry-run` into a new folder and copy each `<route>/record.json` to
 `docs/rehearsal/signup/<route>.json` and `summary.json` alongside. The tests check
 that these files hold public data only.

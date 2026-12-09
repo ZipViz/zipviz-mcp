@@ -24,6 +24,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = fileURLToPath(import.meta.url);
 const maxFile = 32768;
 const OWNER_EMAIL = 'owner@rehearsal.example';
+const NAMES = 'Synthetic rh-<base>-<random>.z.viz names on the loopback fake registry. Never registered.';
 
 /** Unproven on every route, whatever this run shows. */
 const UNPROVEN = [
@@ -31,7 +32,7 @@ const UNPROVEN = [
   'A signed, notarized and installed Mac app.',
   'The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.',
   'A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.',
-  'The live registry, real owner approval on zipviz.ai and real names: the registry was a fake inside the rehearsal.',
+  'The live registry, real owner approval on zipviz.ai and real names: the registry was a loopback fake on this machine.',
   'Two physical machines: "verify on the other machine" ran in a fresh local process.',
 ];
 
@@ -46,6 +47,8 @@ const ROUTES = [
     unproven: ['Retiring the leaked name on the registry is not part of this run.'] },
   { id: 'no-signer', status: 'scripted', title: 'No signer means no sign-up',
     unproven: [] },
+  { id: 'server-signer-real', status: 'pending', title: 'Server route with the real server signer',
+    reason: 'The real server signer is private until the security scan. It is rehearsed from the private repository against this same loopback fake registry, and that record stays private. This public run keeps the stand-in.' },
   { id: 'mac-native-core', status: 'pending', title: 'Mac route with the Buzz plugin and the native core',
     reason: 'Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports. Runs on a Mac in step 2.' },
   { id: 'server-band-langchain', status: 'pending', title: 'Server route with Band or LangChain',
@@ -107,7 +110,7 @@ function validateTransfer(transfer) {
   assert(exact(transfer, ['format', 'fixtureOnly', 'domain', 'publicKey', 'message', 'timestamp', 'signature', 'signing_version']));
   assert.equal(transfer.format, 'zipviz-signup-rehearsal-transfer-v1');
   assert.equal(transfer.fixtureOnly, true);
-  assert.match(transfer.domain, /^rh-[a-z0-9-]{1,17}\.z\.viz$/);
+  assert.match(transfer.domain, /^rh-[a-z]{1,6}-[a-z0-9]{5}\.z\.viz$/);
   assert.match(transfer.publicKey, /^[0-9a-f]{64}$/);
   assert.equal(typeof transfer.message, 'string');
   assert(Buffer.byteLength(transfer.message) <= 4096);
@@ -192,7 +195,7 @@ async function runRoute(route, out, bundle) {
     const homeFiles = await filesUnder(home);
     const record = {
       format: 'zipviz-signup-rehearsal-v1', fixtureOnly: true, route: route.id, title: route.title, result: 'passed',
-      registry: 'fake-in-process', physicalMachines: 1, node: process.version, os: process.platform,
+      registry: 'loopback-fake', registryAddress: '127.0.0.1', names: NAMES, physicalMachines: 1, node: process.version, os: process.platform,
       ...(result.routeTaken ? { routeTaken: result.routeTaken, custodyReported: result.custodyReported, domain: result.domain,
         publicKey: result.publicKey, keyFingerprint: result.keyFingerprint } : {}),
       ...(result.signerOperations ? { signerOperations: result.signerOperations } : {}),
@@ -237,7 +240,7 @@ async function dryRun(out, only, bundle) {
   const summary = {
     format: 'zipviz-signup-rehearsal-summary-v1', fixtureOnly: true,
     result: totals.privateKeyMatches === 0 && totals.ownerEmailMatches === 0 && selfTestTripped ? 'passed' : 'failed',
-    registry: 'fake-in-process', physicalMachines: 1, node: process.version, os: process.platform,
+    registry: 'loopback-fake', registryAddress: '127.0.0.1', names: NAMES, physicalMachines: 1, node: process.version, os: process.platform,
     leakScan: { scannedFiles: files.length, keysSearched: canaries.length, ...totals, selfTestTripped },
     routes, unproven: UNPROVEN,
   };

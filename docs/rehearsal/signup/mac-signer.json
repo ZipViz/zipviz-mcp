@@ -4,15 +4,17 @@
   "route": "mac-signer",
   "title": "Mac route (reports mac-app), through the MCP tools",
   "result": "passed",
-  "registry": "fake-in-process",
+  "registry": "loopback-fake",
+  "registryAddress": "127.0.0.1",
+  "names": "Synthetic rh-<base>-<random>.z.viz names on the loopback fake registry. Never registered.",
   "physicalMachines": 1,
   "node": "v24.22.1",
   "os": "linux",
   "routeTaken": "signer",
   "custodyReported": "mac-app",
-  "domain": "rh-mac.z.viz",
-  "publicKey": "5fb64e595fdfd318fd12a7b058f57e8e8acdfedc1d0d78f8af07f5ce33f0794c",
-  "keyFingerprint": "d6a0 0da0 6a93 476d",
+  "domain": "rh-mac-disae.z.viz",
+  "publicKey": "1de1dfc1784f18e9aaf6a79c6ba181bcafe952a741da7a5b92a7c6c1bf52dd86",
+  "keyFingerprint": "6b6c 0e18 1773 68cf",
   "signerOperations": [
     "make",
     "binding",
@@ -27,7 +29,7 @@
       "detail": {
         "route": "signer",
         "custodyReported": "mac-app",
-        "keyFingerprint": "d6a0 0da0 6a93 476d"
+        "keyFingerprint": "6b6c 0e18 1773 68cf"
       }
     },
     {
@@ -74,7 +76,7 @@
     "A signed, notarized and installed Mac app.",
     "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
     "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
-    "The live registry, real owner approval on zipviz.ai and real names: the registry was a fake inside the rehearsal.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a loopback fake on this machine.",
     "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
   ]
 }

@@ -4,16 +4,17 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { assertLoopbackRegistry, syntheticName } from "../scripts/rehearsal/loopback-guard.js";
 
 // Acceptance tests for the sign-up rehearsal on test identities. Everything runs
-// against an in-process fake registry; nothing leaves the machine.
+// against a fake registry on the loopback address; nothing leaves the machine.
 
 const exec = promisify(execFile);
 const script = "scripts/signup-rehearsal.mjs";
 const run = (...args: string[]) => exec(process.execPath, [script, ...args], { timeout: 120_000, maxBuffer: 1024 * 1024 });
 
 const RUNNABLE = ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start", "no-signer"];
-const PENDING = ["mac-native-core", "server-band-langchain", "os-store-windows", "short-lived-key", "hand-over", "buzz-link", "ans-link", "zipviz-join"];
+const PENDING = ["server-signer-real", "mac-native-core", "server-band-langchain", "os-store-windows", "short-lived-key", "hand-over", "buzz-link", "ans-link", "zipviz-join"];
 
 let scratch: string;
 let summary: any;
@@ -47,14 +48,17 @@ describe("sign-up rehearsal against the fake registry", () => {
   });
 
   it("writes one recorded dry-run file per scripted route, and the summary lists what is unproven", async () => {
-    expect(summary).toMatchObject({ result: "passed", fixtureOnly: true, registry: "fake-in-process", physicalMachines: 1 });
+    expect(summary).toMatchObject({ result: "passed", fixtureOnly: true, registry: "loopback-fake", registryAddress: "127.0.0.1", physicalMachines: 1 });
+    expect(summary.names).toMatch(/Synthetic.*Never registered/);
     expect(summary.routes.filter((r: any) => r.status === "passed").map((r: any) => r.route).sort()).toEqual([...RUNNABLE].sort());
     expect(summary.routes.filter((r: any) => r.status === "not-run").map((r: any) => r.route).sort()).toEqual([...PENDING].sort());
     expect(summary.unproven.join("\n")).toMatch(/Keychain/);
     expect(summary.unproven.join("\n")).toMatch(/signed/i);
     for (const route of RUNNABLE) {
       const record = JSON.parse(await readFile(join(out(), route, "record.json"), "utf8"));
-      expect(record).toMatchObject({ format: "zipviz-signup-rehearsal-v1", fixtureOnly: true, route, result: "passed" });
+      expect(record).toMatchObject({ format: "zipviz-signup-rehearsal-v1", fixtureOnly: true, route, result: "passed",
+        registry: "loopback-fake", registryAddress: "127.0.0.1" });
+      expect(record.names).toMatch(/Synthetic.*Never registered/);
       expect(record.unproven.length).toBeGreaterThan(0);
     }
   });
@@ -65,7 +69,7 @@ describe("sign-up rehearsal against the fake registry", () => {
       expect(record.steps.map((s: any) => s.step)).toEqual(["start", "make-key", "approve", "adopt", "sign", "verify", "tampered"]);
       expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
       expect(record.verify).toMatchObject({ verified: true, tamperedRejected: true, freshProcess: true });
-      expect(record.domain).toMatch(/^rh-[a-z0-9-]+\.z\.viz$/);
+      expect(record.domain).toMatch(/^rh-[a-z]{1,6}-[a-z0-9]{5}\.z\.viz$/);
     }
     const custody = async (route: string) => JSON.parse(await readFile(join(out(), route, "record.json"), "utf8")).custodyReported;
     expect(await custody("server-signer-mcp")).toBe("server-signer");
@@ -112,6 +116,22 @@ describe("sign-up rehearsal against the fake registry", () => {
     }
   });
 
+  it("aborts unless the registry is the loopback fake", () => {
+    expect(assertLoopbackRegistry("http://127.0.0.1:43210").hostname).toBe("127.0.0.1");
+    expect(assertLoopbackRegistry("http://[::1]:43210").port).toBe("43210");
+    for (const bad of ["https://api.zipviz.ai", "http://api.zipviz.ai:8080", "http://localhost:43210", "http://127.0.0.2:43210",
+      "https://127.0.0.1:43210", "http://127.0.0.1", "http://user:pw@127.0.0.1:43210", "http://127.0.0.1.example:43210", "not a url"]) {
+      expect(() => assertLoopbackRegistry(bad), bad).toThrow(/loopback/);
+    }
+  });
+
+  it("gives each test name a random suffix that fits the sign-up zone", () => {
+    const names = new Set(Array.from({ length: 50 }, () => syntheticName("rh-server")));
+    expect(names.size).toBe(50);
+    for (const name of names) expect(name).toMatch(/^rh-server-[a-z0-9]{5}$/);
+    expect(() => syntheticName("live")).toThrow();
+  });
+
   it("has no live mode: any registry, live or unknown option is refused, and output folders are never reused", async () => {
     await expect(run("dry-run", "--out", join(scratch, "x1"), "--live")).rejects.toMatchObject({ code: 1 });
     await expect(run("dry-run", "--out", join(scratch, "x2"), "--registry", "https://api.zipviz.ai")).rejects.toMatchObject({ code: 1 });
@@ -126,7 +146,8 @@ describe("sign-up rehearsal against the fake registry", () => {
     for (const name of names) {
       const text = await readFile(join(dir, name), "utf8");
       expect(text).not.toMatch(/PRIVATE KEY|@|\/home\/|\/Users\/|secret/i);
-      expect(JSON.parse(text).fixtureOnly).toBe(true);
+      expect(JSON.parse(text)).toMatchObject({ fixtureOnly: true, registry: "loopback-fake", registryAddress: "127.0.0.1" });
+      expect(JSON.parse(text).names).toMatch(/Never registered/);
     }
   });
 });
