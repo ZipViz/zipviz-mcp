@@ -12,9 +12,9 @@
   "os": "linux",
   "routeTaken": "signer",
   "custodyReported": "mac-app",
-  "domain": "rh-mac-disae.z.viz",
-  "publicKey": "1de1dfc1784f18e9aaf6a79c6ba181bcafe952a741da7a5b92a7c6c1bf52dd86",
-  "keyFingerprint": "6b6c 0e18 1773 68cf",
+  "domain": "rh-mac-iz4l9.z.viz",
+  "publicKey": "d39a255fc6f99b73c52898e9eaf33d7107ffb8ba4554c3362e5b75beacbeb112",
+  "keyFingerprint": "4baa 3fa1 94c9 78e2",
   "signerOperations": [
     "make",
     "binding",
@@ -29,7 +29,7 @@
       "detail": {
         "route": "signer",
         "custodyReported": "mac-app",
-        "keyFingerprint": "6b6c 0e18 1773 68cf"
+        "keyFingerprint": "4baa 3fa1 94c9 78e2"
       }
     },
     {

@@ -12,9 +12,9 @@
   "os": "linux",
   "routeTaken": "signer",
   "custodyReported": "server-signer",
-  "domain": "rh-fresh-30fn2.z.viz",
-  "publicKey": "2ac94983f5094c1cea697e799894e2a8c9910ec6e7bdc17897310b53afb30a48",
-  "keyFingerprint": "9692 0e24 ffe7 b912",
+  "domain": "rh-fresh-3io8p.z.viz",
+  "publicKey": "db50c161a4a6f385af3c2b82d7a57a372dd9b91f02d5bef0c0f8174557bec0cd",
+  "keyFingerprint": "a3ea 0776 ef60 5f0e",
   "signerOperations": [
     "make",
     "binding",
@@ -22,7 +22,7 @@
     "adopt"
   ],
   "freshStart": {
-    "leakedDomain": "rh-leaked-4ac1q.z.viz",
+    "leakedDomain": "rh-leaked-7yhn3.z.viz",
     "newKeyDiffers": true,
     "oldKeyRejectedForNewName": true
   },
@@ -34,7 +34,7 @@
       "detail": {
         "route": "signer",
         "custodyReported": "server-signer",
-        "keyFingerprint": "9692 0e24 ffe7 b912"
+        "keyFingerprint": "a3ea 0776 ef60 5f0e"
       }
     },
     {

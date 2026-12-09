@@ -12,9 +12,9 @@
   "os": "linux",
   "routeTaken": "signer",
   "custodyReported": "server-signer",
-  "domain": "rh-server-ycka7.z.viz",
-  "publicKey": "4410167f835d782dc834401f723ed03cdaef4077044a07255fc6447abff7dbb3",
-  "keyFingerprint": "78a9 bffe 82e1 900d",
+  "domain": "rh-server-e7b8o.z.viz",
+  "publicKey": "95bb4d90d6ad60743a614c58b8d0061f6f5d8ff7cad6a3ea6640f384d9bcfa62",
+  "keyFingerprint": "0bc1 2ce0 90b2 9b03",
   "signerOperations": [
     "make",
     "binding",
@@ -29,7 +29,7 @@
       "detail": {
         "route": "signer",
         "custodyReported": "server-signer",
-        "keyFingerprint": "78a9 bffe 82e1 900d"
+        "keyFingerprint": "0bc1 2ce0 90b2 9b03"
       }
     },
     {

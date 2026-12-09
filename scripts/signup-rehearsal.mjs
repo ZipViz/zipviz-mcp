@@ -12,7 +12,7 @@
 //   node scripts/signup-rehearsal.mjs verify --input <transfer.json>
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createPublicKey, verify as verifySignature } from 'node:crypto';
+import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto';
 import { constants } from 'node:fs';
 import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -47,20 +47,24 @@ const ROUTES = [
     unproven: ['Retiring the leaked name on the registry is not part of this run.'] },
   { id: 'no-signer', status: 'scripted', title: 'No signer means no sign-up',
     unproven: [] },
-  { id: 'server-signer-real', status: 'pending', title: 'Server route with the real server signer',
-    reason: 'The real server signer is private until the security scan. It is rehearsed from the private repository against this same loopback fake registry, and that record stays private. This public run keeps the stand-in.' },
+  { id: 'server-signer-real', status: 'private', title: 'Server route with the real server signer', result: 'passed', privateRef: 'f56f19ba',
+    reason: 'Rehearsed privately: the real server signer is private until the security scan. Same steps against a loopback fake registry, with no network; the record stays private. This public run keeps the stand-in.' },
   { id: 'mac-native-core', status: 'pending', title: 'Mac route with the Buzz plugin and the native core',
     reason: 'Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports. Runs on a Mac in step 2.' },
   { id: 'server-band-langchain', status: 'pending', title: 'Server route with Band or LangChain',
     reason: 'Neither adapter is on main yet. Scripted when the first one lands.' },
   { id: 'os-store-windows', status: 'pending', title: 'OS password store on Windows',
     reason: 'Needs a Windows test machine agreed first.' },
-  { id: 'short-lived-key', status: 'pending', title: 'Hosted agent signs with a short-lived key until it ends',
-    reason: 'Step 2: needs the fake registry to serve the key-custody card and an owner signer that can approve a grant.' },
+  { id: 'short-lived-key', status: 'scripted', title: 'Hosted agent signs with a short-lived key until it ends',
+    unproven: ['The owner approved from the OS password store route. The Mac app and the server signer grant operations are not exercised here.',
+      'The short-lived key is kept on the agent side, so the agent can read it. That is the accepted weakness of this route.',
+      'Revoking a short-lived key.'] },
   { id: 'hand-over', status: 'pending', title: 'Key hand-over from a key file to a signer-made key',
-    reason: 'Step 2: the hand-over is not on public main yet.' },
-  { id: 'buzz-link', status: 'pending', title: 'Buzz Link: co-signed Nostr proof through the signer',
-    reason: 'Step 2: needs the fake registry to accept the link proof.' },
+    reason: 'The hand-over change is not merged yet, in either repository. Scripted when it lands.' },
+  { id: 'buzz-link', status: 'scripted', title: 'Buzz Link: co-signed Nostr proof through the signer',
+    unproven: ['The Buzz agent half: its BIP-340 signature is synthetic, and the fake registry does not check it.',
+      'The real Buzz host and the native Mac signer link operation: stand-ins ran the plugin-side flow.',
+      'Revoking a link.'] },
   { id: 'ans-link', status: 'pending', title: 'ANS link on a signer-made identity',
     reason: 'The ANS link is checked by the registry, which is not in this repository. The public contract vectors already refuse an ANS register or choose.' },
   { id: 'zipviz-join', status: 'pending', title: 'zipviz join from the command line',
@@ -107,11 +111,30 @@ async function boundedJSON(path) {
 }
 
 function validateTransfer(transfer) {
-  assert(exact(transfer, ['format', 'fixtureOnly', 'domain', 'publicKey', 'message', 'timestamp', 'signature', 'signing_version']));
+  assert(transfer && typeof transfer === 'object');
+  if (transfer.format === 'zipviz-signup-rehearsal-link-v1') {
+    assert(exact(transfer, ['format', 'fixtureOnly', 'domain', 'publicKey', 'statement', 'ed25519_sig', 'nostr_event']));
+    assert.equal(transfer.fixtureOnly, true);
+    assert.match(transfer.domain, /^rh-[a-z]{1,6}-[a-z0-9]{5}\.z\.viz$/);
+    assert.match(transfer.publicKey, /^[0-9a-f]{64}$/);
+    assert.equal(typeof transfer.statement, 'string');
+    assert(Buffer.byteLength(transfer.statement) <= 1024);
+    assert.match(transfer.ed25519_sig, /^[0-9a-f]{128}$/);
+    assert(exact(transfer.nostr_event, ['id', 'pubkey', 'created_at', 'kind', 'tags', 'content', 'sig']));
+    return;
+  }
+  const session = 'card' in transfer;
+  assert(exact(transfer, ['format', 'fixtureOnly', 'domain', 'publicKey', 'message', 'timestamp', 'signature', 'signing_version',
+    ...(session ? ['card'] : [])]));
   assert.equal(transfer.format, 'zipviz-signup-rehearsal-transfer-v1');
   assert.equal(transfer.fixtureOnly, true);
   assert.match(transfer.domain, /^rh-[a-z]{1,6}-[a-z0-9]{5}\.z\.viz$/);
   assert.match(transfer.publicKey, /^[0-9a-f]{64}$/);
+  if (session) {
+    assert(transfer.card && typeof transfer.card === 'object' && !Array.isArray(transfer.card));
+    assert.equal(transfer.card.domain, transfer.domain);
+    assert.notEqual(transfer.card.public_key, transfer.publicKey);
+  }
   assert.equal(typeof transfer.message, 'string');
   assert(Buffer.byteLength(transfer.message) <= 4096);
   assert.equal(new Date(transfer.timestamp).toISOString(), transfer.timestamp);
@@ -124,14 +147,39 @@ function validateTransfer(transfer) {
 async function verify(input, bundle) {
   const transfer = await boundedJSON(input);
   validateTransfer(transfer);
-  const { canonicalMessageV1 } = await import(pathToFileURL(bundle).href);
+  const { canonicalMessageV1, liveSessionKeys, nostrEventSerialization } = await import(pathToFileURL(bundle).href);
+  if (transfer.format === 'zipviz-signup-rehearsal-link-v1') return verifyLink(transfer, nostrEventSerialization);
   const key = createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(transfer.publicKey, 'hex')]), format: 'der', type: 'spki' });
   const check = message => verifySignature(null, Buffer.from(canonicalMessageV1({ from: transfer.domain, message, timestamp: transfer.timestamp })),
     key, Buffer.from(transfer.signature, 'base64'));
-  const verified = check(transfer.message);
+  // A short-lived key counts only if the card carries a live grant for it, signed by the owner key, for message-v1.
+  const granted = !transfer.card || liveSessionKeys(transfer.card, transfer.domain, Date.parse(transfer.timestamp))
+    .some(k => k.publicKey === transfer.publicKey && k.purposes.includes('message-v1'));
+  const verified = granted && check(transfer.message);
   const tamperedRejected = !check(transfer.message + '\nALTERED');
   assert(verified && tamperedRejected);
-  return { result: 'passed', domain: transfer.domain, verified, tamperedRejected, freshProcess: true, networkRequests: 0 };
+  return { result: 'passed', domain: transfer.domain, verified, tamperedRejected, freshProcess: true, networkRequests: 0,
+    checkedAgainst: transfer.card ? 'card grant' : 'public key' };
+}
+
+/** Buzz Link evidence: the .viz half against the name's key, and the agent half's event bound to the same statement. */
+function verifyLink(transfer, nostrEventSerialization) {
+  const key = createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(transfer.publicKey, 'hex')]), format: 'der', type: 'spki' });
+  const event = transfer.nostr_event;
+  const check = statement => {
+    const parts = statement.split(':');
+    return parts.length === 13 && parts.slice(0, 5).join(':') === 'zipviz:identity-link:v2:link:api.zipviz.ai' &&
+      parts[5] === transfer.domain && parts[6] === transfer.publicKey && parts[7] === event.pubkey &&
+      event.content === statement && createHash('sha256').update(nostrEventSerialization(event)).digest('hex') === event.id &&
+      verifySignature(null, Buffer.from(statement), key, Buffer.from(transfer.ed25519_sig, 'hex'));
+  };
+  const verified = check(transfer.statement);
+  const parts = transfer.statement.split(':');
+  parts[10] = String(Number(parts[10]) + 1); // a changed generation
+  const tamperedRejected = !check(parts.join(':'));
+  assert(verified && tamperedRejected);
+  return { result: 'passed', domain: transfer.domain, verified, tamperedRejected, freshProcess: true, networkRequests: 0,
+    checkedAgainst: 'both halves' };
 }
 
 /** Every encoding to search for: private key canaries, the owner's address, and any PEM private key. */
@@ -190,6 +238,7 @@ async function runRoute(route, out, bundle) {
       await writeFile(join(folder, 'verify.log'), `exit ${checked.code}\n${checked.stdout}${checked.stderr}`, { flag: 'wx', mode: 0o600 });
       verification = checked.code === 0 ? JSON.parse(checked.stdout) : { verified: false, tamperedRejected: false, freshProcess: true };
       steps.push({ step: 'verify', ok: verification.verified === true }, { step: 'tampered', ok: verification.tamperedRejected === true });
+      if ('ended' in result) steps.push({ step: 'ended', ok: result.ended === true });
       if (!steps.every(step => step.ok)) throw new Error(`Route ${route.id} did not verify.`);
     }
     const homeFiles = await filesUnder(home);
@@ -201,10 +250,13 @@ async function runRoute(route, out, bundle) {
       ...(result.signerOperations ? { signerOperations: result.signerOperations } : {}),
       ...(result.keyringOperations ? { keyringOperations: result.keyringOperations } : {}),
       ...(result.freshStart ? { freshStart: result.freshStart } : {}),
+      ...(result.keyKind ? { keyKind: result.keyKind, session: result.session } : {}),
+      ...(result.link ? { link: result.link } : {}),
       ...(result.refusal ? { refusal: result.refusal } : {}),
       registryRequests: result.registryRequests,
       ...(steps.length ? { steps } : {}),
-      ...(verification ? { verify: { verified: verification.verified, tamperedRejected: verification.tamperedRejected, freshProcess: true } } : {}),
+      ...(verification ? { verify: { verified: verification.verified, tamperedRejected: verification.tamperedRejected, freshProcess: true,
+        ...(verification.checkedAgainst && verification.checkedAgainst !== 'public key' ? { checkedAgainst: verification.checkedAgainst } : {}) } } : {}),
       keyFilesUnderZipvizKeys: homeFiles.filter(file => file.startsWith(join(home, '.zipviz', 'keys'))).length,
       filesWritten: homeFiles.length,
       unproven: [...route.unproven, ...UNPROVEN],
@@ -220,6 +272,10 @@ async function dryRun(out, only, bundle) {
   const routes = [];
   const canaries = [];
   for (const route of ROUTES) {
+    if (route.status === 'private') {
+      routes.push({ route: route.id, title: route.title, status: 'private', result: route.result, privateRef: route.privateRef, reason: route.reason });
+      continue;
+    }
     if (route.status !== 'scripted' || (only && route.id !== only)) {
       routes.push({ route: route.id, title: route.title, status: 'not-run', reason: route.reason ?? 'Not selected for this run.' });
       continue;
@@ -229,7 +285,9 @@ async function dryRun(out, only, bundle) {
     routes.push({ route: route.id, title: route.title, status: 'passed', custodyReported: record.custodyReported ?? null });
   }
   // The search must be able to fail: prove it trips on a planted key and address first.
-  const selfTest = canaries.length ? scanText(`log ${canaries[0]} ${OWNER_EMAIL}`, canaries) : { privateKeyMatches: 0, ownerEmailMatches: 0 };
+  // A run with no keys (no-signer alone) plants a PEM private key marker instead.
+  const planted = canaries[0] ?? '-----BEGIN PRIVATE KEY-----';
+  const selfTest = scanText(`log ${planted} ${OWNER_EMAIL}`, canaries);
   const selfTestTripped = selfTest.privateKeyMatches > 0 && selfTest.ownerEmailMatches > 0;
   const files = await filesUnder(out);
   const totals = { privateKeyMatches: 0, ownerEmailMatches: 0 };
@@ -254,7 +312,8 @@ async function dryRun(out, only, bundle) {
 
 async function main() {
   const { command, options } = argumentsFor(process.argv.slice(2));
-  if (command === 'list') return { routes: ROUTES.map(({ id, status, title, reason }) => ({ id, status, title, ...(reason ? { reason } : {}) })) };
+  if (command === 'list') return { routes: ROUTES.map(({ id, status, title, reason, result, privateRef }) =>
+    ({ id, status, title, ...(result ? { result, privateRef } : {}), ...(reason ? { reason } : {}) })) };
   const scratch = await mkdtemp(join(tmpdir(), 'zipviz-signup-rehearsal-'));
   try {
     const bundle = await harness(scratch);
