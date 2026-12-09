@@ -124,6 +124,12 @@ export function parseStartHint(text: string): HintResult {
 }
 
 /** A signer-label is opaque, random and written only by the signer. */
+/** True when the contract lets this platform take this action (ANS is link only). */
+export function platformAllows(platform: unknown, action: SignUpAction): boolean {
+  if (typeof platform !== "string" || !Object.hasOwn(meta.platforms, platform)) return false;
+  return (meta.platforms[platform as SignUpPlatform].actions as readonly string[]).includes(action);
+}
+
 export function isSignerLabel(value: unknown): value is string {
   return full(meta.refKinds["signer-label"].pattern, value);
 }

@@ -97,9 +97,19 @@ describe("client tool surface", () => {
     expect([...core].some((file) => /one-sign-up/.test(file))).toBe(false);
   });
 
+  it("publishes the OS password store entry and keeps it out of the portable core (ELU-1259)", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(pkg.exports["./os-store"]).toEqual({ types: "./dist/os-store.d.ts", import: "./dist/os-store.js" });
+    const core = importClosure(join(SRC, "core/index.ts"));
+    expect([...core].some((file) => /os-store/.test(file))).toBe(false);
+    const stdio = importClosure(join(SRC, "stdio.ts"));
+    expect([...stdio].some((file) => /os-store/.test(file))).toBe(false);
+  });
+
   it("ships only code published entries reach, with no persistence or file writes outside the join key store", () => {
     const closure = new Set([...importClosure(join(SRC, "stdio.ts")), ...importClosure(join(SRC, "core/index.ts")),
-      ...importClosure(join(SRC, "key-custody.ts")), ...importClosure(join(SRC, "core/one-sign-up.ts"))]);
+      ...importClosure(join(SRC, "key-custody.ts")), ...importClosure(join(SRC, "core/one-sign-up.ts")),
+      ...importClosure(join(SRC, "os-store.ts"))]);
     for (const file of closure) {
       expect(statSync(file).isFile(), relative(ROOT, file)).toBe(true);
       if (WRITE_ALLOWED.has(relative(ROOT, file))) continue;

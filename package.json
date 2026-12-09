@@ -85,6 +85,10 @@
     "./key-custody": {
       "types": "./dist/key-custody.d.ts",
       "import": "./dist/key-custody.js"
+    },
+    "./os-store": {
+      "types": "./dist/os-store.d.ts",
+      "import": "./dist/os-store.js"
     }
   }
 }
