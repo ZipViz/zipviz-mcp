@@ -8,6 +8,8 @@ import { registerSignMessage } from "./tools/sign_message.js";
 import { registerJoinTools } from "./tools/join.js";
 import { joinClientFor, type SignUpRouteOptions } from "./lib/signup-route.js";
 import { signingRouteFor } from "./signer/local-signer.js";
+import { registerSessionKeyTools } from "./tools/session_key.js";
+import type { SessionKeyAgentOptions } from "./lib/session-key-agent.js";
 
 /**
  * The client tool surface: lookup, status, send, verify, explain_verification,
@@ -22,6 +24,11 @@ export function createClientServer(opts?: {
    * route is off unless ZIPVIZ_LOCAL_SIGNER_ROUTE=1. Tests pass fakes here.
    */
   signUp?: SignUpRouteOptions;
+  /**
+   * Short-lived key tools. Registered only when
+   * ZIPVIZ_SESSION_KEYS=1; off, the tool list is unchanged. Tests pass fakes here.
+   */
+  sessionKeys?: SessionKeyAgentOptions;
 }): McpServer {
   const server = new McpServer({
     name: "zipviz-mcp",
@@ -40,6 +47,7 @@ export function createClientServer(opts?: {
   registerExplainVerification(server);
   registerSignMessage(server, signing);
   registerJoinTools(server, joinClientFor(signUp));
+  registerSessionKeyTools(server, opts?.sessionKeys);
 
   return server;
 }
