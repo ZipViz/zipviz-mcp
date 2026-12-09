@@ -89,11 +89,47 @@ exit.
 | `mac-native-core` | pending | Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports, with the Buzz plugin |
 | `server-band-langchain` | pending | Server route with Band or LangChain, whichever adapter reaches main first |
 | `os-store-windows` | pending | Needs a Windows test machine agreed first |
-| `short-lived-key` | pending | Hosted agent signs with a short-lived key until it ends, then is refused. Needs the fake registry to serve the key-custody card and an owner signer that approves the grant |
-| `hand-over` | pending | Key file signs a one-time hand-over to a signer-made key; name kept. Not on public main yet |
-| `buzz-link` | pending | Co-signed Nostr proof published through the signer, added to the same name |
+| `short-lived-key` | scripted | See below |
+| `hand-over` | pending | Key file signs a one-time hand-over to a signer-made key; name kept. The hand-over change is not merged yet, in either repository |
+| `buzz-link` | scripted | See below |
 | `ans-link` | pending | Checked by the registry, which is not in this repository. The public contract vectors already refuse an ANS `register` or `choose` |
 | `zipviz-join` | pending | `zipviz join` from the command line, in the zipviz-cli repository, against the same fake registry shape |
+
+### Short-lived key (`short-lived-key`)
+
+A hosted agent that can't hold a signer. The owner signs up through the OS password
+store route (the owner signer this package can run), then:
+
+- [ ] `request`: the agent asks for a one-day `message-v1` key with
+      `zipviz_session_key_request`. Only the public request leaves the agent.
+- [ ] `grant`: the owner reviews it (agent, uses) and approves with a typed yes,
+      through the closed grant operation. The fake registry checks the owner key's
+      signature, the key's proof of possession, the epoch and the age.
+- [ ] `sign`: `zipviz_session_key_sign` signs after checking the grant on the card.
+- [ ] `verify`: a fresh process checks the signature against a live grant on the
+      card snapshot (`checkedAgainst: "card grant"`), not just a public key.
+- [ ] `tampered`: a changed message fails.
+- [ ] `ended`: two days later, signing refuses with `E_SESSION_KEY_EXPIRED` and
+      status says `ended`.
+- [ ] `session.ownerKeyNeverOnAgent` is `true`: no file on the agent side holds the
+      owner key in any encoding. `session.agentKeyFiles` counts the short-lived key
+      the agent keeps (the accepted weakness), and the log search covers it.
+
+### Buzz Link (`buzz-link`)
+
+After a Mac-route sign-up, the real plugin-side flow (`runNostrLink`) adds a
+co-signed Nostr proof to the same name:
+
+- [ ] `challenge`: the plugin and then the signer each read the fixed statement
+      from the fake registry and check it.
+- [ ] `agent-half`: the Buzz stand-in signs the agent's half once.
+- [ ] `signer-half`: the signer stand-in signs the `.viz` half in its own process,
+      with an operation that only signs a link statement naming its own name and key.
+- [ ] `linked`: the fake registry checks both halves and the link is active,
+      generation 1, on the same key as the sign-up (`link.sameKeyAsSignUp`).
+- [ ] `verify`: a fresh process checks both halves from the stored evidence
+      (`checkedAgainst: "both halves"`).
+- [ ] `tampered`: the same evidence with a changed generation fails.
 
 ### The whole run (`summary.json`)
 
@@ -107,7 +143,7 @@ exit.
       as with `no-signer` alone).
 - [ ] `unproven` lists what this run cannot show (below).
 
-## Still unproven after step 1
+## Still unproven
 
 - The real Mac Keychain and Touch ID, and a signed, notarized, installed Mac app.
 - The real server signer in public: it stays private until the security scan and the
@@ -117,6 +153,11 @@ exit.
 - The live registry, real owner approval on zipviz.ai and real names. The registry
   was a loopback fake on this machine.
 - Two physical machines.
+- For the short-lived key: a grant approved from the Mac app or the server signer, and
+  revoking a key.
+- For Buzz Link: the agent half's BIP-340 signature (synthetic here, and the fake
+  registry does not check it), the real Buzz host, the native Mac signer's link
+  operation, and revoking a link.
 - The pending routes above.
 
 ## Recorded dry run

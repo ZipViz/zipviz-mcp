@@ -9,6 +9,7 @@
 //   binding {identity}                  -> {keyId, publicKey}
 //   sign    {identity, purpose, canonical} -> {signature}
 //   adopt   {signupId, domain, publicKey}  -> {}
+//   sign-link {identity, statement}     -> {signature (hex)}: a Buzz Link statement for this identity only
 // For the rehearsal's log search only, it reports the encodings of each new
 // private key on file descriptor 3, which the rehearsal holds in memory and never
 // writes anywhere.
@@ -50,6 +51,15 @@ function handle(request) {
       const entry = keys.get(request.identity);
       if (!entry || !PURPOSES.has(request.purpose) || typeof request.canonical !== 'string') throw new Error();
       return { signature: sign(null, Buffer.from(request.canonical, 'utf8'), entry.privateKey).toString('base64') };
+    }
+    case 'sign-link': {
+      // Buzz Link's .viz half: only a link statement naming this identity, its own key and the link audience.
+      const entry = keys.get(request.identity);
+      if (!entry || typeof request.statement !== 'string') throw new Error();
+      const parts = request.statement.split(':');
+      if (parts.length !== 13 || parts.slice(0, 3).join(':') !== 'zipviz:identity-link:v2' || parts[3] !== 'link' ||
+          parts[4] !== 'api.zipviz.ai' || parts[5] !== request.identity || parts[6] !== raw(entry.publicKey)) throw new Error();
+      return { signature: sign(null, Buffer.from(request.statement, 'utf8'), entry.privateKey).toString('hex') };
     }
     case 'adopt': {
       const entry = keys.get(request.signupId);

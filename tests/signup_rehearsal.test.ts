@@ -13,9 +13,9 @@ const exec = promisify(execFile);
 const script = "scripts/signup-rehearsal.mjs";
 const run = (...args: string[]) => exec(process.execPath, [script, ...args], { timeout: 120_000, maxBuffer: 1024 * 1024 });
 
-const RUNNABLE = ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start", "no-signer"];
+const RUNNABLE = ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start", "no-signer", "short-lived-key", "buzz-link"];
 const PRIVATE = ["server-signer-real"];
-const PENDING = ["mac-native-core", "server-band-langchain", "os-store-windows", "short-lived-key", "hand-over", "buzz-link", "ans-link", "zipviz-join"];
+const PENDING = ["mac-native-core", "server-band-langchain", "os-store-windows", "hand-over", "ans-link", "zipviz-join"];
 
 let scratch: string;
 let summary: any;
@@ -78,6 +78,35 @@ describe("sign-up rehearsal against the fake registry", () => {
     expect(await custody("os-store-linux")).toBe("os-store");
   });
 
+  it("a hosted agent signs with a short-lived key the owner granted, a fresh process verifies it from the card, and it ends", async () => {
+    const record = JSON.parse(await readFile(join(out(), "short-lived-key", "record.json"), "utf8"));
+    expect(record.steps.map((s: any) => s.step)).toEqual(
+      ["start", "make-key", "approve", "adopt", "request", "grant", "sign", "verify", "tampered", "ended"]);
+    expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
+    expect(record).toMatchObject({ custodyReported: "os-store", keyKind: "session" });
+    expect(record.session).toMatchObject({ uses: ["message-v1"], days: 1, ownerReviewed: true, endedCode: "E_SESSION_KEY_EXPIRED",
+      statusAfterEnd: "ended", ownerKeyNeverOnAgent: true });
+    expect(record.session.agentKeyFiles).toBeGreaterThan(0);
+    expect(record.verify).toMatchObject({ verified: true, tamperedRejected: true, freshProcess: true, checkedAgainst: "card grant" });
+    const transfer = JSON.parse(await readFile(join(out(), "short-lived-key", "transfer.json"), "utf8"));
+    const { stdout } = await run("verify", "--input", join(out(), "short-lived-key", "transfer.json"));
+    expect(JSON.parse(stdout)).toMatchObject({ result: "passed", verified: true, tamperedRejected: true });
+    // The owner key and the short-lived key are different keys.
+    expect(transfer.card.public_key).not.toBe(transfer.publicKey);
+  });
+
+  it("Buzz Link adds a co-signed Nostr proof to the signer-made name, and a fresh process checks both halves", async () => {
+    const record = JSON.parse(await readFile(join(out(), "buzz-link", "record.json"), "utf8"));
+    expect(record.steps.map((s: any) => s.step)).toEqual(
+      ["start", "make-key", "approve", "adopt", "challenge", "agent-half", "signer-half", "linked", "verify", "tampered"]);
+    expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
+    expect(record).toMatchObject({ custodyReported: "mac-app" });
+    expect(record.link).toMatchObject({ purpose: "link", generation: 1, status: "active", sameKeyAsSignUp: true });
+    expect(record.unproven.join("\n")).toMatch(/BIP-340/);
+    const { stdout } = await run("verify", "--input", join(out(), "buzz-link", "transfer.json"));
+    expect(JSON.parse(stdout)).toMatchObject({ result: "passed", verified: true, tamperedRejected: true });
+  });
+
   it("a fresh start for a leaked key gets a new key, and the old key's signature does not verify as the new name", async () => {
     const record = JSON.parse(await readFile(join(out(), "fresh-start", "record.json"), "utf8"));
     expect(record.freshStart).toMatchObject({ newKeyDiffers: true, oldKeyRejectedForNewName: true });
@@ -99,6 +128,8 @@ describe("sign-up rehearsal against the fake registry", () => {
   it("a search across every log finds no private key bytes and no owner email, and the search is proven to trip", async () => {
     expect(summary.leakScan).toMatchObject({ privateKeyMatches: 0, ownerEmailMatches: 0, selfTestTripped: true });
     expect(summary.leakScan.scannedFiles).toBeGreaterThanOrEqual(RUNNABLE.length * 2);
+    // The short-lived key on the agent's side is searched for too.
+    expect(summary.leakScan.keysSearched).toBeGreaterThanOrEqual(28);
     for (const file of await allFiles(out())) {
       const text = await readFile(file, "utf8");
       expect(text).not.toMatch(/PRIVATE KEY|@rehearsal\.example|secret-tool store/);
@@ -161,7 +192,7 @@ describe("sign-up rehearsal against the fake registry", () => {
   it("has no live mode: any registry, live or unknown option is refused, and output folders are never reused", async () => {
     await expect(run("dry-run", "--out", join(scratch, "x1"), "--live")).rejects.toMatchObject({ code: 1 });
     await expect(run("dry-run", "--out", join(scratch, "x2"), "--registry", "https://api.zipviz.ai")).rejects.toMatchObject({ code: 1 });
-    await expect(run("dry-run", "--out", join(scratch, "x3"), "--route", "short-lived-key")).rejects.toMatchObject({ code: 1 });
+    await expect(run("dry-run", "--out", join(scratch, "x3"), "--route", "hand-over")).rejects.toMatchObject({ code: 1 });
     await expect(run("dry-run", "--out", out())).rejects.toMatchObject({ code: 1 });
   });
 
