@@ -192,7 +192,7 @@ describe("sign-up rehearsal against the fake registry", () => {
   it("has no live mode: any registry, live or unknown option is refused, and output folders are never reused", async () => {
     await expect(run("dry-run", "--out", join(scratch, "x1"), "--live")).rejects.toMatchObject({ code: 1 });
     await expect(run("dry-run", "--out", join(scratch, "x2"), "--registry", "https://api.zipviz.ai")).rejects.toMatchObject({ code: 1 });
-    await expect(run("dry-run", "--out", join(scratch, "x3"), "--route", "short-lived-key")).rejects.toMatchObject({ code: 1 });
+    await expect(run("dry-run", "--out", join(scratch, "x3"), "--route", "hand-over")).rejects.toMatchObject({ code: 1 });
     await expect(run("dry-run", "--out", out())).rejects.toMatchObject({ code: 1 });
   });
 

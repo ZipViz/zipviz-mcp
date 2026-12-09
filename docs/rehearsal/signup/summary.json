@@ -9,8 +9,8 @@
   "node": "v24.22.1",
   "os": "linux",
   "leakScan": {
-    "scannedFiles": 18,
-    "keysSearched": 20,
+    "scannedFiles": 26,
+    "keysSearched": 32,
     "privateKeyMatches": 0,
     "ownerEmailMatches": 0,
     "selfTestTripped": true
@@ -75,20 +75,20 @@
     {
       "route": "short-lived-key",
       "title": "Hosted agent signs with a short-lived key until it ends",
-      "status": "not-run",
-      "reason": "Step 2: needs the fake registry to serve the key-custody card and an owner signer that can approve a grant."
+      "status": "passed",
+      "custodyReported": "os-store"
     },
     {
       "route": "hand-over",
       "title": "Key hand-over from a key file to a signer-made key",
       "status": "not-run",
-      "reason": "Step 2: the hand-over is not on public main yet."
+      "reason": "The hand-over change is not merged yet, in either repository. Scripted when it lands."
     },
     {
       "route": "buzz-link",
       "title": "Buzz Link: co-signed Nostr proof through the signer",
-      "status": "not-run",
-      "reason": "Step 2: needs the fake registry to accept the link proof."
+      "status": "passed",
+      "custodyReported": "mac-app"
     },
     {
       "route": "ans-link",
