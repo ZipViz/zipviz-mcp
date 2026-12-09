@@ -1,0 +1,114 @@
+{
+  "format": "zipviz-signup-rehearsal-summary-v1",
+  "fixtureOnly": true,
+  "result": "passed",
+  "registry": "loopback-fake",
+  "registryAddress": "127.0.0.1",
+  "names": "Synthetic rh-<base>-<random>.z.viz names on the loopback fake registry. Never registered.",
+  "physicalMachines": 1,
+  "node": "v24.22.1",
+  "os": "linux",
+  "leakScan": {
+    "scannedFiles": 26,
+    "keysSearched": 32,
+    "privateKeyMatches": 0,
+    "ownerEmailMatches": 0,
+    "selfTestTripped": true
+  },
+  "routes": [
+    {
+      "route": "server-signer-mcp",
+      "title": "Server route, plain MCP host",
+      "status": "passed",
+      "custodyReported": "server-signer"
+    },
+    {
+      "route": "mac-signer",
+      "title": "Mac route (reports mac-app), through the MCP tools",
+      "status": "passed",
+      "custodyReported": "mac-app"
+    },
+    {
+      "route": "os-store-linux",
+      "title": "OS password store on Linux, fake keyring",
+      "status": "passed",
+      "custodyReported": "os-store"
+    },
+    {
+      "route": "fresh-start",
+      "title": "Fresh start for a key that may have leaked",
+      "status": "passed",
+      "custodyReported": "server-signer"
+    },
+    {
+      "route": "no-signer",
+      "title": "No signer means no sign-up",
+      "status": "passed",
+      "custodyReported": null
+    },
+    {
+      "route": "server-signer-real",
+      "title": "Server route with the real server signer",
+      "status": "private",
+      "result": "passed",
+      "privateRef": "f56f19ba",
+      "reason": "Rehearsed privately: the real server signer is private until the security scan. Same steps against a loopback fake registry, with no network; the record stays private. This public run keeps the stand-in."
+    },
+    {
+      "route": "mac-native-core",
+      "title": "Mac route with the Buzz plugin and the native core",
+      "status": "not-run",
+      "reason": "Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports. Runs on a Mac in step 2."
+    },
+    {
+      "route": "server-band-langchain",
+      "title": "Server route with Band or LangChain",
+      "status": "not-run",
+      "reason": "Neither adapter is on main yet. Scripted when the first one lands."
+    },
+    {
+      "route": "os-store-windows",
+      "title": "OS password store on Windows",
+      "status": "not-run",
+      "reason": "Needs a Windows test machine agreed first."
+    },
+    {
+      "route": "short-lived-key",
+      "title": "Hosted agent signs with a short-lived key until it ends",
+      "status": "passed",
+      "custodyReported": "os-store"
+    },
+    {
+      "route": "hand-over",
+      "title": "Key hand-over from a key file to a signer-made key",
+      "status": "not-run",
+      "reason": "The hand-over change is not merged yet, in either repository. Scripted when it lands."
+    },
+    {
+      "route": "buzz-link",
+      "title": "Buzz Link: co-signed Nostr proof through the signer",
+      "status": "passed",
+      "custodyReported": "mac-app"
+    },
+    {
+      "route": "ans-link",
+      "title": "ANS link on a signer-made identity",
+      "status": "not-run",
+      "reason": "The ANS link is checked by the registry, which is not in this repository. The public contract vectors already refuse an ANS register or choose."
+    },
+    {
+      "route": "zipviz-join",
+      "title": "zipviz join from the command line",
+      "status": "not-run",
+      "reason": "Lives in the zipviz-cli repository; its run is scripted there against the same fake registry shape."
+    }
+  ],
+  "unproven": [
+    "The real Mac Keychain and Touch ID: the Mac app route used a stand-in in its own process.",
+    "A signed, notarized and installed Mac app.",
+    "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
+    "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a loopback fake on this machine.",
+    "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
+  ]
+}
