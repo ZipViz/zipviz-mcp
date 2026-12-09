@@ -6,8 +6,8 @@
 // Order of choice: a signer if one is installed, otherwise this route,
 // otherwise stop with a plain message. Never a key file.
 //
-// There is no import, migrate or export here, by decision (Zorro, ELU-1259,
-// 09/12/2026). The key is always made in place: a new key is generated in
+// There is no import, migrate or export here, by decision
+// (09/12/2026). The key is always made in place: a new key is generated in
 // this process and handed straight to the store on its standard input. It is
 // never written to a file, printed, or put in an argument or environment.
 import { generateKeyPairSync } from "node:crypto";

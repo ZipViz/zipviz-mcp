@@ -407,7 +407,7 @@ describe("ELU-1259 reported fields in the signed sign-up request", () => {
   });
 });
 
-describe("ELU-1259 G review fixes (CHANGES REQUIRED on d8e3ffa..1e3cac7)", () => {
+describe("input checks before the store is touched", () => {
   const { privateKey } = generateKeyPairSync("ed25519");
   const reported = { platform: "mcp", platform_ref: REF, custody_reported: "os-store" } as const;
   const PROTOTYPE_KINDS = ["toString", "constructor", "__proto__", "hasOwnProperty", "valueOf"];

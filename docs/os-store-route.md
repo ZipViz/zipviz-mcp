@@ -72,7 +72,7 @@ key is made before the registry gives a name. An existing entry is never replace
 
 ## Not here, by decision
 
-No import, migrate or export (Zorro, ELU-1259, 09/12/2026). The key is always
+No import, migrate or export (decided 09/12/2026). The key is always
 made in place. Existing key-file agents use the hand-over in ELU-1251 with the
 new key made in the store. A wiped store is recovered by a fresh sign-up, or by a
 hand-over from a key the owner still holds.
