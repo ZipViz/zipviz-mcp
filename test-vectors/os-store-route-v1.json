@@ -1,7 +1,7 @@
 {
   "version": 1,
   "test_only": true,
-  "description": "ELU-1259 OS password store route. Shared by the MCP tools (ELU-1248) and the command line (ELU-1249) so both choose the same route and stop with the same code. Synthetic, public, test-only.",
+  "description": "OS password store route. Shared by the MCP tools and the command line so both choose the same route and stop with the same code. Synthetic, public, test-only.",
   "custody_reported": "os-store",
   "flag": "ZIPVIZ_OS_STORE_ROUTE",
   "enabled_platforms": ["linux", "win32"],

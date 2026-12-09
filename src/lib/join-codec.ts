@@ -11,9 +11,9 @@ export const JOIN_SIGNING_DOMAINS = { start: ownerProofFormats.prefixes.start, c
 export const JOIN_RUNTIMES = ["claude", "codex", "buzz", "openclaw", "hermes", "other"] as const;
 export type Runtime = typeof JOIN_RUNTIMES[number];
 /**
- * ELU-1244 AskFields: where the sign-up came from and where the signer says
+ * The one sign-up contract's AskFields: where the sign-up came from and where the signer says
  * the key is held. Reported, never proven. When present they are bound into
- * the proof through bound_digest, the same rule as the registry (ELU-1245).
+ * the proof through bound_digest, the same rule as the registry.
  */
 export interface ReportedFields {
   platform: SignUpPlatform;

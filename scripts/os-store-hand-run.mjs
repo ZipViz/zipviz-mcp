@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ELU-1259 hand-run: the OS password store route on a real Linux keyring or a
+// Hand-run: the OS password store route on a real Linux keyring or a
 // real Windows Credential Manager, against an in-process fake registry. Test
 // identity only (fixture.example.viz). Nothing is sent over the network.
 //

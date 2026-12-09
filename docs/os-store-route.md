@@ -1,7 +1,7 @@
-# OS password store route (ELU-1259)
+# OS password store route
 
 Status: built and switched off. It is offered only when `ZIPVIZ_OS_STORE_ROUTE=1`.
-The MCP tools (ELU-1248) and the command line (ELU-1249) wire it in; this package
+The MCP tools and the command line wire it in; this package
 adds no MCP tool for it. Entry: `zipviz-mcp/os-store`. Shared vectors:
 [`test-vectors/os-store-route-v1.json`](../test-vectors/os-store-route-v1.json).
 
@@ -9,9 +9,8 @@ adds no MCP tool for it. Entry: `zipviz-mcp/os-store`. Shared vectors:
 
 An owner on Windows, or on Linux without admin rights, with no ZipViz signer
 installed. The key is made straight into the OS password store, and the sign-up
-reports custody `os-store`, so the card shows "OS password store (reported)"
-(ELU-1244, ELU-1245). Allowed at launch by Stu's decision 3 on ELU-1238
-(09/12/2026): the owner is responsible for their own machine.
+reports custody `os-store`, so the card shows "OS password store (reported)".
+Allowed at launch by decision (09/12/2026): the owner is responsible for their own machine.
 
 ## What it does and does not protect
 
@@ -25,10 +24,10 @@ reports custody `os-store`, so the card shows "OS password store (reported)"
 
 1. A signer is installed: use it. This route is not offered.
 2. The route is switched off: stop (`E_ROUTE_OFF`).
-3. macOS: stop (`E_ROUTE_MAC_APP`). Macs wait for the Mac app (ELU-1257).
+3. macOS: stop (`E_ROUTE_MAC_APP`). Macs wait for the Mac app.
 4. Not Linux or Windows: stop (`E_ROUTE_PLATFORM`).
 5. No store: stop. Linux with no keyring running (most servers) gives
-   `E_ROUTE_NO_KEYRING` and points to the server signer (ELU-1246); Windows gives
+   `E_ROUTE_NO_KEYRING` and points to the server signer; Windows gives
    `E_ROUTE_NO_STORE`.
 6. Otherwise: this route.
 
@@ -73,13 +72,13 @@ key is made before the registry gives a name. An existing entry is never replace
 ## Not here, by decision
 
 No import, migrate or export (decided 09/12/2026). The key is always
-made in place. Existing key-file agents use the hand-over in ELU-1251 with the
+made in place. Existing key-file agents use the key hand-over with the
 new key made in the store. A wiped store is recovered by a fresh sign-up, or by a
 hand-over from a key the owner still holds.
 
 ## Warning text
 
-`OS_STORE_WARNING` is `[COPY NEEDED]` until Stu supplies the words. Do not switch
+`OS_STORE_WARNING` is `[COPY NEEDED]` until the approved words are supplied. Do not switch
 the route on for owners before that.
 
 ## Hand-run

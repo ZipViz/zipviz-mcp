@@ -97,7 +97,7 @@ describe("client tool surface", () => {
     expect([...core].some((file) => /one-sign-up/.test(file))).toBe(false);
   });
 
-  it("publishes the OS password store entry and keeps it out of the portable core (ELU-1259)", () => {
+  it("publishes the OS password store entry and keeps it out of the portable core", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
     expect(pkg.exports["./os-store"]).toEqual({ types: "./dist/os-store.d.ts", import: "./dist/os-store.js" });
     const core = importClosure(join(SRC, "core/index.ts"));

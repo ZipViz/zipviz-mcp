@@ -1,4 +1,4 @@
-// ELU-1259: the OS password store route for Windows and Linux without admin.
+// The OS password store route for Windows and Linux without admin.
 // Fake stores only: no real keyring, Credential Manager or registry is touched.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -150,7 +150,7 @@ async function signUpOn(platform: "linux" | "win32") {
   return { fake, registry, shown, result, envBefore };
 }
 
-describe("ELU-1259 shared route vectors", () => {
+describe("shared route vectors", () => {
   it("are synthetic and test-only", () => {
     expect(vectors.test_only).toBe(true);
     expect(vectors.custody_reported).toBe("os-store");
@@ -187,7 +187,7 @@ describe("ELU-1259 shared route vectors", () => {
   });
 });
 
-describe("ELU-1259 switched off by default", () => {
+describe("switched off by default", () => {
   it("is off unless the flag is exactly 1", () => {
     expect(osStoreRouteEnabled({})).toBe(false);
     expect(osStoreRouteEnabled({ [OS_STORE_ROUTE_FLAG]: "0" })).toBe(false);
@@ -196,7 +196,7 @@ describe("ELU-1259 switched off by default", () => {
   });
 });
 
-describe("ELU-1259 store probe", () => {
+describe("store probe", () => {
   it("finds a Linux keyring only with secret-tool and a session bus", () => {
     const has = (path: string) => path === LINUX_SECRET_TOOL;
     expect(probeOsStore("linux", { DBUS_SESSION_BUS_ADDRESS: "unix:path=/fake" }, has)).toBe(true);
@@ -214,7 +214,7 @@ describe("ELU-1259 store probe", () => {
   });
 });
 
-describe.each(["linux", "win32"] as const)("ELU-1259 sign-up with no signer on %s", platform => {
+describe.each(["linux", "win32"] as const)("sign-up with no signer on %s", platform => {
   it("is live against the fake registry, and the private key is nowhere but the store's standard input", async () => {
     const { fake, registry, shown, result, envBefore } = await signUpOn(platform);
     const adopt = await osStoreAdopt(storeFor(platform, fake), SIGNUP_ID, registry.approve(SIGNUP_ID));
@@ -313,7 +313,7 @@ describe.each(["linux", "win32"] as const)("ELU-1259 sign-up with no signer on %
   });
 });
 
-describe("ELU-1259 store tool calls", () => {
+describe("store tool calls", () => {
   it("calls secret-tool by absolute path, with a minimal environment", async () => {
     const { fake } = await signUpOn("linux");
     for (const call of fake.calls) {
@@ -351,7 +351,7 @@ describe("ELU-1259 store tool calls", () => {
   });
 });
 
-describe("ELU-1259 no import, migrate or export", () => {
+describe("no import, migrate or export", () => {
   const banned = new RegExp(vectors.forbidden_commands.join("|"), "i");
 
   it("the route entry exports none", () => {
@@ -377,7 +377,7 @@ describe("ELU-1259 no import, migrate or export", () => {
   });
 });
 
-describe("ELU-1259 reported fields in the signed sign-up request", () => {
+describe("reported fields in the signed sign-up request", () => {
   const { privateKey } = generateKeyPairSync("ed25519");
   const reported = { platform: "mcp", platform_ref: REF, custody_reported: "os-store" } as const;
 

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, sign, type KeyObject } from "node:crypto";
 
-// ELU-1259: the owner's signing key in the OS password store, for Windows and
+// The owner's signing key in the OS password store, for Windows and
 // for Linux without admin rights. Switched off by default (see ../os-store.ts).
 //
 // - Linux: the Secret Service (a desktop keyring) through /usr/bin/secret-tool.
@@ -10,7 +10,7 @@ import { createPrivateKey, createPublicKey, sign, type KeyObject } from "node:cr
 //   has no built-in command that reads a stored secret back: cmdkey only lists,
 //   adds and deletes. So the read goes through the Win32 API, with no new
 //   dependency and no native code of ours.
-// - macOS: not switched on. Macs wait for the Mac app (ELU-1257). A keychain
+// - macOS: not switched on. Macs wait for the Mac app. A keychain
 //   driver can be added to DRIVERS and OS_STORE_PLATFORMS later.
 //
 // Every tool is run by absolute path, with a fixed minimal environment and no

@@ -1,7 +1,7 @@
-// Node entry for the OS password store sign-up route (ELU-1259): Windows, and
+// Node entry for the OS password store sign-up route: Windows, and
 // Linux without admin rights, when no ZipViz signer is installed. Switched off
-// by default. It adds no MCP tool; the MCP tools (ELU-1248) and the command
-// line (ELU-1249) wire it in. Shared vectors: test-vectors/os-store-route-v1.json.
+// by default. It adds no MCP tool; the MCP tools and the command
+// line wire it in. Shared vectors: test-vectors/os-store-route-v1.json.
 //
 // Order of choice: a signer if one is installed, otherwise this route,
 // otherwise stop with a plain message. Never a key file.
@@ -28,14 +28,14 @@ export const OS_STORE_ROUTE_FLAG = "ZIPVIZ_OS_STORE_ROUTE";
 
 /**
  * The warning shown to the owner once, before the key is made.
- * [COPY NEEDED]: Stu's words, pending on ELU-1259. Do not switch the route on
+ * [COPY NEEDED]: the approved words are pending. Do not switch the route on
  * for owners until this placeholder is replaced with the approved text.
  */
 export const OS_STORE_WARNING = "[COPY NEEDED]";
 
 export type RouteStopCode = "E_ROUTE_OFF" | "E_ROUTE_MAC_APP" | "E_ROUTE_PLATFORM" | "E_ROUTE_NO_KEYRING" | "E_ROUTE_NO_STORE";
 
-/** Plain messages for each stop. Draft wording; Stu may change it. */
+/** Plain messages for each stop. Draft wording; it may change. */
 export const ROUTE_MESSAGES: Readonly<Record<RouteStopCode, string>> = Object.freeze({
   E_ROUTE_OFF: "No ZipViz signer is installed, and signing up with the OS password store is switched off. Nothing was saved.",
   E_ROUTE_MAC_APP: "On a Mac, sign up with the ZipViz Mac app. Nothing was saved.",
