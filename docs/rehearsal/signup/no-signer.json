@@ -1,0 +1,25 @@
+{
+  "format": "zipviz-signup-rehearsal-v1",
+  "fixtureOnly": true,
+  "route": "no-signer",
+  "title": "No signer means no sign-up",
+  "result": "passed",
+  "registry": "fake-in-process",
+  "physicalMachines": 1,
+  "node": "v24.22.1",
+  "os": "linux",
+  "refusal": {
+    "code": "E_ROUTE_NO_KEYRING"
+  },
+  "registryRequests": 0,
+  "keyFilesUnderZipvizKeys": 0,
+  "filesWritten": 0,
+  "unproven": [
+    "The real Mac Keychain and Touch ID: the Mac app route used a stand-in in its own process.",
+    "A signed, notarized and installed Mac app.",
+    "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
+    "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a fake inside the rehearsal.",
+    "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
+  ]
+}

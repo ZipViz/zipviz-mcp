@@ -1,0 +1,80 @@
+{
+  "format": "zipviz-signup-rehearsal-v1",
+  "fixtureOnly": true,
+  "route": "server-signer-mcp",
+  "title": "Server route, plain MCP host",
+  "result": "passed",
+  "registry": "fake-in-process",
+  "physicalMachines": 1,
+  "node": "v24.22.1",
+  "os": "linux",
+  "routeTaken": "signer",
+  "custodyReported": "server-signer",
+  "domain": "rh-server.z.viz",
+  "publicKey": "141dbdc320f192bd7a4eb9431ff96ea3917457a2ef52dba53c14bda457b1255c",
+  "keyFingerprint": "0010 fb41 6f3e a369",
+  "signerOperations": [
+    "make",
+    "binding",
+    "sign",
+    "adopt"
+  ],
+  "registryRequests": 5,
+  "steps": [
+    {
+      "step": "start",
+      "ok": true,
+      "detail": {
+        "route": "signer",
+        "custodyReported": "server-signer",
+        "keyFingerprint": "0010 fb41 6f3e a369"
+      }
+    },
+    {
+      "step": "make-key",
+      "ok": true
+    },
+    {
+      "step": "approve",
+      "ok": true,
+      "detail": {
+        "approvedBy": "fake owner on the fake registry"
+      }
+    },
+    {
+      "step": "adopt",
+      "ok": true
+    },
+    {
+      "step": "sign",
+      "ok": true,
+      "detail": {
+        "signingVersion": 1
+      }
+    },
+    {
+      "step": "verify",
+      "ok": true
+    },
+    {
+      "step": "tampered",
+      "ok": true
+    }
+  ],
+  "verify": {
+    "verified": true,
+    "tamperedRejected": true,
+    "freshProcess": true
+  },
+  "keyFilesUnderZipvizKeys": 0,
+  "filesWritten": 0,
+  "unproven": [
+    "The real server signer process, its install and its admin-only key file.",
+    "The real Mac Keychain and Touch ID: the Mac app route used a stand-in in its own process.",
+    "A signed, notarized and installed Mac app.",
+    "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
+    "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a fake inside the rehearsal.",
+    "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
+  ]
+}

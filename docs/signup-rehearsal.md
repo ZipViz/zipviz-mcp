@@ -1,0 +1,118 @@
+# Sign-up rehearsal on test identities
+
+This rehearsal shows the one sign-up design working end to end before the security
+scan, on test identities, with a record anyone can read. Each route runs the same
+steps: **start, the signer makes the key, approve, adopt, sign, verify on the other
+machine, and a tampered message fails.**
+
+Step 1 (this runbook) runs every route the public package can run today against a
+**fake registry inside the rehearsal**. Nothing leaves the machine. There is no live
+mode and no option to name a registry.
+
+## Rules
+
+- Test identities and synthetic fixtures only. The join tools accept only the
+  registry's sign-up zone, so the fake registry gives synthetic `rh-*.z.viz` names.
+  They are never registered anywhere.
+- The owner address is the synthetic `owner@rehearsal.example`. It goes into the
+  signed start request only, and the log search proves it never reaches a record or
+  a log.
+- **A run against the live registry, or any new test-name registration, needs the
+  CTO's explicit OK on the ticket first.** It would be a separate change: this
+  script has no way to reach a real registry.
+- No deploys, flags, real keys or secrets. The route switches are passed to the
+  tools directly inside the rehearsal; the environment switches stay off.
+
+## Run it
+
+```sh
+npm ci --ignore-scripts
+node scripts/signup-rehearsal.mjs list
+node scripts/signup-rehearsal.mjs dry-run --out /tmp/zipviz-signup-rehearsal
+node scripts/signup-rehearsal.mjs verify --input /tmp/zipviz-signup-rehearsal/server-signer-mcp/transfer.json
+```
+
+`dry-run` takes a new folder and refuses one that exists, to keep earlier evidence.
+`--route <id>` runs one scripted route. Each route runs in its own process with
+`HOME` set to a fresh, empty folder, which is deleted afterwards.
+
+What a run writes, per route: `record.json` (public data only), `run.log`, and for
+signing routes `transfer.json` (the public half: name, public key from the fake
+registry's card, message, timestamp, signature) and `verify.log`. Plus `summary.json`
+for the whole run.
+
+## How each route is built
+
+| Part | What runs | What stands in |
+| -- | -- | -- |
+| MCP tools | The real `zipviz_join_*` and `zipviz_sign_message` tools from `createClientServer` | |
+| Signer (Mac app, server signer) | | A stand-in in its own process (`scripts/rehearsal/signup-signer-double.mjs`). Keys live in its memory only and die with it |
+| OS password store | The real `OsStore` code | A fake Linux keyring in memory |
+| Registry | | A fake that checks each signed start, gives a name, and is told when the owner approves |
+| Other machine | A fresh Node process that reads only `transfer.json` | One physical machine |
+
+## Checklist
+
+Tick each line from the run's files. A line that fails stops the run with a nonzero
+exit.
+
+### Every signing route
+
+- [ ] `start`: the join tool returns an approval link, a code and a key fingerprint,
+      and reports the expected route and where the key is held.
+- [ ] `make-key`: the key the registry holds is the one the signer (or the store)
+      made. Nothing imported.
+- [ ] `approve`: the fake owner approves and status shows the name live.
+- [ ] `adopt`: adopt checks the registry and ties the name to that key.
+- [ ] `sign`: `zipviz_sign_message` signs through the signer or the store, and the
+      signature matches the card's key.
+- [ ] `verify`: a fresh process verifies `transfer.json` with public data only.
+- [ ] `tampered`: the same signature on a changed message fails.
+- [ ] `keyFilesUnderZipvizKeys` is 0.
+
+### Routes
+
+| Route | Status | Checks beyond the common list |
+| -- | -- | -- |
+| `server-signer-mcp` | scripted | Reports `server-signer`. Plain MCP host: the signer assigns a `signer-label` |
+| `mac-signer` | scripted | Reports `mac-app`, through the MCP tools. The native core is `mac-native-core` |
+| `os-store-linux` | scripted | Reports `os-store`. The only file written is the public name record under `~/.zipviz/os-store-names` |
+| `fresh-start` | scripted | A key that may have leaked: a new sign-up makes a new key, and the old key's signature does not verify as the new name |
+| `no-signer` | scripted | No signer and no store: refused with `E_ROUTE_*`, no request to the registry, no file written |
+| `mac-native-core` | pending | Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports, with the Buzz plugin |
+| `server-band-langchain` | pending | Server route with Band or LangChain, whichever adapter reaches main first |
+| `os-store-windows` | pending | Needs a Windows test machine agreed first |
+| `short-lived-key` | pending | Hosted agent signs with a short-lived key until it ends, then is refused. Needs the fake registry to serve the key-custody card and an owner signer that approves the grant |
+| `hand-over` | pending | Key file signs a one-time hand-over to a signer-made key; name kept. Not on public main yet |
+| `buzz-link` | pending | Co-signed Nostr proof published through the signer, added to the same name |
+| `ans-link` | pending | Checked by the registry, which is not in this repository. The public contract vectors already refuse an ANS `register` or `choose` |
+| `zipviz-join` | pending | `zipviz join` from the command line, in the zipviz-cli repository, against the same fake registry shape |
+
+### The whole run (`summary.json`)
+
+- [ ] `result` is `passed`.
+- [ ] `leakScan.privateKeyMatches` and `leakScan.ownerEmailMatches` are 0. The search
+      covers every file the run wrote. It looks for each private key the run made
+      (hex, base64, base64url, PKCS#8), every value the fake keyring stored, any
+      `PRIVATE KEY` block, and the owner address.
+- [ ] `leakScan.selfTestTripped` is `true`: the search is first shown to catch a
+      planted key and address.
+- [ ] `unproven` lists what this run cannot show (below).
+
+## Still unproven after step 1
+
+- The real Mac Keychain and Touch ID, and a signed, notarized, installed Mac app.
+- The real server signer: it stays private until the security scan and the patent
+  check, so the server route used a stand-in.
+- A real Linux desktop keyring and Windows Credential Manager.
+- The live registry, real owner approval on zipviz.ai and real names.
+- Two physical machines.
+- The pending routes above.
+
+## Recorded dry run
+
+[`rehearsal/signup/`](rehearsal/signup/) holds one recorded dry run per scripted
+route and the summary, from Linux with the fake registry. To refresh them, run
+`dry-run` into a new folder and copy each `<route>/record.json` to
+`docs/rehearsal/signup/<route>.json` and `summary.json` alongside. The tests check
+that these files hold public data only.

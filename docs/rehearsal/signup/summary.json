@@ -1,0 +1,104 @@
+{
+  "format": "zipviz-signup-rehearsal-summary-v1",
+  "fixtureOnly": true,
+  "result": "passed",
+  "registry": "fake-in-process",
+  "physicalMachines": 1,
+  "node": "v24.22.1",
+  "os": "linux",
+  "leakScan": {
+    "scannedFiles": 18,
+    "keysSearched": 17,
+    "privateKeyMatches": 0,
+    "ownerEmailMatches": 0,
+    "selfTestTripped": true
+  },
+  "routes": [
+    {
+      "route": "server-signer-mcp",
+      "title": "Server route, plain MCP host",
+      "status": "passed",
+      "custodyReported": "server-signer"
+    },
+    {
+      "route": "mac-signer",
+      "title": "Mac route (reports mac-app), through the MCP tools",
+      "status": "passed",
+      "custodyReported": "mac-app"
+    },
+    {
+      "route": "os-store-linux",
+      "title": "OS password store on Linux, fake keyring",
+      "status": "passed",
+      "custodyReported": "os-store"
+    },
+    {
+      "route": "fresh-start",
+      "title": "Fresh start for a key that may have leaked",
+      "status": "passed",
+      "custodyReported": "server-signer"
+    },
+    {
+      "route": "no-signer",
+      "title": "No signer means no sign-up",
+      "status": "passed",
+      "custodyReported": null
+    },
+    {
+      "route": "mac-native-core",
+      "title": "Mac route with the Buzz plugin and the native core",
+      "status": "not-run",
+      "reason": "Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports. Runs on a Mac in step 2."
+    },
+    {
+      "route": "server-band-langchain",
+      "title": "Server route with Band or LangChain",
+      "status": "not-run",
+      "reason": "Neither adapter is on main yet. Scripted when the first one lands."
+    },
+    {
+      "route": "os-store-windows",
+      "title": "OS password store on Windows",
+      "status": "not-run",
+      "reason": "Needs a Windows test machine agreed first."
+    },
+    {
+      "route": "short-lived-key",
+      "title": "Hosted agent signs with a short-lived key until it ends",
+      "status": "not-run",
+      "reason": "Step 2: needs the fake registry to serve the key-custody card and an owner signer that can approve a grant."
+    },
+    {
+      "route": "hand-over",
+      "title": "Key hand-over from a key file to a signer-made key",
+      "status": "not-run",
+      "reason": "Step 2: the hand-over is not on public main yet."
+    },
+    {
+      "route": "buzz-link",
+      "title": "Buzz Link: co-signed Nostr proof through the signer",
+      "status": "not-run",
+      "reason": "Step 2: needs the fake registry to accept the link proof."
+    },
+    {
+      "route": "ans-link",
+      "title": "ANS link on a signer-made identity",
+      "status": "not-run",
+      "reason": "The ANS link is checked by the registry, which is not in this repository. The public contract vectors already refuse an ANS register or choose."
+    },
+    {
+      "route": "zipviz-join",
+      "title": "zipviz join from the command line",
+      "status": "not-run",
+      "reason": "Lives in the zipviz-cli repository; its run is scripted there against the same fake registry shape."
+    }
+  ],
+  "unproven": [
+    "The real Mac Keychain and Touch ID: the Mac app route used a stand-in in its own process.",
+    "A signed, notarized and installed Mac app.",
+    "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
+    "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a fake inside the rehearsal.",
+    "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
+  ]
+}

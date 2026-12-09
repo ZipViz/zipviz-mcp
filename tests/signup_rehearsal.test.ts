@@ -65,7 +65,7 @@ describe("sign-up rehearsal against the fake registry", () => {
       expect(record.steps.map((s: any) => s.step)).toEqual(["start", "make-key", "approve", "adopt", "sign", "verify", "tampered"]);
       expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
       expect(record.verify).toMatchObject({ verified: true, tamperedRejected: true, freshProcess: true });
-      expect(record.domain).toMatch(/\.example\.viz$/);
+      expect(record.domain).toMatch(/^rh-[a-z0-9-]+\.z\.viz$/);
     }
     const custody = async (route: string) => JSON.parse(await readFile(join(out(), route, "record.json"), "utf8")).custodyReported;
     expect(await custody("server-signer-mcp")).toBe("server-signer");

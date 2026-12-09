@@ -1,0 +1,78 @@
+{
+  "format": "zipviz-signup-rehearsal-v1",
+  "fixtureOnly": true,
+  "route": "os-store-linux",
+  "title": "OS password store on Linux, fake keyring",
+  "result": "passed",
+  "registry": "fake-in-process",
+  "physicalMachines": 1,
+  "node": "v24.22.1",
+  "os": "linux",
+  "routeTaken": "os-store",
+  "custodyReported": "os-store",
+  "domain": "rh-store.z.viz",
+  "publicKey": "807dfa52744b046269c2f09ab8ac9946cbd96dd4b3f1e02dffa91d2dfb953a8f",
+  "keyFingerprint": "1b0b 64ba 5f40 8622",
+  "keyringOperations": [
+    "lookup",
+    "store"
+  ],
+  "registryRequests": 5,
+  "steps": [
+    {
+      "step": "start",
+      "ok": true,
+      "detail": {
+        "route": "os-store",
+        "custodyReported": "os-store",
+        "keyFingerprint": "1b0b 64ba 5f40 8622"
+      }
+    },
+    {
+      "step": "make-key",
+      "ok": true
+    },
+    {
+      "step": "approve",
+      "ok": true,
+      "detail": {
+        "approvedBy": "fake owner on the fake registry"
+      }
+    },
+    {
+      "step": "adopt",
+      "ok": true
+    },
+    {
+      "step": "sign",
+      "ok": true,
+      "detail": {
+        "signingVersion": 1
+      }
+    },
+    {
+      "step": "verify",
+      "ok": true
+    },
+    {
+      "step": "tampered",
+      "ok": true
+    }
+  ],
+  "verify": {
+    "verified": true,
+    "tamperedRejected": true,
+    "freshProcess": true
+  },
+  "keyFilesUnderZipvizKeys": 0,
+  "filesWritten": 1,
+  "unproven": [
+    "A real Linux desktop keyring.",
+    "The real Mac Keychain and Touch ID: the Mac app route used a stand-in in its own process.",
+    "A signed, notarized and installed Mac app.",
+    "The real server signer: it is private until the security scan and the patent check, so the server route used a stand-in.",
+    "A real Linux keyring and Windows Credential Manager: the OS password store route used a fake keyring.",
+    "The live registry, real owner approval on zipviz.ai and real names: the registry was a fake inside the rehearsal.",
+    "Two physical machines: \"verify on the other machine\" ran in a fresh local process."
+  ]
+}
