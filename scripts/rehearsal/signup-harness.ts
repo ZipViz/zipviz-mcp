@@ -35,7 +35,7 @@ import { canonicalMessageV1 } from "../../src/core/message-v1.js";
 import { LINUX_SECRET_TOOL, OsStore, OS_STORE_ROUTE_FLAG, type StoreCall, type ToolResult } from "../../src/os-store.js";
 import { SIGNER_ROUTE_FLAG, type LocalSigner, type SignerPurpose } from "../../src/signer/local-signer.js";
 import type { SignUpRouteOptions } from "../../src/lib/signup-route.js";
-import { assertLoopbackRegistry, syntheticName } from "./loopback-guard.js";
+import { assertLoopbackRegistry, loopbackTarget, syntheticName } from "./loopback-guard.js";
 
 export { canonicalMessageV1 };
 
@@ -109,8 +109,10 @@ function fakeRegistry() {
     resolve();
   }));
   const transport = async (path: string, method: "GET" | "POST", bytes?: string): Promise<JoinResponse> => {
-    const url = assertLoopbackRegistry(origin);
-    const response = await fetch(new URL(path, url), { method, ...(bytes === undefined ? {} : { body: bytes, headers: { "content-type": "application/json" } }) });
+    const target = loopbackTarget(assertLoopbackRegistry(origin), path);
+    // Never follow a redirect: a reply can't send the request anywhere else.
+    const response = await fetch(target, { method, redirect: "error",
+      ...(bytes === undefined ? {} : { body: bytes, headers: { "content-type": "application/json" } }) });
     return { status: response.status, body: await response.json() };
   };
   return {
@@ -177,7 +179,10 @@ function fakeKeyring() {
     }
     if (call.args[0] === "store") {
       entries.set(account, call.input);
-      reportCanary([call.input.trim()]);
+      // The stored value is the key's PKCS#8 form in base64. Search for the seed in every encoding too.
+      const stored = call.input.trim();
+      const seed = Buffer.from(stored, "base64").subarray(-32);
+      reportCanary([...new Set([stored, seed.toString("hex"), seed.toString("base64"), seed.toString("base64url")])]);
       return { status: 0, stdout: "", missing: false };
     }
     return { status: 2, stdout: "", missing: false };

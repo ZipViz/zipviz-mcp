@@ -16,6 +16,20 @@ export function assertLoopbackRegistry(value: string): URL {
   return url;
 }
 
+/**
+ * The URL for one request to the loopback registry. The path must be a plain
+ * absolute path, and the result must stay on the registry's own origin: no
+ * scheme-relative path, other host, port or scheme.
+ */
+export function loopbackTarget(origin: URL, path: string): URL {
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
+    throw new Error("Not the loopback fake registry.");
+  }
+  const target = new URL(path, origin);
+  if (target.origin !== origin.origin) throw new Error("Not the loopback fake registry.");
+  return target;
+}
+
 const SUFFIX_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /** A synthetic test name: the base plus a random five-character suffix. Never registered. */

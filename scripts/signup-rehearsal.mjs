@@ -47,8 +47,8 @@ const ROUTES = [
     unproven: ['Retiring the leaked name on the registry is not part of this run.'] },
   { id: 'no-signer', status: 'scripted', title: 'No signer means no sign-up',
     unproven: [] },
-  { id: 'server-signer-real', status: 'pending', title: 'Server route with the real server signer',
-    reason: 'The real server signer is private until the security scan. It is rehearsed from the private repository against this same loopback fake registry, and that record stays private. This public run keeps the stand-in.' },
+  { id: 'server-signer-real', status: 'private', title: 'Server route with the real server signer', result: 'passed', privateRef: 'f56f19ba',
+    reason: 'Rehearsed privately: the real server signer is private until the security scan. Same steps against a loopback fake registry, with no network; the record stays private. This public run keeps the stand-in.' },
   { id: 'mac-native-core', status: 'pending', title: 'Mac route with the Buzz plugin and the native core',
     reason: 'Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports. Runs on a Mac in step 2.' },
   { id: 'server-band-langchain', status: 'pending', title: 'Server route with Band or LangChain',
@@ -220,6 +220,10 @@ async function dryRun(out, only, bundle) {
   const routes = [];
   const canaries = [];
   for (const route of ROUTES) {
+    if (route.status === 'private') {
+      routes.push({ route: route.id, title: route.title, status: 'private', result: route.result, privateRef: route.privateRef, reason: route.reason });
+      continue;
+    }
     if (route.status !== 'scripted' || (only && route.id !== only)) {
       routes.push({ route: route.id, title: route.title, status: 'not-run', reason: route.reason ?? 'Not selected for this run.' });
       continue;
@@ -229,7 +233,9 @@ async function dryRun(out, only, bundle) {
     routes.push({ route: route.id, title: route.title, status: 'passed', custodyReported: record.custodyReported ?? null });
   }
   // The search must be able to fail: prove it trips on a planted key and address first.
-  const selfTest = canaries.length ? scanText(`log ${canaries[0]} ${OWNER_EMAIL}`, canaries) : { privateKeyMatches: 0, ownerEmailMatches: 0 };
+  // A run with no keys (no-signer alone) plants a PEM private key marker instead.
+  const planted = canaries[0] ?? '-----BEGIN PRIVATE KEY-----';
+  const selfTest = scanText(`log ${planted} ${OWNER_EMAIL}`, canaries);
   const selfTestTripped = selfTest.privateKeyMatches > 0 && selfTest.ownerEmailMatches > 0;
   const files = await filesUnder(out);
   const totals = { privateKeyMatches: 0, ownerEmailMatches: 0 };
@@ -254,7 +260,8 @@ async function dryRun(out, only, bundle) {
 
 async function main() {
   const { command, options } = argumentsFor(process.argv.slice(2));
-  if (command === 'list') return { routes: ROUTES.map(({ id, status, title, reason }) => ({ id, status, title, ...(reason ? { reason } : {}) })) };
+  if (command === 'list') return { routes: ROUTES.map(({ id, status, title, reason, result, privateRef }) =>
+    ({ id, status, title, ...(result ? { result, privateRef } : {}), ...(reason ? { reason } : {}) })) };
   const scratch = await mkdtemp(join(tmpdir(), 'zipviz-signup-rehearsal-'));
   try {
     const bundle = await harness(scratch);

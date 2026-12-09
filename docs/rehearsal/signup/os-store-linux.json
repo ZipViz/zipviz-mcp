@@ -12,9 +12,9 @@
   "os": "linux",
   "routeTaken": "os-store",
   "custodyReported": "os-store",
-  "domain": "rh-store-zqg1k.z.viz",
-  "publicKey": "96c413b4b01f16e79f25f09663dc542143279955822ef2175a3fb91c01236a5c",
-  "keyFingerprint": "293e 2f2e 159d a6d0",
+  "domain": "rh-store-gmahu.z.viz",
+  "publicKey": "6a7c7b86f354c584f2593f0547aa7151e635c9d12bcdb1c6e6e7eef7e7939c19",
+  "keyFingerprint": "5f98 858a 8e9a 31ef",
   "keyringOperations": [
     "lookup",
     "store"
@@ -27,7 +27,7 @@
       "detail": {
         "route": "os-store",
         "custodyReported": "os-store",
-        "keyFingerprint": "293e 2f2e 159d a6d0"
+        "keyFingerprint": "5f98 858a 8e9a 31ef"
       }
     },
     {

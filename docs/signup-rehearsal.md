@@ -18,7 +18,8 @@ registry.
   every record says so (`names`).
 - The run aborts unless the registry is the loopback fake: every request is checked
   first (plain `http`, `127.0.0.1` or `[::1]`, an explicit port, nothing else), and
-  the check runs before any tool is connected.
+  the check runs before any tool is connected. Each request must stay on that
+  origin (a plain absolute path only), and redirects are never followed.
 - The owner address is the synthetic `owner@rehearsal.example`. It goes into the
   signed start request only, and the log search proves it never reaches a record or
   a log.
@@ -84,7 +85,7 @@ exit.
 | `os-store-linux` | scripted | Reports `os-store`. The only file written is the public name record under `~/.zipviz/os-store-names` |
 | `fresh-start` | scripted | A key that may have leaked: a new sign-up makes a new key, and the old key's signature does not verify as the new name |
 | `no-signer` | scripted | No signer and no store: refused with `E_ROUTE_*`, no request to the registry, no file written |
-| `server-signer-real` | pending | The real server signer is private until the security scan. It is rehearsed from the private repository against this same loopback fake registry, and that record stays private. This public run keeps the stand-in |
+| `server-signer-real` | rehearsed privately: passed (private ref `f56f19ba`) | The real server signer is private until the security scan. Same steps against a loopback fake registry, in a container with no network; the record stays private. This public run keeps the stand-in |
 | `mac-native-core` | pending | Needs macOS with Swift: an unsigned local build of the native sign-up core with memory-only ports, with the Buzz plugin |
 | `server-band-langchain` | pending | Server route with Band or LangChain, whichever adapter reaches main first |
 | `os-store-windows` | pending | Needs a Windows test machine agreed first |
@@ -99,17 +100,19 @@ exit.
 - [ ] `result` is `passed`.
 - [ ] `leakScan.privateKeyMatches` and `leakScan.ownerEmailMatches` are 0. The search
       covers every file the run wrote. It looks for each private key the run made
-      (hex, base64, base64url, PKCS#8), every value the fake keyring stored, any
-      `PRIVATE KEY` block, and the owner address.
+      (hex, base64, base64url, PKCS#8), including each key the fake keyring stored,
+      any `PRIVATE KEY` block, and the owner address.
 - [ ] `leakScan.selfTestTripped` is `true`: the search is first shown to catch a
-      planted key and address.
+      planted key and address (a planted PEM marker when the run made no key,
+      as with `no-signer` alone).
 - [ ] `unproven` lists what this run cannot show (below).
 
 ## Still unproven after step 1
 
 - The real Mac Keychain and Touch ID, and a signed, notarized, installed Mac app.
-- The real server signer: it stays private until the security scan and the patent
-  check, so the server route used a stand-in.
+- The real server signer in public: it stays private until the security scan and the
+  patent check, so the public server route used a stand-in. It was rehearsed
+  privately (above).
 - A real Linux desktop keyring and Windows Credential Manager.
 - The live registry, real owner approval on zipviz.ai and real names. The registry
   was a loopback fake on this machine.
