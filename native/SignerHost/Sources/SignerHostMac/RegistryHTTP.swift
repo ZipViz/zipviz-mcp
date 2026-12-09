@@ -3,6 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 import SignerHostCore
+import SignerContracts
 
 public enum RegistryHTTPMethod: String { case get = "GET", post = "POST" }
 public struct RegistryHTTPResponse {
@@ -23,21 +24,33 @@ public enum RegistryHTTPPolicy {
         guard let range = value.range(of: pattern, options: .regularExpression) else { return false }
         return range == (value.startIndex..<value.endIndex)
     }
+    /// The registry's own name pattern for Nostr links (zipviz-api src/nostr/link-authority.js).
+    static let nostrDomain = "[a-z0-9][a-z0-9-]{0,19}\\.(?:[a-z0-9][a-z0-9-]{0,19}\\.)?viz"
+    public static func nostrLinkDomain(_ value: String) -> Bool { matches(value, "^" + nostrDomain + "$") }
     public static func request(path: String, method: RegistryHTTPMethod, body: Data?) throws -> URLRequest {
         let uuid = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
         let agent = "^/v1/agent/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\\.viz$"
+        // The Nostr link routes. The challenge is the only route with a
+        // query, and only exactly purpose=link or purpose=revoke.
+        let nostr = "^/v1/agent/" + nostrDomain + "/links/nostr"
+        let nostrChallenge = nostr + "/[0-9a-f]{64}/challenge\\?purpose=(?:link|revoke)$"
+        let nostrSubmit = matches(path, nostr + "$") || matches(path, nostr + "/[0-9a-f]{64}/revoke$")
         let allowed: Bool
         switch method {
         case .get:
             allowed = body == nil && (matches(path, agent) ||
-                matches(path, "^/v1/signup/" + uuid + "$"))
+                matches(path, "^/v1/signup/" + uuid + "$") || matches(path, nostrChallenge))
         case .post:
             allowed = ["/v1/check/challenge", "/v1/check/verify", "/v1/signup/start"].contains(path) ||
-                matches(path, "^/v1/signup/" + uuid + "/cancel$")
+                matches(path, "^/v1/signup/" + uuid + "/cancel$") || nostrSubmit
         }
-        guard allowed, path.utf8.count <= 512, (body?.count ?? 0) <= 4096,
+        let maxBody = method == .post && nostrSubmit ? NostrLinkContract.maxConsentBytes : 4096
+        let queryAllowed = method == .get && matches(path, nostrChallenge)
+        guard allowed, path.utf8.count <= 512, (body?.count ?? 0) <= maxBody,
               let url = URL(string: origin + path), url.scheme == "https", url.host == "api.zipviz.ai",
-              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { throw HostFailure.protocolViolation }
+              url.user == nil, url.password == nil, url.fragment == nil,
+              queryAllowed ? (url.query == "purpose=link" || url.query == "purpose=revoke") : url.query == nil
+        else { throw HostFailure.protocolViolation }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 10)
         request.httpMethod = method.rawValue
         request.httpBody = body
