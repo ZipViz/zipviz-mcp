@@ -6,7 +6,7 @@
 // signature against the signer's own public binding before using it.
 //
 // This file is an interface only. The real transports are not in the public
-// package yet: the server signer ships after the scan and Simon's patent check
+// package yet: the server signer ships after the scan and the patent check
 // (ELU-1261), and the Mac app's hand-off is switched on in the signed release
 // (ELU-1257). Until then discoverLocalSigner() finds none, and tests pass a fake.
 //

@@ -504,7 +504,7 @@ describe("ELU-1248 delta: an os-store name signs after adopt", () => {
   });
 });
 
-describe("ELU-1248 G review: key-file mode never reaches the live registry", () => {
+describe("key-file mode never reaches the live registry", () => {
   const keyFiles = { ...on, [KEY_FILE_MODE_FLAG]: KEY_FILE_TEST_ONLY };
   const live = ["api.zipviz.ai", "API.ZIPVIZ.AI", "api.zipviz.ai.", " api.zipviz.ai ", "https://api.zipviz.ai/", "Api.ZipViz.Ai.."];
   let fetched: string[];
@@ -562,7 +562,7 @@ describe("ELU-1248 G review: key-file mode never reaches the live registry", () 
   });
 });
 
-describe("ELU-1248 G review: os-store names work on Windows", () => {
+describe("os-store names work on Windows", () => {
   const storeOn = { ...on, [OS_STORE_ROUTE_FLAG]: "1" };
 
   /** Node on Windows has no process.getuid; run the flow the same way here. */

@@ -30,7 +30,7 @@ in this fixed order:
   sign-up started in another session can't be resumed with `zipviz_join_start`:
   `E_JOIN_RESUME` tells the user to start the sign-up again. That earlier attempt
   never becomes usable: it can only sign once the registry approves it and
-  `zipviz_join_adopt` checks it (Zorro, ELU-1248, 09/12/2026: acceptable while the
+  `zipviz_join_adopt` checks it (decided 09/12/2026: acceptable while the
   route is off).
 - After `zipviz_join_adopt` on the store route checks the registry, it records the
   name, the sign-up id and the public key (public data only) in
@@ -59,4 +59,4 @@ The package still serves stdio only, so the join tools stay unreachable over HTT
   `src/signer/local-signer.ts`.
 - **The README quickstart.** It still documents the published packages, which use
   `keygen`. It is rewritten without `keygen` when this route is switched on, so the
-  README never describes a route nobody can use yet (Zorro, ELU-1248, 09/12/2026).
+  README never describes a route nobody can use yet (decided 09/12/2026).
