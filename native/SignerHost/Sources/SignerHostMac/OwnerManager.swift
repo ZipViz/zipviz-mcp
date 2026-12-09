@@ -53,7 +53,10 @@ import SignerHostCore
     private let credentials: any CredentialProvider
     private let consent: MacOwnerConsent
     private let onClose: () -> Void
-    private let routing: OwnerManagerRouting
+    private var routing: OwnerManagerRouting
+    private var gate: SignUpStartGate
+    private var signUp: SignUpStartRoute?
+    private let notice = NSTextField(wrappingLabelWithString: "")
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 770),
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
     private let platform = NSTextField(string: "buzz")
@@ -74,22 +77,27 @@ import SignerHostCore
     private var task: Task<Void, Never>?
     private var buttons: [NSButton] = []
 
-    public init(coordinator: NativeOwnerCoordinator, credentials: any CredentialProvider, consent: MacOwnerConsent, route: OwnerAgentRoute? = nil, onClose: @escaping () -> Void) {
+    public init(coordinator: NativeOwnerCoordinator, credentials: any CredentialProvider, consent: MacOwnerConsent, route: OwnerAgentRoute? = nil,
+                signUp: SignUpStartRoute? = nil, onClose: @escaping () -> Void) {
         self.coordinator = coordinator; self.credentials = credentials; self.consent = consent; self.onClose = onClose
-        self.routing = OwnerManagerRouting(route: route)
+        self.routing = OwnerManagerRouting(route: signUp?.owner ?? route)
+        self.gate = SignUpStartGate(fixed: signUp == nil ? route : nil)
         super.init()
+        if let signUp { _ = gate.offer(signUp, busy: false, formTouched: false); self.signUp = signUp }
+        let fixedRoute = routing.route
         window.title = "ZipViz owner manager"; window.delegate = self; window.isReleasedWhenClosed = false
         runtime.addItems(withTitles: ["buzz", "codex", "claude", "openclaw", "hermes", "other"])
         credential.target = self; credential.action = #selector(chooseCredential(_:))
-        if let route {
+        if let route = fixedRoute {
             platform.stringValue = route.subject.platformId
             owner.stringValue = route.subject.platformOwnerRef
             agent.stringValue = route.subject.platformAgentRef
             for field in [platform, owner, agent] { field.isEditable = false; field.isSelectable = true }
         }
         let fields = NSStackView(); fields.orientation = .vertical; fields.alignment = .leading; fields.spacing = 9
+        fields.addArrangedSubview(notice)
         fields.addArrangedSubview(NSTextField(wrappingLabelWithString: "Use public identifiers of an agent that already exists. This manager does not create or replace agents, import private keys, or select a machine-wide identity."))
-        if let route {
+        if let route = fixedRoute {
             let guidance: String
             switch route.action {
             case "register": guidance = "Register for the selected existing agent. Initialize an empty store and create an additional credential only through their separate native consent steps, then explicitly choose that credential. Registration starts only when you review and authenticate it."
@@ -136,7 +144,35 @@ import SignerHostCore
             fields.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
             fields.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -18),
             scroll.widthAnchor.constraint(equalTo: fields.widthAnchor)])
+        if let signUp { applySignUp(signUp) }
         updateButtons()
+    }
+    /// ELU-1247: a start hint that arrives while this window is open. It can fill
+    /// an idle, untouched window once; it can never replace the agent on screen.
+    public func offer(_ route: SignUpStartRoute) {
+        let touched = [owner, agent, domain, signupName, email, introducedBy].contains { !$0.stringValue.isEmpty }
+        switch gate.offer(route, busy: task != nil, formTouched: touched) {
+        case .open:
+            signUp = route; routing = OwnerManagerRouting(route: route.owner)
+            applySignUp(route)
+            show()
+        case .focus:
+            window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        case .refuse:
+            notice.stringValue = "Another sign-up request arrived and was ignored. This window stays on the agent shown. Finish or close it first."
+            window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+    private func applySignUp(_ route: SignUpStartRoute) {
+        platform.stringValue = route.owner.subject.platformId
+        owner.stringValue = route.owner.subject.platformOwnerRef
+        agent.stringValue = route.owner.subject.platformAgentRef
+        for field in [platform, owner, agent] { field.isEditable = false; field.isSelectable = true }
+        signupName.stringValue = SignUpStartPresentation(route).registrationName
+        notice.stringValue = "Sign-up request for a \(route.platform) agent (\(route.action)). The agent is fixed for this window. "
+            + (route.agentRefAssigned ? "This signer gave it a new random label because the platform has none. " : "")
+            + "Nothing has been created or approved. Every step still needs your review and Touch ID or password, then approval on zipviz.ai. "
+            + "This sign-up reports the key as held in the Mac app."
     }
     public func show() {
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
@@ -193,7 +229,8 @@ import SignerHostCore
             let selected = try selectedCredential()
             if action == "register" {
                 let details = OwnerRegistrationDetails(name: signupName.stringValue, ownerEmail: email.stringValue,
-                    runtime: runtime.titleOfSelectedItem ?? "buzz", introducedBy: introducedBy.stringValue.isEmpty ? nil : introducedBy.stringValue)
+                    runtime: runtime.titleOfSelectedItem ?? "buzz", introducedBy: introducedBy.stringValue.isEmpty ? nil : introducedBy.stringValue,
+                    reported: signUp.flatMap { $0.owner.subject == subject ? $0.report : nil })
                 _ = try await coordinator.mutate(OwnerMutationRequest(operation: .register, subject: subject, proposed: nil,
                     expectedRevision: expected, registrationDetails: details, registrationCredential: selected))
                 return

@@ -8,6 +8,8 @@ import Darwin
 
 @MainActor private final class SignerApplication: NSObject, NSApplicationDelegate {
     private let mode: OwnerCommand
+    private let signUp: SignUpStartRoute?
+    private let signUpEnabled = SignUpStartSwitch.enabled(Bundle.main.infoDictionary)
     private let consent: MacOwnerConsent
     private let approval: AppKitRegistrationPresenter
     private let host: NativeSignerHost
@@ -16,8 +18,8 @@ import Darwin
     private var manager: OwnerManagerController?
     private var signals: [DispatchSourceSignal] = []
     private var stopping = false
-    init(mode: OwnerCommand) throws {
-        self.mode = mode
+    init(mode: OwnerCommand, signUp: SignUpStartRoute? = nil) throws {
+        self.mode = mode; self.signUp = signUp
         let runtime = MacRuntimeGuard()
         _ = try runtime.validate() // Before constructors or any Keychain operation.
         let store = MacProtectedStateStore(runtimeGuard: runtime)
@@ -44,9 +46,19 @@ import Darwin
         Darwin.signal(SIGPIPE, SIG_IGN)
         if mode == .manager || mode.agentRoute != nil {
             manager = OwnerManagerController(coordinator: coordinator, credentials: credentials, consent: consent, route: mode.agentRoute,
-                onClose: { [weak self] in Task { @MainActor in await self?.stop() } })
+                signUp: signUp, onClose: { [weak self] in Task { @MainActor in await self?.stop() } })
             manager?.show()
         } else { startStdio() }
+    }
+    /// ELU-1247: zipviz-signer://start?hint=... from the website. Ignored unless this
+    /// bundle switches sign-up start on and the owner manager is the open window.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard signUpEnabled, let manager, urls.count == 1,
+              let data = try? SignUpStartLink.hintBytes(url: urls[0]),
+              let route = try? SignUpStartRoute(hint: data, makeLabel: SignerLabel.make) else {
+            Self.diagnostic(HostFailure.protocolViolation.rawValue); return
+        }
+        manager.offer(route)
     }
     private func startStdio() {
         let host = host
@@ -97,10 +109,16 @@ private final class SerializedOutput: @unchecked Sendable {
                 try FileHandle.standardOutput.write(contentsOf: reply + Data([10]))
                 return
             }
+            var mode = command, signUp: SignUpStartRoute?
+            if case .signUpStart(let hint) = command {
+                // Switched off unless this bundle turns it on. Checked before AppKit or any Keychain work.
+                guard SignUpStartSwitch.enabled(Bundle.main.infoDictionary) else { throw HostFailure.protocolViolation }
+                signUp = try SignUpStartRoute(hint: hint, makeLabel: SignerLabel.make); mode = .manager
+            }
             let application = NSApplication.shared
-            let delegate = try SignerApplication(mode: command)
+            let delegate = try SignerApplication(mode: mode, signUp: signUp)
             application.delegate = delegate
-            application.setActivationPolicy(command == .manager || command.agentRoute != nil ? .regular : .accessory)
+            application.setActivationPolicy(mode == .manager || mode.agentRoute != nil ? .regular : .accessory)
             withExtendedLifetime(delegate) { application.run() }
             #else
             throw HostFailure.unavailable
