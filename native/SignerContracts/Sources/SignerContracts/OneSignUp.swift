@@ -133,3 +133,17 @@ public func adoptDecision(signer: Any, approval: Any) -> AdoptOutcome {
     guard let domain = shown["viz_domain"] as? String else { return .refuse(code: "E_ADOPT_INVALID") }
     return .adopt(vizDomain: domain)
 }
+
+/// Step 3. The three public AskFields a signer adds to its signed sign-up
+/// request (ELU-1245): exact keys, a listed platform, a ref whose value fits its
+/// kind's pattern, and a listed custody label. Reported, never proven.
+public func isValidAskFields(_ value: Any?) -> Bool {
+    guard let object = value as? [String: Any],
+          Set(object.keys) == Set(OneSignUp.required("AskFields")),
+          Set(object.keys) == Set(OneSignUp.properties("AskFields").keys),
+          let platform = object["platform"] as? String, OneSignUp.values("AskFields", "platform").contains(platform),
+          let custody = object["custody_reported"] as? String, OneSignUp.values("AskFields", "custody_reported").contains(custody),
+          let ref = object["platform_ref"] as? [String: Any], Set(ref.keys) == Set(["kind", "value"]),
+          let kind = ref["kind"] as? String, let rule = OneSignUp.refKinds[kind] else { return false }
+    return fullMatch(rule["pattern"] as! String, ref["value"])
+}

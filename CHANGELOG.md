@@ -13,6 +13,11 @@ All notable changes to this project are listed here.
   steps, the start hint, the platform list, where-the-key-is-held labels, and shared public
   test vectors that the Mac host library and the portable core both pass. `zipviz-mcp/one-sign-up`
   exports `parseStartHint`, `adoptDecision`, `isSignerLabel` and `isCustodyLabel`; the Buzz bundle is unchanged. Nothing is live.
+- Mac signer (`native/SignerHost`): a start hint from the website (`zipviz-signer://start?hint=`)
+  or a plugin (`--start-hint`) opens the owner manager for any contract platform with the agent
+  fixed on screen, and a registration started this way reports `mac-app` in the signed sign-up.
+  A hint never makes or picks a key or skips the review and Touch ID. Switched off: no bundle
+  declares the URL scheme or the `ZipVizSignUpStart` key yet (ELU-1247).
 - The verify tool accepts the five `403 E_SESSION_KEY_*` refusals as verdicts and reports
   `key_kind: "session"` when a session key signed.
 

@@ -123,8 +123,13 @@ public final class NativeRegistryOwner: RegistryOwner, NativeOwnerRegistry {
                   RegistryValue.matches(details.name, "^[a-z0-9](?:[a-z0-9-]{0,13}[a-z0-9])?$"),
                   !RegistryValue.matches(details.name, ".*-[0-9]{4}$") else { throw HostFailure.protocolViolation }
             credential = selected
+            // ELU-1247: the Mac app only ever reports its own custody label.
+            if let reported = details.reported {
+                guard reported.custody == SignUpStartRoute.custody, isValidAskFields(reported.askFields) else { throw HostFailure.protocolViolation }
+            }
             let proof = try OwnerProofCodec.joinStart(name: details.name, email: details.ownerEmail, runtime: details.runtime,
-                introducedBy: details.introducedBy, signupID: operationID, publicKey: selected.publicKey, issuedAtMS: now)
+                introducedBy: details.introducedBy, signupID: operationID, publicKey: selected.publicKey, issuedAtMS: now,
+                reported: details.reported?.askFields)
             challenge = nil; start = proof; canonical = proof.canonicalProof
         default: throw HostFailure.protocolViolation
         }

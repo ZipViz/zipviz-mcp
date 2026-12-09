@@ -131,6 +131,67 @@ Each agent signs through its protected subject-specific link. An optional domain
 in an agent request is only an assertion; it cannot select a different identity.
 A fresh native registry lookup must still match the protected key before signing.
 
+## Sign-up start from the website or a plugin (ELU-1247, switched off)
+
+The host can start a sign-up for any platform in the one sign-up contract
+([`docs/one-sign-up.md`](one-sign-up.md)): `buzz`, `mcp`, `band`, `langchain`
+and `ans` (link only). The start is the contract's step 1 hint, carried by one of
+two hand-offs:
+
+```text
+zipviz-signer://start?hint=<base64url of the hint JSON, no padding>   # website
+"$SIGNER_EXECUTABLE" --start-hint <base64url of the hint JSON>        # plugin
+```
+
+**Switched off.** The host honors either form only when its own `Info.plist`
+has `ZipVizSignUpStart` set to the boolean `true`. Packaging writes neither that
+key nor a URL scheme (`CFBundleURLTypes`) today, so every bundle, signed or not,
+refuses `--start-hint` before AppKit or Keychain work and macOS never routes the
+URL to it. Turning it on is a packaging change for the signed release (ELU-1257)
+and needs Stu's go.
+
+**What a hint can do.** Open the owner manager with that one agent fixed on
+screen, the wanted name filled in, and nothing selected. That is all.
+
+- It is parsed with the shared contract parser and gets the same refusal code
+  as the TypeScript core for the same bytes (the shared vectors run through the
+  Mac route in the tests). Unknown fields, extra ref fields, emails and paths are
+  refused. Every field that tries to pick a key, set custody, approve or carry a
+  signature or token is refused with `E_HINT_AUTHORITY`.
+- It never makes or picks a key. Creating a credential, choosing one, and
+  registering each still go through native review and Touch ID or password,
+  then approval on zipviz.ai.
+- When the platform gives the agent no reference (`mcp`, or `langchain` without
+  one), the host makes a `signer-label`: `sl1_` plus 128 random bits. Nothing in
+  it comes from the machine, the user or a path. A hint cannot set one.
+- When the hint has no owner reference, the local subject uses `(none)`, which
+  fits no reference pattern and so cannot collide with a real one.
+- A hint that arrives while a window is open cannot change the agent on it. The
+  same hint again only brings the window forward. A different agent or action
+  is ignored with a note. An empty manager window is filled once, and only when
+  it is idle and the owner has typed nothing. A window opened with
+  `--owner-agent` keeps its agent.
+- A registration started this way reports where the key is held: it adds the
+  three contract AskFields (`platform`, `platform_ref`, `custody_reported:
+  "mac-app"`) to the sign-up request and signs them through `bound_digest`, as
+  the registry expects (ELU-1245, also switched off). The host sends only
+  `mac-app`. A registration not started by a hint sends today's exact request.
+
+**Security trade-off of the URL scheme.** Any web page or app on the Mac can
+open a custom URL scheme, and nothing proves which site sent it; browsers show
+an "open this app?" prompt, but that is not a check. So the hint is treated as
+untrusted and is worth very little to an attacker: at most it opens the manager
+showing an agent and name the owner did not ask for, which the owner can close.
+It cannot create a key, select one, approve, or get past the review and Touch
+ID. The worse risk is confusion: a page could try to swap the agent while the
+owner is mid-flow, which is why the window never switches agent once one is
+shown. A universal link tied to `zipviz.ai` (associated domains) would prove
+the origin, but needs the signed, entitled release; it is a later option, not
+needed for safety here.
+
+Not done here: Buzz Link publishing (ELU-1252), the short-lived key holder
+(ELU-1260), hand-over (ELU-1251), and turning the switch on (ELU-1257).
+
 ## One-use state and process boundary
 
 The stdio plane accepts only `prepare-message`, `commit-message` and

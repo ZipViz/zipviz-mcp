@@ -85,8 +85,29 @@ public struct OwnerRegistrationDetails: Codable, Equatable {
     public let ownerEmail: String
     public let runtime: String
     public let introducedBy: String?
-    public init(name: String, ownerEmail: String, runtime: String, introducedBy: String? = nil) {
-        self.name=name; self.ownerEmail=ownerEmail; self.runtime=runtime; self.introducedBy=introducedBy
+    /// ELU-1247: set only for a sign-up started by a hint. Nil keeps today's request.
+    public let reported: SignUpReport?
+    public init(name: String, ownerEmail: String, runtime: String, introducedBy: String? = nil, reported: SignUpReport? = nil) {
+        self.name=name; self.ownerEmail=ownerEmail; self.runtime=runtime; self.introducedBy=introducedBy; self.reported=reported
+    }
+}
+/// A public platform reference (ELU-1244 PlatformRef). Unverified, no proof weight.
+public struct SignUpPlatformRef: Codable, Equatable {
+    public let kind: String
+    public let value: String
+    public init(kind: String, value: String) { self.kind=kind; self.value=value }
+}
+/// The ELU-1244 AskFields the signer reports in a sign-up. The registry repeats
+/// them, worded reported, and cannot prove them.
+public struct SignUpReport: Codable, Equatable {
+    public let platform: String
+    public let platformRef: SignUpPlatformRef
+    public let custody: String
+    public init(platform: String, platformRef: SignUpPlatformRef, custody: String) {
+        self.platform=platform; self.platformRef=platformRef; self.custody=custody
+    }
+    public var askFields: [String: Any] {
+        ["platform": platform, "platform_ref": ["kind": platformRef.kind, "value": platformRef.value], "custody_reported": custody]
     }
 }
 public struct OwnerMutationRequest: Equatable {

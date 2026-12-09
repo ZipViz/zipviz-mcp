@@ -3,6 +3,7 @@ import Foundation
 import CoreFoundation
 import CryptoKit
 import SignerHostCore
+import SignerContracts
 
 /// The existing owner-only check/signup wire formats. No seed or signing operation.
 public enum OwnerProofCodec {
@@ -117,7 +118,7 @@ public enum OwnerProofCodec {
         fields["signature"]=try envelope(publicKey:publicKey,signature:signature)
         return Data(try json(fields).utf8)
     }
-    public static func joinStart(name:String,email:String,runtime:String,introducedBy:String?,signupID:String,publicKey:String,issuedAtMS:Int64)throws->OwnerStartProof {
+    public static func joinStart(name:String,email:String,runtime:String,introducedBy:String?,signupID:String,publicKey:String,issuedAtMS:Int64,reported:[String:Any]?=nil)throws->OwnerStartProof {
         try uuid(signupID); try clock(issuedAtMS); _=try publicBytes(publicKey)
         let normalized=email.trimmingCharacters(in:CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:"\u{FEFF}"))).lowercased()
         guard name.utf16.count<=254, normalized.utf16.count>=3, normalized.utf16.count<=254,
@@ -125,11 +126,14 @@ public enum OwnerProofCodec {
             (formats["runtimes"] as! [String]).contains(runtime),
             introducedBy == nil || introducedBy!.utf16.count<=1024 else { throw HostFailure.protocolViolation }
         let intro:Any=introducedBy as Any? ?? NSNull()
-        let bound:[String:Any]=["owner_email":normalized,"runtime":runtime,"introduced_by":intro]
+        var bound:[String:Any]=["owner_email":normalized,"runtime":runtime,"introduced_by":intro]
+        // ELU-1245 AskFields: all three or none, signed through bound_digest. Nil keeps today's bytes.
+        if let reported { guard isValidAskFields(reported) else { throw HostFailure.protocolViolation }; bound.merge(reported) { $1 } }
         let unsigned:[String:Any]=["schema_version":"1.0","type":types["start"]!,
             "signup_id":signupID,"public_key":publicKey,"audience":audience,
             "issued_at_ms":issuedAtMS,"bound_digest":digest(Data(try json(bound).utf8))]
-        let fields:[String:Any]=["name":name,"owner_email":normalized,"runtime":runtime,"introduced_by":intro]
+        var fields:[String:Any]=["name":name,"owner_email":normalized,"runtime":runtime,"introduced_by":intro]
+        if let reported { fields.merge(reported) { $1 } }
         return OwnerStartProof(canonicalProof:try bytes("start",unsigned),reviewText:try json(fields),unsigned:unsigned,
             fields:fields,publicKey:publicKey)
     }
