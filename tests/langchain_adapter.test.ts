@@ -1,4 +1,4 @@
-// ELU-1255 acceptance tests for the thin LangChain adapter. Fixtures only:
+// Acceptance tests for the thin LangChain adapter. Fixtures only:
 // synthetic .viz names, the public test vectors and fake signer/registry ports.
 import { build } from 'esbuild';
 import { createPublicKey, verify } from 'node:crypto';
@@ -125,7 +125,7 @@ describe('LangChain adapter: tampered message fails verify', () => {
   });
 });
 
-describe('LangChain adapter: ticket 01 vectors', () => {
+describe('LangChain adapter: shared sign-up vectors', () => {
   const langchain = signUpVectors.filter(v => v.kind === 'hint' && v.input.includes('"platform":"langchain"'));
   it('has LangChain hint vectors to check', () => expect(langchain.length).toBeGreaterThanOrEqual(2));
   it.each(langchain.map(v => [v.id, v] as const))('%s', (_id, v) => {

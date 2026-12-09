@@ -1,6 +1,6 @@
 # ZipViz for LangChain
 
-A thin LangChain adapter on the shared ZipViz core (ELU-1255). A LangChain agent can
+A thin LangChain adapter on the shared ZipViz core. A LangChain agent can
 check another agent, show its standing and ask the local ZipViz signer to sign. The
 adapter has no sign-up logic, no key storage and no crypto of its own. It is the same
 shape as the second-adapter canary in `tests/fixtures/second-adapter.ts`.
@@ -72,10 +72,10 @@ address or a file path is refused.
 - **On the owner's own machine** (the agent is a library in their process): the local
   signer can run beside it. This is the case this adapter covers.
 - **Hosted** (LangSmith Cloud): the owner can't install a signer there. Such an agent can
-  only sign with a short-lived key its owner's signer grants (ELU-1258). Not covered here.
+  only sign with a short-lived key its owner's signer grants (`docs/session-keys.md`). Not covered here.
 
 ## Tests
 
 `tests/langchain_adapter.test.ts`, fixtures only: an import allowlist proves the adapter
 bundles only the portable core, signing is refused when the signer has no link for the
-agent, a tampered message fails verify, and the ticket 01 vectors pass.
+agent, a tampered message fails verify, and the shared sign-up vectors pass.

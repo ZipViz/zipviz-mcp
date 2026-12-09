@@ -1,11 +1,11 @@
-// ZipViz for LangChain JS: a thin adapter on the shared core (ELU-1255).
+// ZipViz for LangChain JS: a thin adapter on the shared core.
 // It checks other agents, shows standing and asks the local ZipViz signer to
 // sign. No sign-up logic, no key storage and no crypto of its own: lookup,
 // verify, standing and signing all run in the portable core, unchanged.
 import { createZipVizCore, ZIPVIZ_TOOLS, type AgentSubject, type CoreHostRequest, type CoreHostResponse, type SignerPort } from "../../src/core/index.js";
 import { isSignerLabel, parseStartHint } from "../../src/core/one-sign-up.js";
 
-/** The contract's platform id for LangChain (one sign-up contract, ELU-1244). */
+/** The contract's platform id for LangChain (`docs/one-sign-up.md`). */
 export const LANGCHAIN_PLATFORM = "langchain";
 /** LangChain gives an agent no owner reference; the signers use this fixed stand-in. */
 export const LANGCHAIN_NO_OWNER_REF = "(none)";

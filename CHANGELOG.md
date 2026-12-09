@@ -6,7 +6,7 @@ All notable changes to this project are listed here.
 
 ### Added
 
-- LangChain adapter (`integrations/langchain`, ELU-1255): a thin LangChain JS adapter on the
+- LangChain adapter (`integrations/langchain`): a thin LangChain JS adapter on the
   shared core. Lookup, verify and standing, plus signing through the local signer as platform
   `langchain` only when a signer and the agent's reference are passed; read-only by default. No
   sign-up logic, key storage, crypto or new dependency. Python LangChain, LangGraph and CrewAI
