@@ -1,0 +1,132 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+// Acceptance tests for the sign-up rehearsal on test identities. Everything runs
+// against an in-process fake registry; nothing leaves the machine.
+
+const exec = promisify(execFile);
+const script = "scripts/signup-rehearsal.mjs";
+const run = (...args: string[]) => exec(process.execPath, [script, ...args], { timeout: 120_000, maxBuffer: 1024 * 1024 });
+
+const RUNNABLE = ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start", "no-signer"];
+const PENDING = ["mac-native-core", "server-band-langchain", "os-store-windows", "short-lived-key", "hand-over", "buzz-link", "ans-link", "zipviz-join"];
+
+let scratch: string;
+let summary: any;
+const out = () => join(scratch, "run");
+
+beforeAll(async () => {
+  scratch = await mkdtemp(join(tmpdir(), "zipviz-signup-rehearsal-test-"));
+  await run("dry-run", "--out", out());
+  summary = JSON.parse(await readFile(join(out(), "summary.json"), "utf8"));
+}, 120_000);
+afterAll(async () => { if (scratch) await rm(scratch, { recursive: true, force: true }); });
+
+async function allFiles(dir: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...await allFiles(path)); else found.push(path);
+  }
+  return found;
+}
+
+describe("sign-up rehearsal against the fake registry", () => {
+  it("lists every route, and says which are scripted and which are still pending", async () => {
+    const { stdout } = await run("list");
+    const routes = JSON.parse(stdout).routes as Array<{ id: string; status: string; reason?: string }>;
+    expect(routes.map(r => r.id).sort()).toEqual([...RUNNABLE, ...PENDING].sort());
+    for (const route of routes) {
+      expect(["scripted", "pending"]).toContain(route.status);
+      if (route.status === "pending") expect(route.reason).toMatch(/\S/);
+    }
+  });
+
+  it("writes one recorded dry-run file per scripted route, and the summary lists what is unproven", async () => {
+    expect(summary).toMatchObject({ result: "passed", fixtureOnly: true, registry: "fake-in-process", physicalMachines: 1 });
+    expect(summary.routes.filter((r: any) => r.status === "passed").map((r: any) => r.route).sort()).toEqual([...RUNNABLE].sort());
+    expect(summary.routes.filter((r: any) => r.status === "not-run").map((r: any) => r.route).sort()).toEqual([...PENDING].sort());
+    expect(summary.unproven.join("\n")).toMatch(/Keychain/);
+    expect(summary.unproven.join("\n")).toMatch(/signed/i);
+    for (const route of RUNNABLE) {
+      const record = JSON.parse(await readFile(join(out(), route, "record.json"), "utf8"));
+      expect(record).toMatchObject({ format: "zipviz-signup-rehearsal-v1", fixtureOnly: true, route, result: "passed" });
+      expect(record.unproven.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("each signing route goes start, make key, approve, adopt, sign, verify in a fresh process, and a tampered message fails", async () => {
+    for (const route of ["server-signer-mcp", "mac-signer", "os-store-linux", "fresh-start"]) {
+      const record = JSON.parse(await readFile(join(out(), route, "record.json"), "utf8"));
+      expect(record.steps.map((s: any) => s.step)).toEqual(["start", "make-key", "approve", "adopt", "sign", "verify", "tampered"]);
+      expect(record.steps.every((s: any) => s.ok === true)).toBe(true);
+      expect(record.verify).toMatchObject({ verified: true, tamperedRejected: true, freshProcess: true });
+      expect(record.domain).toMatch(/\.example\.viz$/);
+    }
+    const custody = async (route: string) => JSON.parse(await readFile(join(out(), route, "record.json"), "utf8")).custodyReported;
+    expect(await custody("server-signer-mcp")).toBe("server-signer");
+    expect(await custody("mac-signer")).toBe("mac-app");
+    expect(await custody("os-store-linux")).toBe("os-store");
+  });
+
+  it("a fresh start for a leaked key gets a new key, and the old key's signature does not verify as the new name", async () => {
+    const record = JSON.parse(await readFile(join(out(), "fresh-start", "record.json"), "utf8"));
+    expect(record.freshStart).toMatchObject({ newKeyDiffers: true, oldKeyRejectedForNewName: true });
+  });
+
+  it("no signer means no sign-up: nothing is made, sent or written", async () => {
+    const record = JSON.parse(await readFile(join(out(), "no-signer", "record.json"), "utf8"));
+    expect(record.refusal.code).toMatch(/^E_ROUTE_/);
+    expect(record).toMatchObject({ registryRequests: 0, filesWritten: 0 });
+  });
+
+  it("leaves zero key files under ~/.zipviz/keys after every run", async () => {
+    for (const route of RUNNABLE) {
+      const record = JSON.parse(await readFile(join(out(), route, "record.json"), "utf8"));
+      expect(record.keyFilesUnderZipvizKeys).toBe(0);
+    }
+  });
+
+  it("a search across every log finds no private key bytes and no owner email, and the search is proven to trip", async () => {
+    expect(summary.leakScan).toMatchObject({ privateKeyMatches: 0, ownerEmailMatches: 0, selfTestTripped: true });
+    expect(summary.leakScan.scannedFiles).toBeGreaterThanOrEqual(RUNNABLE.length * 2);
+    for (const file of await allFiles(out())) {
+      const text = await readFile(file, "utf8");
+      expect(text).not.toMatch(/PRIVATE KEY|@rehearsal\.example|secret-tool store/);
+    }
+  });
+
+  it("verifies a transfer file in a fresh process and fails closed on a changed one", async () => {
+    const path = join(out(), "server-signer-mcp", "transfer.json");
+    const { stdout } = await run("verify", "--input", path);
+    expect(JSON.parse(stdout)).toMatchObject({ result: "passed", verified: true, tamperedRejected: true });
+    const transfer = JSON.parse(await readFile(path, "utf8"));
+    for (const [field, value] of [["message", "changed"], ["publicKey", "00".repeat(32)], ["domain", "live.viz"], ["key_path", "/x"]]) {
+      const bad = join(scratch, `bad-${field}.json`);
+      await writeFile(bad, JSON.stringify({ ...transfer, [field]: value }));
+      await expect(run("verify", "--input", bad)).rejects.toMatchObject({ code: 1 });
+    }
+  });
+
+  it("has no live mode: any registry, live or unknown option is refused, and output folders are never reused", async () => {
+    await expect(run("dry-run", "--out", join(scratch, "x1"), "--live")).rejects.toMatchObject({ code: 1 });
+    await expect(run("dry-run", "--out", join(scratch, "x2"), "--registry", "https://api.zipviz.ai")).rejects.toMatchObject({ code: 1 });
+    await expect(run("dry-run", "--out", join(scratch, "x3"), "--route", "short-lived-key")).rejects.toMatchObject({ code: 1 });
+    await expect(run("dry-run", "--out", out())).rejects.toMatchObject({ code: 1 });
+  });
+
+  it("the checked-in recorded dry runs are public data only and match the scripted routes", async () => {
+    const dir = "docs/rehearsal/signup";
+    const names = (await readdir(dir)).sort();
+    expect(names).toEqual([...RUNNABLE.map(r => `${r}.json`), "summary.json"].sort());
+    for (const name of names) {
+      const text = await readFile(join(dir, name), "utf8");
+      expect(text).not.toMatch(/PRIVATE KEY|@|\/home\/|\/Users\/|secret/i);
+      expect(JSON.parse(text).fixtureOnly).toBe(true);
+    }
+  });
+});
