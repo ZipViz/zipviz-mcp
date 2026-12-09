@@ -61,7 +61,7 @@ final class MacOwnerAuthorizationTicket: OwnerAuthorizationTicket {
         self.reviewedOperation = reviewedOperation
         self.operation = operation ?? (scope == .sign ? .signMessage : scope == .createCredential ? .createCredential : nil)
     }
-    /// A message signature and the .viz half of a Buzz link (ELU-1252) sign
+    /// A message signature and the .viz half of a Buzz link sign
     /// reviewed bytes with the linked key; nothing else does.
     static func scope(for operation: OwnerOperation) -> MacAuthorizationScope {
         switch operation {

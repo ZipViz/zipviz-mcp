@@ -3,7 +3,7 @@ import SignerContracts
 import SignerHostCore
 import SignerHostMac
 
-// ELU-1252. Mac-side pieces of the Buzz link through the signer, with in-memory
+// Mac-side pieces of the Buzz link through the signer, with in-memory
 // fakes: no Keychain, network or app. Synthetic .example.viz data only.
 public enum NostrLinkMacScenarios {
     private static func check(_ condition: Bool, _ message: String) throws {

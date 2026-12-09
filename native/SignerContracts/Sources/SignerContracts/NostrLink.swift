@@ -1,10 +1,10 @@
 import Foundation
 
-// ELU-1252: Buzz Link publishes the co-signed proof through the signer.
+// Buzz Link publishes the co-signed proof through the signer.
 //
 // Pure checks the signer runs before any review or Touch ID. They mirror
 // src/core/nostr-link.ts and answer the same shared vectors. The statement and
-// consent format are the registry's (ELU-684/ELU-724); nothing here changes them.
+// consent format are the registry's; nothing here changes them.
 // No key passes through this file: the Buzz key stays in Buzz, the .viz key
 // stays in the signer's vault.
 
@@ -276,7 +276,7 @@ public enum NostrLinkChecks {
         return data
     }
 
-    /// The registry's answer to a submitted link or revoke (zipviz-api docs/nostr-link-flow.md, ELU-724).
+    /// The registry's answer to a submitted link or revoke (zipviz-api docs/nostr-link-flow.md).
     /// link (201):   exactly proof_id, domain, subject, generation, status "active", verified_at.
     /// revoke (200): exactly proof_id, domain, subject, status "revoked", revoked_at. No generation.
     /// Numbers must be strict non-boolean integers; proof_id must be a UUID string.

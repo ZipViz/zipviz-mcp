@@ -5,7 +5,7 @@ import XCTest
 import CryptoKit
 #endif
 
-/// ELU-1252: the shared synthetic vectors (test-vectors/nostr-link-v1.json,
+/// The shared synthetic vectors (test-vectors/nostr-link-v1.json,
 /// copied byte for byte by the generator) through the checks the signer runs
 /// before any review or Touch ID. src/core/nostr-link.ts gives the same answers
 /// (tests/nostr_link_contract.test.ts).
@@ -152,7 +152,7 @@ final class NostrLinkTests: XCTestCase {
         let revoke = #"{"proof_id":"\#(proof)","domain":"\#(domain)","subject":"\#(nostr)","status":"revoked","revoked_at":1791700300000}"#
         XCTAssertTrue(try ok(link, "link"))
         XCTAssertTrue(try ok(revoke, "revoke"))
-        // Revoke (ELU-724) has exactly five keys and no generation.
+        // Revoke has exactly five keys and no generation.
         XCTAssertFalse(try ok(revoke.replacingOccurrences(of: #""status""#, with: #""generation":2,"status""#), "revoke"))
         XCTAssertFalse(try ok(revoke, "link"))
         XCTAssertFalse(try ok(link, "revoke"))

@@ -2,7 +2,7 @@ import XCTest
 import SignerHostCore
 @testable import SignerHostMac
 
-/// ELU-1252: the .viz half of a Buzz link signs reviewed bytes with the linked
+/// The .viz half of a Buzz link signs reviewed bytes with the linked
 /// key, like a message; it never gets state-mutation or owner-proof authority.
 final class NostrLinkTicketTests: XCTestCase {
     func testNostrLinkAndRevokeUseTheSigningScopeOnly() {

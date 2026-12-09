@@ -145,7 +145,7 @@ the agent's existing link, not a key selector.
 
 ## Link proof for Buzz (switched off)
 
-`zipviz_link_nostr` (ELU-1252) publishes or revokes the public proof that this
+`zipviz_link_nostr` publishes or revokes the public proof that this
 Buzz agent's key and its linked .viz name belong together. The agent signs its
 own half with its own Buzz key; Buzz posts that half to the agent's community.
 The owner reviews and approves the .viz half in ZipVizSigner with Touch ID. The

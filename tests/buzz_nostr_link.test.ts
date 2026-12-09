@@ -1,5 +1,5 @@
-// ELU-1252 acceptance with a fake Buzz host, a fake signer and a fake registry
-// that follows the ELU-724 link rules. Synthetic .example.viz data only; Buzz
+// Acceptance with a fake Buzz host, a fake signer and a fake registry
+// that follows the registry's link rules. Synthetic .example.viz data only; Buzz
 // 1.0 is never installed or run.
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto';
@@ -16,7 +16,7 @@ import * as shipped from '../integrations/buzz/plugin.js';
 
 const vectors = JSON.parse(readFileSync('test-vectors/nostr-link-v1.json', 'utf8'));
 // Runtime test-only key from a public phrase; never stored, never a real agent's.
-const seed = createHash('sha256').update('zipviz ELU-1252 fake-host test key').digest();
+const seed = createHash('sha256').update('zipviz buzz-link fake-host test key').digest();
 const privateKey = createPrivateKey({ key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]), format: 'der', type: 'pkcs8' });
 const publicKey = createPublicKey(privateKey);
 const vizKey = publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('hex');
@@ -32,7 +32,7 @@ const artifacts = [{ target: 'Darwin arm64', id: 'zipviz-signer-darwin-arm64' }]
 const V = 'zipviz:identity-link:v2';
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
-/** Follows the ELU-724 rules: both halves to link, either to revoke, generations only go up, a revoked link never comes back. */
+/** Follows the registry's rules: both halves to link, either to revoke, generations only go up, a revoked link never comes back. */
 function fakeRegistry(now: () => number) {
   const consumed = new Map<string, number>();
   const live = new Map<string, { generation: number; status: 'active' | 'revoked' }>();
@@ -85,7 +85,7 @@ function fakeRegistry(now: () => number) {
       current.status = 'revoked';
     }
     evidence.add(sha(text)); stored.push(text);
-    // The exact ELU-724 answers: a revoke answer carries no generation.
+    // The registry's exact answers: a revoke answer carries no generation.
     return reply(purpose === 'link' ? 201 : 200, purpose === 'link'
       ? { proof_id: '00000000-0000-4000-8000-000000000001', domain: name, subject: nostr, generation, status: 'active', verified_at: now() }
       : { proof_id: '00000000-0000-4000-8000-000000000001', domain: name, subject: nostr, status: 'revoked', revoked_at: now() });
@@ -172,7 +172,7 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
   try { await promise; return 'ok'; } catch (error) { return error instanceof NostrLinkError ? error.code : String(error); }
 }
 
-describe('Buzz Link publishes the co-signed proof through the signer (ELU-1252)', () => {
+describe('Buzz Link publishes the co-signed proof through the signer', () => {
   it('produces both halves over the exact fixed statement', async () => {
     const s = setup();
     const result = await s.go('link');
@@ -270,7 +270,7 @@ describe('Buzz Link publishes the co-signed proof through the signer (ELU-1252)'
   });
 });
 
-describe('Buzz plugin bundle (ELU-1252)', () => {
+describe('Buzz plugin bundle', () => {
   it('passes the bundle allowlist check with no new crypto or key code', () => {
     execFileSync(process.execPath, ['scripts/build-buzz-plugin.mjs', '--check'], { stdio: 'pipe' });
     const script = readFileSync('scripts/build-buzz-plugin.mjs', 'utf8');

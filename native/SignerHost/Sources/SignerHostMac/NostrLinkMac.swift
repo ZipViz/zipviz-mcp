@@ -3,12 +3,12 @@ import Foundation
 import SignerContracts
 import SignerHostCore
 
-// ELU-1252: the Mac side of the Buzz link through the signer.
+// The Mac side of the Buzz link through the signer.
 //
 // Switched off: the app honors --nostr-link only when its own Info.plist says
 // ZipVizNostrLink = true. Packaging writes no such key, so every bundle refuses
 // it before AppKit or any Keychain work. Turning it on is a packaging change for
-// a signed release (ELU-1257), Stu's go, and the registry's NOSTR_LINKS_ENABLED.
+// a signed release, a separate go, and the registry's NOSTR_LINKS_ENABLED.
 public enum NostrLinkSwitch {
     public static let infoKey = NostrLinkContract.infoKey
     public static func enabled(_ info: [String: Any]?) -> Bool {

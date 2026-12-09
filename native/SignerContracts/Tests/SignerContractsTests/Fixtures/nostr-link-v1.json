@@ -1,6 +1,6 @@
 {
   "test_only": true,
-  "comment": "Synthetic ELU-1252 vectors. .example.viz names, patterned made-up keys and non-verifying signatures. Never real agents or keys.",
+  "comment": "Synthetic Buzz link vectors. .example.viz names, patterned made-up keys and non-verifying signatures. Never real agents or keys.",
   "cases": [
     {
       "name": "link-both-halves",

@@ -72,7 +72,7 @@ const bindCases = [
 ];
 const vectors = {
   test_only: true,
-  comment: 'Synthetic ELU-1252 vectors. .example.viz names, patterned made-up keys and non-verifying signatures. Never real agents or keys.',
+  comment: 'Synthetic Buzz link vectors. .example.viz names, patterned made-up keys and non-verifying signatures. Never real agents or keys.',
   cases: cases.map(([name, exp, c, e, result]) => ({ name, expected: { now_ms: now, ...exp }, challenge: c, event: e, result })),
   bind_cases: bindCases.map(([name, fresh, signed, at, result]) => ({ name, expected: { ...expected(), now_ms: at }, fresh, signed_statement: signed, result })),
   hash_cases: [{ name: 'event-id-not-its-hash', expected: { now_ms: now, ...expected() }, challenge: ok, event: idTampered, without_hash: 'ok', with_hash: 'E_LINK_EVENT' }],

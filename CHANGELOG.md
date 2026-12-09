@@ -18,7 +18,7 @@ All notable changes to this project are listed here.
   fixed on screen, and a registration started this way reports `mac-app` in the signed sign-up.
   A hint never makes or picks a key or skips the review and Touch ID. Switched off: no bundle
   declares the URL scheme or the `ZipVizSignUpStart` key yet (ELU-1247).
-- Buzz Link through the signer (ELU-1252): the Buzz plugin's `zipviz_link_nostr` tool reads the
+- Buzz Link through the signer: the Buzz plugin's `zipviz_link_nostr` tool reads the
   registry's fixed link statement, has the Buzz agent sign its own half with its own key through
   Buzz, and hands that public event to the signer (`--nostr-link`). The signer rereads the
   registry, checks the agent's half (statement, author, event ID; the registry checks its BIP-340

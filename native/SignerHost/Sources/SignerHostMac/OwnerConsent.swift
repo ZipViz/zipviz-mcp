@@ -45,7 +45,7 @@ public enum OwnerReviewRenderer {
         }
         if let digest = review.canonicalDigest { lines.append("Payload SHA-256: " + visible(digest)) }
         if review.operation == .nostrLink || review.operation == .nostrRevoke {
-            // ELU-1252: say plainly what the .viz half does, and only claim what this Mac checked.
+            // Say plainly what the .viz half does, and only claim what this Mac checked.
             // The Buzz half's BIP-340 signature is checked by the registry, not here.
             lines += ["", review.operation == .nostrLink
                 ? "This signs the .viz half of a public proof that this Buzz agent's key and this name belong together. The Buzz half came from the plugin. This Mac checked its statement, author and event ID; the registry checks its signature together with the .viz signature before anything is linked."

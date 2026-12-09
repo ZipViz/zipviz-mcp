@@ -1,7 +1,7 @@
 import Foundation
 import SignerContracts
 
-// ELU-1252: Buzz Link publishes the co-signed Nostr proof through the signer.
+// Buzz Link publishes the co-signed Nostr proof through the signer.
 //
 // The plugin hands over public data only: which agent, which .viz name, and the
 // agent's own signed half (a kind 30388 event Buzz signed with the agent's key).
@@ -87,7 +87,7 @@ public actor NostrLinkCoordinator {
         // Both halves to the registry; it checks them again and stores the exact bytes.
         let response = try await registry.submit(domain: link.domain, nostrPubkey: expected.nostrPubkey, purpose: request.purpose, consent: consent)
         guard response.status == (request.purpose == "link" ? 201 : 200) else { throw HostFailure.unavailable }
-        // The registry's exact answer (ELU-724). A revoke answer carries no generation, so the
+        // The registry's exact answer. A revoke answer carries no generation, so the
         // result reports the generation this signer bound and signed.
         let body = try StrictJSON.object(response.body, maxBytes: 4096)
         let status = request.purpose == "link" ? "active" : "revoked"

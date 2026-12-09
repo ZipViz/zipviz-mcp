@@ -24,13 +24,13 @@ public enum RegistryHTTPPolicy {
         guard let range = value.range(of: pattern, options: .regularExpression) else { return false }
         return range == (value.startIndex..<value.endIndex)
     }
-    /// ELU-1252: the registry's own name pattern for Nostr links (zipviz-api src/nostr/link-authority.js).
+    /// The registry's own name pattern for Nostr links (zipviz-api src/nostr/link-authority.js).
     static let nostrDomain = "[a-z0-9][a-z0-9-]{0,19}\\.(?:[a-z0-9][a-z0-9-]{0,19}\\.)?viz"
     public static func nostrLinkDomain(_ value: String) -> Bool { matches(value, "^" + nostrDomain + "$") }
     public static func request(path: String, method: RegistryHTTPMethod, body: Data?) throws -> URLRequest {
         let uuid = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
         let agent = "^/v1/agent/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\\.viz$"
-        // ELU-1252: the Nostr link routes. The challenge is the only route with a
+        // The Nostr link routes. The challenge is the only route with a
         // query, and only exactly purpose=link or purpose=revoke.
         let nostr = "^/v1/agent/" + nostrDomain + "/links/nostr"
         let nostrChallenge = nostr + "/[0-9a-f]{64}/challenge\\?purpose=(?:link|revoke)$"

@@ -1,4 +1,4 @@
-// ELU-1252: the shared synthetic vectors drive the plugin checks here and the
+// The shared synthetic vectors drive the plugin checks here and the
 // signer checks in native/SignerContracts (same file, copied by the generator).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -23,7 +23,7 @@ function run(item: any, eventId?: (event: any) => string): string {
   }
 }
 
-describe('Buzz link vectors (ELU-1252)', () => {
+describe('Buzz link vectors', () => {
   it('are synthetic test-only data with .example.viz names', () => {
     expect(vectors.test_only).toBe(true);
     for (const item of [...vectors.cases, ...vectors.hash_cases]) {

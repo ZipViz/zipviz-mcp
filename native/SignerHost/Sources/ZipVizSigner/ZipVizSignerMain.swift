@@ -65,7 +65,7 @@ import Darwin
         }
         manager.offer(route)
     }
-    /// ELU-1252: one Buzz link or revoke, then exit. Every check runs before the
+    /// One Buzz link or revoke, then exit. Every check runs before the
     /// owner review; stdout carries only the public result line.
     private func startNostrLink(_ request: NostrLinkRequest) {
         let nostrLink = nostrLink

@@ -21,7 +21,7 @@ public enum OwnerCommand: Equatable {
     /// ELU-1247: start-hint bytes from a plugin. Honored only when the bundle
     /// switches sign-up start on; parsed as untrusted public data.
     case signUpStart(Data)
-    /// ELU-1252: the plugin's public hand-off for the Buzz link. Honored only
+    /// The plugin's public hand-off for the Buzz link. Honored only
     /// when the bundle switches it on; every check runs before any review.
     case nostrLink(NostrLinkRequest)
 

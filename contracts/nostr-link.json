@@ -1,6 +1,6 @@
 {
-  "title": "ZipViz Buzz link through the signer (ELU-1252)",
-  "comment": "Public wire data only. The registry statement and consent format are frozen by ELU-684/ELU-724 (zipviz-api docs/nostr-link-flow.md). This file adds the hand-off between the Buzz plugin and the signer. It names no key and grants no authority.",
+  "title": "ZipViz Buzz link through the signer",
+  "comment": "Public wire data only. The registry statement and consent format are frozen by the registry (zipviz-api docs/nostr-link-flow.md). This file adds the hand-off between the Buzz plugin and the signer. It names no key and grants no authority.",
   "version": "zipviz:identity-link:v2",
   "audience": "api.zipviz.ai",
   "kind": 30388,

@@ -1,4 +1,4 @@
-// ELU-1252: Buzz Link publishes the co-signed proof through the signer.
+// Buzz Link publishes the co-signed proof through the signer.
 //
 // The plugin side holds no key and does no cryptography. It reads the fixed
 // statement from the registry, asks the Buzz agent to sign its own half with
@@ -7,7 +7,7 @@
 // for review and Touch ID, signs the .viz half and submits both.
 //
 // Every check below runs before any signature is asked for. The format is the
-// registry's (ELU-684/ELU-724, zipviz-api docs/nostr-link-flow.md); nothing here
+// registry's (zipviz-api docs/nostr-link-flow.md); nothing here
 // changes it.
 import { NOSTR_LINK_CONTRACT as C } from "./nostr-link.generated.js";
 import { isAgentSubject, type AgentSubject, type CoreHostRequest, type CoreHostResponse } from "./ports.js";

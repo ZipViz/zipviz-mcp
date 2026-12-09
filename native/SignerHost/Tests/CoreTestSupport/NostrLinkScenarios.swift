@@ -2,8 +2,8 @@ import Foundation
 import SignerContracts
 import SignerHostCore
 
-/// ELU-1252 acceptance for the signer side, with fake ports only: a fake
-/// registry that follows the ELU-724 link rules, fake owner review and a fake
+/// Acceptance for the signer side, with fake ports only: a fake
+/// registry that follows the registry's link rules, fake owner review and a fake
 /// seed signer. Synthetic .example.viz data; patterned made-up keys.
 public enum NostrLinkScenarios {
     final class LinkRegistry: NostrLinkRegistry {
@@ -13,7 +13,7 @@ public enum NostrLinkScenarios {
         var live: (generation: Int, active: Bool)?
         var evidence: [Data] = []
         var tamper: (([String: Any]) -> [String: Any])?
-        /// Rewrites a successful submit answer, to test drift from the ELU-724 shape.
+        /// Rewrites a successful submit answer, to test drift from the registry's shape.
         var answer: (([String: Any]) -> [String: Any])?
         var reads = 0
         init(now: @escaping () -> Int64) { self.now = now }
@@ -61,7 +61,7 @@ public enum NostrLinkScenarios {
                 live = (generation, false)
             }
             evidence.append(consent)
-            // The exact ELU-724 answers: a revoke answer carries no generation.
+            // The registry's exact answers: a revoke answer carries no generation.
             var body: [String: Any] = ["proof_id": "00000000-0000-4000-8000-000000000001", "domain": domain, "subject": nostrPubkey,
                                        "status": purpose == "link" ? "active" : "revoked"]
             if purpose == "link" { body["generation"] = generation }
@@ -206,7 +206,7 @@ public enum NostrLinkScenarios {
             try check(signer.calls.count == before, "no signature for the old link")
             try check(registry.live?.active == false, "still revoked")
         }
-        do { // The revoke answer must be the exact ELU-724 shape: no generation, strict integers.
+        do { // The revoke answer must be the registry's exact shape: no generation, strict integers.
             let drifts: [(String, ([String: Any]) -> [String: Any])] = [
                 ("revoke answer with a generation", { var b = $0; b["generation"] = 1; return b }),
                 ("revoke answer with a boolean time", { var b = $0; b["revoked_at"] = true; return b }),

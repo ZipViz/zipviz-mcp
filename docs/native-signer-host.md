@@ -192,18 +192,18 @@ needed for safety here.
 Not done here: Buzz Link publishing (ELU-1252), the short-lived key holder
 (ELU-1260), hand-over (ELU-1251), and turning the switch on (ELU-1257).
 
-## Buzz Link: the co-signed Nostr proof (ELU-1252, switched off)
+## Buzz Link: the co-signed Nostr proof (switched off)
 
 The link between a Buzz agent's Nostr key and its .viz name is a public proof
 with two halves over one fixed statement (the registry's `zipviz:identity-link:v2`
-format, ELU-684/ELU-724). Each key signs its own half; neither key moves.
+format). Each key signs its own half; neither key moves.
 
 1. The Buzz plugin's `zipviz_link_nostr` tool (`src/core/nostr-link.ts`) asks the
    signer for its public link for this agent (`--owner-status`), reads the
    statement from the registry and checks it before anyone signs.
 2. Buzz signs the agent's half with the agent's own key (`client.publish`, kind
    30388). Buzz also posts that event to the agent's community: it is the only
-   signing path Buzz offers a plugin (ELU-899 item 7).
+   signing path Buzz offers a plugin (an open question).
 3. The plugin starts `zipviz-signer --nostr-link <base64url request>` with public
    data only: purpose, the agent, the .viz name and the agent's signed event.
 4. `NostrLinkCoordinator` (SignerHostCore) refuses anything that is not this
@@ -218,7 +218,7 @@ format, ELU-684/ELU-724). Each key signs its own half; neither key moves.
 5. Only then does the owner see the exact statement and authenticate. The
    ticket has the signing scope (like a message), the linked credential signs the
    statement bytes, and both halves go to the registry in one consent document.
-   The registry's answer must be its exact shape (ELU-724): a link answers 201
+   The registry's answer must be its exact shape: a link answers 201
    with `proof_id`, `domain`, `subject`, `generation`, `status` and `verified_at`;
    a revoke answers 200 with `proof_id`, `domain`, `subject`, `status` and
    `revoked_at`, and no `generation`. Numbers must be integers, never booleans.
@@ -239,7 +239,7 @@ Switched off: the app honors `--nostr-link` only when its own `Info.plist` has
 work. Packaging writes no such key. The plugin registers the tool only when a
 reviewed build sets `integrations/buzz/nostr-link.json` to `{"enabled": true}`.
 The registry routes stay off behind `NOSTR_LINKS_ENABLED`. Turning any of these
-on is Stu's call, after the relay question (ELU-899 item 7) is answered.
+on is a separate decision, after the relay question is answered.
 
 The transport admits exactly these routes: `GET
 /v1/agent/<name>/links/nostr/<hex>/challenge?purpose=link|revoke`, `POST

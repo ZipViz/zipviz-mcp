@@ -11,7 +11,7 @@ const ALLOWED_INPUTS = new Set([
   'src/core/owner-setup.ts',
   'src/core/owner-contract.generated.ts',
   'src/core/message-v1.ts',
-  // ELU-1252: statement checks and the signer hand-off only. No crypto or key code.
+  // Statement checks and the signer hand-off only. No crypto or key code.
   'src/core/nostr-link.ts',
   'src/core/nostr-link.generated.ts',
   'src/core/ports.ts',
@@ -60,7 +60,7 @@ for (const entry of catalog) {
     throw new Error('Invalid flat artifact sibling pins.');
   }
 }
-// ELU-1252: off unless a reviewed build sets exactly {"enabled": true}. Missing means off.
+// Off unless a reviewed build sets exactly {"enabled": true}. Missing means off.
 const nostrLink = JSON.parse(await readFile(new URL('../integrations/buzz/nostr-link.json', import.meta.url), 'utf8').catch(() => '{"enabled":false}'));
 if (!nostrLink || typeof nostrLink !== 'object' || Array.isArray(nostrLink) || Object.keys(nostrLink).join() !== 'enabled' ||
     typeof nostrLink.enabled !== 'boolean') throw new Error('Invalid Nostr link switch.');

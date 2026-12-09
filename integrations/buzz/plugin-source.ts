@@ -44,7 +44,7 @@ type Context = {
 type Artifact = Readonly<{ target: string; id: string }>;
 // Defined only at build time from the reviewed artifact catalog. No runtime override.
 declare const __ZIPVIZ_SIGNER_ARTIFACTS__: readonly Artifact[];
-// ELU-1252, defined only at build time from integrations/buzz/nostr-link.json. Off.
+// Defined only at build time from integrations/buzz/nostr-link.json. Off.
 declare const __ZIPVIZ_NOSTR_LINK__: boolean;
 
 export const inject = ['agents', 'host', 'react'];
@@ -150,7 +150,7 @@ export function apply(ctx: Context): void {
   }
   // A build that does not define the switch leaves it off.
   if (typeof __ZIPVIZ_NOSTR_LINK__ !== 'undefined' && __ZIPVIZ_NOSTR_LINK__ === true) {
-    // ELU-1252. The agent signs its own half through Buzz; the signer signs the
+    // The agent signs its own half through Buzz; the signer signs the
     // .viz half after review and Touch ID and submits both. No key passes here.
     ctx.agents.addTool({
       name: 'zipviz_link_nostr',
