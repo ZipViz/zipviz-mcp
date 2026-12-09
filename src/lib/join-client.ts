@@ -3,6 +3,7 @@ import { generateKeyPairSync, randomUUID, type KeyObject } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { JoinStore } from "./join-store.js";
+import { ROUTE_MESSAGES } from "../os-store.js";
 import { protectedSignerSelected, publicBinding } from "../signer/backend.js";
 import { readJoinHandle, type JoinHandle } from "../signer/join-handle.js";
 import {
@@ -47,6 +48,7 @@ const metadataSchema = z.object({
 type Metadata = z.infer<typeof metadataSchema>;
 type Receipt = z.infer<typeof receiptSchema>;
 export type JoinPoll = z.infer<typeof pollSchema>;
+export type JoinReceipt = z.infer<typeof receiptSchema>;
 export type JoinStartInput = z.infer<typeof joinStartSchema>;
 export interface JoinResponse { status: number; body: unknown; retryAfter?: number }
 export type JoinTransport = (path: string, method: "GET" | "POST", bytes?: string) => Promise<JoinResponse>;
@@ -71,6 +73,12 @@ export const JOIN_MESSAGES: Readonly<Record<string, string>> = {
   E_JOIN_STORE: "The private pending store is unavailable or unsafe.",
   E_JOIN_EXISTS: "A key already exists; no key was replaced.", E_JOIN_BUSY: "This pending signup is in use.",
   E_JOIN_INPUT: "Use the closed join input fields.",
+  // Only with ZIPVIZ_LOCAL_SIGNER_ROUTE=1. Draft wording; it may change.
+  E_JOIN_TEST_ONLY: "Key-file mode is test only and cannot sign up a live name. Nothing was saved.",
+  E_JOIN_SIGNER: "The local ZipViz signer did not make the key or sign. Nothing was sent.",
+  E_JOIN_OS_STORE: "The OS password store refused. Nothing was sent.",
+  E_JOIN_RESUME: "This sign-up was started in another session and cannot be resumed here. Start the sign-up again with zipviz_join_start. The earlier attempt will never be used.",
+  ...ROUTE_MESSAGES,
 };
 export class JoinError extends Error {
   constructor(readonly code: string, readonly signupId?: string, readonly retryAfter?: number) {
@@ -135,20 +143,24 @@ export class JoinClient {
     this.audience = options.audience ?? "api.zipviz.ai";
     this.approvalOrigin = options.approvalOrigin ?? "https://zipviz.ai";
   }
-  private receipt(body: unknown, id: string): Receipt {
+  /** @internal Also used by the routed sign-up. */
+  receipt(body: unknown, id: string): Receipt {
     const value = parse(receiptSchema, body, id);
     if (value.signup_id !== id || value.approval_url !== `${this.approvalOrigin}/approve/${value.user_code}`) unexpected(id);
     return value;
   }
-  private async request(path: string, method: "GET" | "POST", bytes?: string): Promise<JoinResponse> {
+  /** @internal */
+  async request(path: string, method: "GET" | "POST", bytes?: string): Promise<JoinResponse> {
     try { return await this.transport(path, method, bytes); }
     catch (error) { if (error instanceof JoinError) throw error; throw new JoinError("E_JOIN_NETWORK"); }
   }
-  private code(response: JoinResponse): string {
+  /** @internal */
+  code(response: JoinResponse): string {
     const body = response.body as { code?: unknown } | null;
     return body && typeof body.code === "string" && Object.hasOwn(JOIN_MESSAGES, body.code) ? body.code : "E_UNEXPECTED_RESPONSE";
   }
-  private async send(bytes: string, id: string): Promise<JoinResponse> {
+  /** @internal */
+  async send(bytes: string, id: string): Promise<JoinResponse> {
     for (let retry = 0;; retry++) {
       let response: JoinResponse;
       try { response = await this.request("/v1/signup/start", "POST", bytes); }
@@ -297,24 +309,32 @@ export class JoinClient {
       return { signup_id: id, state: "cancelled" as const };
     });
   }
+  /**
+   * @internal The sign-up is live with exactly this key, and the registry's
+   * current identity for the name matches it. Used before any adoption.
+   */
+  async liveFor(id: string, publicKeyHex: string): Promise<Extract<JoinPoll, { state: "live" }>> {
+    const live = await this.status({ signup_id: id });
+    if (live.state !== "live" || live.public_key !== publicKeyHex) unexpected(id);
+    const response = await this.request(`/v1/agent/${encodeURIComponent(live.domain)}`, "GET");
+    if (response.status !== 200) unexpected(id);
+    // Lookup has other public fields; read only the explicit identity contract.
+    const current = z.object({ domain, public_key: publicKey, incarnation: z.string().regex(/^[0-9a-f]{32}$/),
+      revision: ms, status: z.literal("registered"), identity_status: z.literal("active") }).safeParse(response.body);
+    if (!current.success || current.data.domain !== live.domain || current.data.public_key !== live.public_key
+      || current.data.incarnation !== live.incarnation) unexpected(id);
+    const subject = `sub1_${Buffer.from(hash(Buffer.from(`${ownerProofFormats.subjectIDPrefix}\0${canonicalize({
+      registry_origin: "https://api.zipviz.ai", domain: live.domain, incarnation: live.incarnation,
+    })}`, "utf8")), "hex").toString("base64url")}`;
+    if (subject !== live.subject_agent_id) unexpected(id);
+    return live;
+  }
   async adopt(id: string) {
     if (!JOIN_UUID.test(id)) throw new JoinError("E_JOIN_INPUT");
     return this.store.withLock(id, async () => {
       const { metadata } = await this.load(id);
       if (metadata.foreign || !metadata.receipt) unexpected(id);
-      const live = await this.status({ signup_id: id });
-      if (live.state !== "live" || live.public_key !== metadata.public_key) unexpected(id);
-      const response = await this.request(`/v1/agent/${encodeURIComponent(live.domain)}`, "GET");
-      if (response.status !== 200) unexpected(id);
-      // Lookup has other public fields; read only the explicit identity contract.
-      const current = z.object({ domain, public_key: publicKey, incarnation: z.string().regex(/^[0-9a-f]{32}$/),
-        revision: ms, status: z.literal("registered"), identity_status: z.literal("active") }).safeParse(response.body);
-      if (!current.success || current.data.domain !== live.domain || current.data.public_key !== live.public_key
-        || current.data.incarnation !== live.incarnation) unexpected(id);
-      const subject = `sub1_${Buffer.from(hash(Buffer.from(`${ownerProofFormats.subjectIDPrefix}\0${canonicalize({
-        registry_origin: "https://api.zipviz.ai", domain: live.domain, incarnation: live.incarnation,
-      })}`, "utf8")), "hex").toString("base64url")}`;
-      if (subject !== live.subject_agent_id) unexpected(id);
+      const live = await this.liveFor(id, metadata.public_key);
       metadata.adoption_domain = live.domain;
       await this.store.write(id, metadata);
       if (protectedSignerSelected()) {
