@@ -32,7 +32,7 @@ export function createClientServer(opts?: {
 }): McpServer {
   const server = new McpServer({
     name: "zipviz-mcp",
-    version: "2.1.0",
+    version: "3.0.0",
   });
 
   opts?.instrument?.(server);

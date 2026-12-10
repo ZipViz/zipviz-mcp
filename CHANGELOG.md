@@ -4,62 +4,73 @@ All notable changes to this project are listed here.
 
 ## Unreleased
 
+## 3.0.0
+
+This section summarizes the accumulated changes for users upgrading from npm 1.1.1.
+The earlier 2.x sections below retain the individual source versions.
+
+### Breaking changes and migration
+
+- Network sends use recipient-bound V2 envelopes. V1-only receivers must upgrade. Replies
+  authenticate through a locally verified V2 receipt bound to the original send.
+- The stdio `zipviz_sign_message` tool refuses a caller-supplied `timestamp`. Omit that field
+  when signing, then pass the returned timestamp and base64 signature unchanged to
+  `zipviz_verify`. Trusted programmatic signing APIs retain their own timestamp parameters.
+- The package exposes four public import paths: `zipviz-mcp/core`,
+  `zipviz-mcp/one-sign-up`, `zipviz-mcp/key-custody` and `zipviz-mcp/os-store`.
+  Use these entry points instead of importing internal `dist` paths; the exports map restricts
+  deep imports that npm 1.1.1 allowed.
+- Tool schemas use Zod 4 and omit `additionalProperties: false`. Unknown input fields are
+  stripped before a tool runs, apart from fields explicitly refused by its handler.
+
 ### Added
 
-- LangChain adapter (`integrations/langchain`): a thin LangChain JS adapter on the
-  shared core. Lookup, verify and standing, plus signing through the local signer as platform
-  `langchain` only when a signer and the agent's reference are passed; read-only by default. No
-  sign-up logic, key storage, crypto or new dependency. Python LangChain, LangGraph and CrewAI
-  load the existing `zipviz-mcp` server unchanged. Source only, not in the npm package.
-- `zipviz-mcp/key-custody`: session keys and owner key rotation for the registry's key custody
-  routes, which are off by default. Builds and checks the signed requests, a crash-safe rotation
-  flow with recovery, and card checks for session keys. It holds no key and adds no MCP tool.
-- One sign-up contract (`contracts/one-sign-up.json`, `docs/one-sign-up.md`): the five sign-up
-  steps, the start hint, the platform list, where-the-key-is-held labels, and shared public
-  test vectors that the Mac host library and the portable core both pass. `zipviz-mcp/one-sign-up`
-  exports `parseStartHint`, `adoptDecision`, `isSignerLabel` and `isCustodyLabel`; the Buzz bundle is unchanged. Nothing is live.
-- Mac signer (`native/SignerHost`): a start hint from the website (`zipviz-signer://start?hint=`)
-  or a plugin (`--start-hint`) opens the owner manager for any contract platform with the agent
-  fixed on screen, and a registration started this way reports `mac-app` in the signed sign-up.
-  A hint never makes or picks a key or skips the review and Touch ID. Switched off: no bundle
-  declares the URL scheme or the `ZipVizSignUpStart` key yet (ELU-1247).
-- Buzz Link through the signer: the Buzz plugin's `zipviz_link_nostr` tool reads the
-  registry's fixed link statement, has the Buzz agent sign its own half with its own key through
-  Buzz, and hands that public event to the signer (`--nostr-link`). The signer rereads the
-  registry, checks the agent's half (statement, author, event ID; the registry checks its BIP-340
-  signature), shows the statement for review and Touch ID, signs the .viz half and submits both. Revoke works the same way. One-sided, swapped, expired and wrong-agent requests are
-  refused before any signature is asked for. The plugin gains no crypto or key code. Switched off in
-  both places: `integrations/buzz/nostr-link.json` is `false` and no bundle declares `ZipVizNostrLink`;
-  the registry routes stay behind `NOSTR_LINKS_ENABLED`.
-- Sign-up and signing through the local signer, off unless
-  `ZIPVIZ_LOCAL_SIGNER_ROUTE=1`: the join tools use the Mac app or server signer, then the OS
-  password store route, then a plain message; key files only with
-  `ZIPVIZ_KEY_FILE_MODE=test-only` and never for the live registry (start, resume, cancel and adopt; default transport or live audience in any spelling). `zipviz_sign_message` and
-  `zipviz_send` sign through the signer, or through the OS password store for a name adopted there (Windows and Linux). Tool names and input shapes are unchanged. See
-  `docs/local-signer-route.md`.
-- Short-lived keys for unattended and hosted agents, off unless `ZIPVIZ_SESSION_KEYS=1`:
-  `zipviz_session_key_request`, `zipviz_session_key_status` and `zipviz_session_key_sign`. The agent
-  makes the key and keeps it in `~/.zipviz/session-keys` (owner-only); only the public request leaves.
-  The owner's signer approves through one closed operation, `session-grant`: it signs a grant and
-  nothing else, refuses more than 30 days, uses off the fixed list, requests over 24 hours old and
-  requests changed after the review, and asks the owner first. Card label `session`. No renewal.
-  Off, the tool list is unchanged. See `docs/session-keys.md`.
-- The verify tool accepts the five `403 E_SESSION_KEY_*` refusals as verdicts and reports
-  `key_kind: "session"` when a session key signed.
+- Four stdio sign-up tools: `zipviz_join_start`, `zipviz_join_status`, `zipviz_join_cancel`
+  and `zipviz_join_adopt`. The default MCP catalog grows from six tools to ten. Starting
+  returns an approval URL, code and key fingerprint; adoption checks the registered identity and key.
+- A portable core for lookup, verification, standing, message envelopes and signer clients,
+  plus shared sign-up hints, custody labels and adoption checks.
+- Key-custody client helpers for session-key requests, owner-key rotation and recovery,
+  and session-key card checks. Verification recognizes `E_SESSION_KEY_*` refusals and reports
+  `key_kind: "session"` for session-key signatures.
+- Optional local-signer and OS password store routes, and optional short-lived session-key
+  tools. The switches and defaults are listed below.
+
+### Defaults and optional routes
+
+- The existing file-backed sign-up and signing route remains the default. This release
+  changes no feature-switch defaults or hosted registry settings.
+- `ZIPVIZ_LOCAL_SIGNER_ROUTE=1` selects the local-signer interface. In that route, a signer
+  takes priority; test-only key files require `ZIPVIZ_KEY_FILE_MODE=test-only` and refuse the
+  live registry. The OS password store also requires `ZIPVIZ_OS_STORE_ROUTE=1`.
+- OS-store sign-up returns an owner warning before creating a key or sending a request;
+  continuing requires `accept_store_warning: true`. Signer transports, owner warning copy
+  and platform setup remain separate integration requirements.
+- `ZIPVIZ_SESSION_KEYS=1` adds `zipviz_session_key_request`, `zipviz_session_key_status`
+  and `zipviz_session_key_sign`, bringing the catalog to thirteen tools. Agent-side keys
+  are retained with owner-only permissions. Grants last at most 30 days and require
+  owner approval; requests older than 24 hours and requests changed after review are refused.
 
 ### Security
 
-- `zipviz_sign_message` no longer lets the caller choose the signed time. A call that passes
-  `timestamp` is refused and nothing is signed; the signed time is always the current time, returned
-  in the result. Before, a caller could get a signature dated ahead that would pass verification later.
-- OS password store route: `zipviz_join_start` now returns the owner warning first (`state: "warning"`) and
-  makes no key and sends nothing. The key is made only when the call is repeated with
-  `accept_store_warning: true`. The acceptance is not part of the signed request.
-- Outbound guard: refuses NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`) addresses whose embedded IPv4 is not
-  public, and refuses `64:ff9b:1::/48`, `100::/64`, `2001:db8::/32` and `2001:2::/48`.
-- Mac signer: the runtime self-check now pins the release Team ID in its code requirement, the same
-  requirement the install check uses.
-- `cross-spawn` 7.0.6 to 7.1.2 (lockfile only).
+- Fixed-origin registry, verification and behavior requests refuse redirects. Protocol
+  admission checks canonical timestamps, signature encodings, receipt nonces and positive
+  signed-envelope lifetimes. The outbound policy hook supports asynchronous completion.
+- Outbound guards reject special-use IPv6 ranges and NAT64/6to4 addresses embedding
+  non-public IPv4 addresses.
+- Runtime dependency updates include `@modelcontextprotocol/sdk` 1.32.2 and Zod 4, with
+  overrides for transitive HTTP dependencies. The lockfile updates `cross-spawn` to 7.1.2.
+
+### Repository integrations
+
+- The repository also includes a verify-first Buzz plugin, Band and LangChain adapters,
+  native macOS signer and packaging source, owner setup, sign-up start hints, Buzz Nostr
+  linking, session-grant approval and synthetic rehearsal tooling. Native self-checks pin
+  the release Team ID. Platform switches retain their existing defaults.
+- The npm artifact contains compiled JavaScript and TypeScript declarations under `dist`,
+  its manifest, README, LICENSE and NOTICE. Platform adapter directories, native app builds,
+  development scripts, tests and fixtures are repository deliverables, separate from this artifact.
+
 
 ## 2.1.0
 
