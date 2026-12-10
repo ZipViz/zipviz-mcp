@@ -323,7 +323,7 @@ export function registerSignMessage(server: McpServer, route: SigningRoute = sig
     "zipviz_sign_message",
     {
       description:
-        "Legacy local cryptographic primitive only; its V1 signature does not authorize network delivery and has no recipient or context binding. Sign a message locally with an agent's configured Ed25519 private key and the v=1 canonical-JSON envelope `{v:1, from, message, timestamp}` that api.zipviz.ai /v1/verify accepts. Returns the base64 signature, the timestamp baked into the signed payload, and signing_version:1. No network calls.",
+        "Legacy local cryptographic primitive only; its V1 signature does not authorize network delivery and has no recipient or context binding. Sign a message locally with an agent's configured Ed25519 private key and the v=1 canonical-JSON envelope `{v:1, from, message, timestamp}` that api.zipviz.ai /v1/verify accepts. The signed timestamp is always the current time at signing; it cannot be chosen. Returns the base64 signature, that timestamp (send it alongside the signature), and signing_version:1. No network calls.",
       inputSchema: {
         viz_domain: z
           .string()
@@ -345,10 +345,17 @@ export function registerSignMessage(server: McpServer, route: SigningRoute = sig
           .max(MAX_TIMESTAMP_CHARS)
           .optional()
           .describe(
-            "Optional ISO 8601 timestamp to bake into the signed payload. Defaults to `new Date().toISOString()` at sign time. Callers that need to send the timestamp alongside the signature (e.g. zipviz_send) should read it back from the return value."
+            "NOT PERMITTED. The signed time is always the current time at " +
+              "signing. Passing timestamp is rejected: a chosen time would let " +
+              "a caller get a signature that only becomes valid later. Read the " +
+              "signed time back from the return value."
           ),
       },
     },
+    // No caller-chosen timestamp. The signing time is always this process's
+    // clock, so a caller cannot get a signature dated ahead for later use. The
+    // field stays in the schema only so a caller that sends it gets a clear
+    // refusal instead of having it silently dropped.
     async ({ viz_domain, message, key_path, timestamp }) => {
       // Tool-boundary guard. A relay may apply these same restrictions, but the
       // stdio transport and any direct caller bypass a relay entirely. A prompt-injected
@@ -365,6 +372,19 @@ export function registerSignMessage(server: McpServer, route: SigningRoute = sig
               text:
                 "key_path is not permitted. zipviz_sign_message always uses " +
                 "the configured local agent key. No signing happened.",
+            },
+          ],
+          isError: true,
+        };
+      }
+      if (timestamp !== undefined) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text:
+                "timestamp is not permitted. zipviz_sign_message always signs " +
+                "with the current time. No signing happened.",
             },
           ],
           isError: true,
@@ -389,7 +409,6 @@ export function registerSignMessage(server: McpServer, route: SigningRoute = sig
         const result = await signMessage({
           viz_domain,
           message,
-          timestamp,
         }, route);
         return {
           content: [

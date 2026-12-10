@@ -49,6 +49,9 @@ All notable changes to this project are listed here.
 
 ### Security
 
+- `zipviz_sign_message` no longer lets the caller choose the signed time. A call that passes
+  `timestamp` is refused and nothing is signed; the signed time is always the current time, returned
+  in the result. Before, a caller could get a signature dated ahead that would pass verification later.
 - OS password store route: `zipviz_join_start` now returns the owner warning first (`state: "warning"`) and
   makes no key and sends nothing. The key is made only when the call is repeated with
   `accept_store_warning: true`. The acceptance is not part of the signed request.

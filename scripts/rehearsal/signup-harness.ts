@@ -312,8 +312,8 @@ async function signUpAndSign(call: Awaited<ReturnType<typeof connect>>, registry
   const base = { steps, signupId, domain, custodyReported: started.json.custody_reported, routeTaken: started.json.route,
     keyFingerprint: started.json.key_fingerprint, publicKey: registry.card(domain).publicKey };
   if (opts.sign === false) return { ...base, transfer: undefined as unknown as Record<string, unknown> };
-  const timestamp = new Date().toISOString();
-  const signed = await call("zipviz_sign_message", { viz_domain: domain, message: MESSAGE, timestamp });
+  const signed = await call("zipviz_sign_message", { viz_domain: domain, message: MESSAGE });
+  const timestamp = String(signed.json.timestamp ?? "");
   const signature = String(signed.json.signature ?? "");
   const card = registry.card(domain);
   const locallyValid = !signed.isError && verify(null, Buffer.from(canonicalMessageV1({ from: domain, message: MESSAGE, timestamp })),
