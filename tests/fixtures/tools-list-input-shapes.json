@@ -67,6 +67,10 @@
         },
         "signup_id": {
           "type": "string"
+        },
+        "accept_store_warning": {
+          "type": "boolean",
+          "const": true
         }
       },
       "$schema": "http://json-schema.org/draft-07/schema#",

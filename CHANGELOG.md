@@ -47,6 +47,17 @@ All notable changes to this project are listed here.
 - The verify tool accepts the five `403 E_SESSION_KEY_*` refusals as verdicts and reports
   `key_kind: "session"` when a session key signed.
 
+### Security
+
+- OS password store route: `zipviz_join_start` now returns the owner warning first (`state: "warning"`) and
+  makes no key and sends nothing. The key is made only when the call is repeated with
+  `accept_store_warning: true`. The acceptance is not part of the signed request.
+- Outbound guard: refuses NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`) addresses whose embedded IPv4 is not
+  public, and refuses `64:ff9b:1::/48`, `100::/64`, `2001:db8::/32` and `2001:2::/48`.
+- Mac signer: the runtime self-check now pins the release Team ID in its code requirement, the same
+  requirement the install check uses.
+- `cross-spawn` 7.0.6 to 7.1.2 (lockfile only).
+
 ## 2.1.0
 
 ### Added

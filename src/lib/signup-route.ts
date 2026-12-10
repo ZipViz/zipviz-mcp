@@ -39,10 +39,19 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /** What the join tools call. JoinClient and RoutedJoinClient both fit. */
 export interface JoinTools {
-  start(input: JoinStartInput): Promise<unknown>;
+  start(input: JoinStartInput, options?: JoinStartOptions): Promise<unknown>;
   status(input: z.infer<typeof joinStatusSchema>): Promise<unknown>;
   cancel(signupId: string): Promise<unknown>;
   adopt(signupId: string): Promise<unknown>;
+}
+
+/** Per-call choices for a new sign-up that are not part of the signed request. */
+export interface JoinStartOptions {
+  /**
+   * The owner has seen OS_STORE_WARNING. The OS password store route makes no
+   * key until this is true: the first call returns the warning instead.
+   */
+  acceptStoreWarning?: boolean;
 }
 
 export interface SignUpRouteOptions {
@@ -68,6 +77,10 @@ export const OS_STORE_ROUTE_NOTE =
   "This is the weaker route: the key is kept in this computer's password store, and any program you run can read it. " +
   "The stronger routes are the ZipViz Mac app and the ZipViz server signer.";
 export const KEY_FILE_ROUTE_NOTE = "Key-file mode is test only. It never signs up a live name.";
+
+export const STORE_WARNING_NEXT_STEP =
+  "No key was made and nothing was sent. Show this warning to your human. Only if they agree, call zipviz_join_start again " +
+  "with the same fields and accept_store_warning: true.";
 
 const OWNER_INSTRUCTIONS =
   "Give your human the approval URL, code and key fingerprint. Only approve if this key matches what your agent showed you.";
@@ -195,7 +208,8 @@ export class RoutedJoinClient implements JoinTools {
     const platformRef = { kind: "signer-label" as const, value: `sl1_${randomBytes(16).toString("base64url")}` };
     let bytes = "";
     // The store route makes the key straight into the store and signs with
-    // the key read back; nothing is sent from inside it.
+    // the key read back; nothing is sent from inside it. The owner already
+    // saw and accepted the warning on the previous call (see start).
     const made = await osStoreSignUp({ store, show: () => {}, fields, platform: "mcp", platformRef, signupId: id,
       issuedAt: this.now(), audience: this.audience, send: async signed => { bytes = signed; } });
     const reported = { platform: "mcp" as const, platform_ref: platformRef, custody_reported: "os-store" as const };
@@ -228,7 +242,7 @@ export class RoutedJoinClient implements JoinTools {
     };
   }
 
-  async start(input: JoinStartInput) {
+  async start(input: JoinStartInput, options: JoinStartOptions = {}) {
     const parsed = joinStartSchema.safeParse(input);
     if (!parsed.success) throw new JoinError("E_JOIN_INPUT");
     const value = parsed.data;
@@ -249,6 +263,11 @@ export class RoutedJoinClient implements JoinTools {
     if (route === "key-file") {
       this.testOnly();
       return { ...await this.registry.start(value), route: "key-file", custody_reported: KEY_FILE_TEST_ONLY, route_note: KEY_FILE_ROUTE_NOTE };
+    }
+    // The owner sees the store warning before any key exists, not after.
+    if (route === "os-store" && options.acceptStoreWarning !== true) {
+      return { state: "warning" as const, route, custody_reported: "os-store" as const, warning: OS_STORE_WARNING,
+        route_note: OS_STORE_ROUTE_NOTE, next_step: STORE_WARNING_NEXT_STEP };
     }
     const id = this.uuid();
     if (!JOIN_UUID.test(id)) throw new JoinError("E_JOIN_INPUT");

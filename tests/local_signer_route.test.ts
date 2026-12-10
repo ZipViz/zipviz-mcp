@@ -15,7 +15,7 @@ import { canonicalMessageV1 } from "../src/core/message-v1.js";
 import { canonicalEnvelopeV2 } from "../src/core/envelope.js";
 import { signEnvelopeV2 } from "../src/tools/sign_message.js";
 import {
-  LINUX_SECRET_TOOL, OsStore, OS_STORE_ROUTE_FLAG, OS_STORE_SERVICE, windowsPowerShellPath, type StoreCall, type ToolResult,
+  LINUX_SECRET_TOOL, OsStore, OS_STORE_ROUTE_FLAG, OS_STORE_SERVICE, OS_STORE_WARNING, windowsPowerShellPath, type StoreCall, type ToolResult,
 } from "../src/os-store.js";
 import {
   KEY_FILE_MODE_FLAG, KEY_FILE_TEST_ONLY, SIGNER_ROUTE_FLAG, signingRouteFor, type LocalSigner, type SignerPurpose,
@@ -35,6 +35,8 @@ const DOMAIN = "fixture.z.viz";
 const INCARNATION = "0123456789abcdef0123456789abcdef";
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
 const NEW_SIGNUP = { name: "fixture", owner_email: "owner@example.test", runtime: "other" };
+/** The OS password store route needs the owner to have seen the warning first. */
+const STORE_SIGNUP = { ...NEW_SIGNUP, accept_store_warning: true };
 
 const rawPublic = (key: KeyObject) => (createPublicKey(key).export({ type: "spki", format: "der" }) as Buffer).subarray(-32).toString("hex");
 const publicFromHex = (hex: string) => createPublicKey({ key: Buffer.concat([SPKI, Buffer.from(hex, "hex")]), format: "der", type: "spki" });
@@ -252,7 +254,7 @@ describe("no signer", () => {
     const store = fakeStore();
     const { call } = await connect({ env: { ...on, [OS_STORE_ROUTE_FLAG]: "1" }, signer: null, store: store.store,
       platform: "linux", join: joinOptions(registry) });
-    const result = await call("zipviz_join_start", NEW_SIGNUP);
+    const result = await call("zipviz_join_start", STORE_SIGNUP);
     expect(result.isError, result.text).toBe(false);
     expect(result.json).toMatchObject({ route: "os-store", custody_reported: "os-store", approval_url: "https://zipviz.ai/approve/BCDF-GHJK" });
     // Plain words: this is the weaker route, and the stronger ones are named.
@@ -262,6 +264,42 @@ describe("no signer", () => {
     expect(registry.held.get(SIGNUP_ID)!.body).toMatchObject({ custody_reported: "os-store", platform: "mcp" });
     expect(store.entries.has(SIGNUP_ID)).toBe(true);
     expect(await filesUnder(home)).toEqual([]);
+  });
+
+  it("returns the owner warning first, and makes no key and sends nothing until the warning is accepted", async () => {
+    const registry = fakeRegistry();
+    const store = fakeStore();
+    const { call } = await connect({ env: { ...on, [OS_STORE_ROUTE_FLAG]: "1" }, signer: null, store: store.store,
+      platform: "linux", join: joinOptions(registry) });
+    const first = await call("zipviz_join_start", NEW_SIGNUP);
+    expect(first.isError, first.text).toBe(false);
+    expect(first.json).toMatchObject({ state: "warning", route: "os-store", warning: OS_STORE_WARNING });
+    expect(String(first.json!.route_note)).toMatch(/weaker/i);
+    expect(String(first.json!.next_step)).toMatch(/accept_store_warning/);
+    expect(first.json).not.toHaveProperty("signup_id");
+    expect(store.calls).toEqual([]);
+    expect(store.entries.size).toBe(0);
+    expect(registry.requests).toEqual([]);
+
+    const accepted = await call("zipviz_join_start", STORE_SIGNUP);
+    expect(accepted.isError, accepted.text).toBe(false);
+    expect(accepted.json).toMatchObject({ route: "os-store", signup_id: SIGNUP_ID, warning: OS_STORE_WARNING });
+    expect(store.entries.has(SIGNUP_ID)).toBe(true);
+    // The acceptance flag is not part of the signed request.
+    expect(registry.held.get(SIGNUP_ID)!.body).not.toHaveProperty("accept_store_warning");
+  });
+
+  it("the acceptance flag must be exactly true", async () => {
+    const registry = fakeRegistry();
+    const store = fakeStore();
+    const { call } = await connect({ env: { ...on, [OS_STORE_ROUTE_FLAG]: "1" }, signer: null, store: store.store,
+      platform: "linux", join: joinOptions(registry) });
+    for (const value of [false, "yes", 1]) {
+      const result = await call("zipviz_join_start", { ...NEW_SIGNUP, accept_store_warning: value });
+      expect(result.json?.state === "warning" || result.isError, result.text).toBe(true);
+    }
+    expect(store.calls).toEqual([]);
+    expect(registry.requests).toEqual([]);
   });
 
   it("with no store, returns the plain message, makes no key and writes nothing to disk", async () => {
@@ -423,7 +461,7 @@ describe("an os-store name signs after adopt", () => {
     const store = fakeStore();
     const fileKey = await plantKeyFile(DOMAIN);
     const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
-    await call("zipviz_join_start", NEW_SIGNUP);
+    await call("zipviz_join_start", STORE_SIGNUP);
     registry.approve();
     const adopted = await call("zipviz_join_adopt", { signup_id: SIGNUP_ID });
     expect(adopted.isError, adopted.text).toBe(false);
@@ -455,7 +493,7 @@ describe("an os-store name signs after adopt", () => {
     const registry = fakeRegistry();
     const store = fakeStore();
     const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
-    await call("zipviz_join_start", NEW_SIGNUP);
+    await call("zipviz_join_start", STORE_SIGNUP);
     registry.approve();
     await call("zipviz_join_adopt", { signup_id: SIGNUP_ID });
     const route = signingRouteFor({ env: storeOn, signer: null, store: store.store, platform: "linux" });
@@ -471,7 +509,7 @@ describe("an os-store name signs after adopt", () => {
     const registry = fakeRegistry();
     const store = fakeStore();
     const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
-    await call("zipviz_join_start", NEW_SIGNUP);
+    await call("zipviz_join_start", STORE_SIGNUP);
     const signed = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello" });
     expect(signed.isError).toBe(true);
     expect(signed.text).toMatch(/zipviz_join_adopt/);
@@ -482,7 +520,7 @@ describe("an os-store name signs after adopt", () => {
     const registry = fakeRegistry();
     const store = fakeStore();
     const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
-    await call("zipviz_join_start", NEW_SIGNUP);
+    await call("zipviz_join_start", STORE_SIGNUP);
     const adopted = await call("zipviz_join_adopt", { signup_id: SIGNUP_ID });
     expect(adopted.isError).toBe(true);
     expect(await filesUnder(home)).toEqual([]);
@@ -492,7 +530,7 @@ describe("an os-store name signs after adopt", () => {
     const registry = fakeRegistry();
     const store = fakeStore();
     const first = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
-    await first.call("zipviz_join_start", NEW_SIGNUP);
+    await first.call("zipviz_join_start", STORE_SIGNUP);
     const second = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
     const resumed = await second.call("zipviz_join_start", { signup_id: SIGNUP_ID });
     expect(resumed.isError).toBe(true);
@@ -577,7 +615,7 @@ describe("os-store names work on Windows", () => {
       const registry = fakeRegistry();
       const store = fakeStore("win32");
       const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "win32", join: joinOptions(registry) });
-      const started = await call("zipviz_join_start", NEW_SIGNUP);
+      const started = await call("zipviz_join_start", STORE_SIGNUP);
       expect(started.isError, started.text).toBe(false);
       registry.approve();
       const adopted = await call("zipviz_join_adopt", { signup_id: SIGNUP_ID });
@@ -608,7 +646,7 @@ describe("os-store names work on Windows", () => {
       await mkdir(join(home, ".zipviz"));
       await symlink(elsewhere, join(home, ".zipviz", "os-store-names"), "dir");
       const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "win32", join: joinOptions(registry) });
-      await call("zipviz_join_start", NEW_SIGNUP);
+      await call("zipviz_join_start", STORE_SIGNUP);
       registry.approve();
       const adopted = await call("zipviz_join_adopt", { signup_id: SIGNUP_ID });
       expect(adopted.isError).toBe(true);
@@ -626,7 +664,7 @@ describe("os-store names work on Windows", () => {
       await mkdir(elsewhere);
       await symlink(elsewhere, join(home, ".zipviz"), "dir");
       const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "win32", join: joinOptions(registry) });
-      await call("zipviz_join_start", NEW_SIGNUP);
+      await call("zipviz_join_start", STORE_SIGNUP);
       registry.approve();
       expect((await call("zipviz_join_adopt", { signup_id: SIGNUP_ID })).isError).toBe(true);
       expect(await filesUnder(elsewhere)).toEqual([]);
@@ -640,7 +678,7 @@ describe("os-store names work on Windows", () => {
     await mkdir(join(home, ".zipviz", "os-store-names"));
     await chmod(join(home, ".zipviz", "os-store-names"), 0o770);
     const { call } = await connect({ env: storeOn, signer: null, store: store.store, platform: "linux", join: joinOptions(registry) });
-    await call("zipviz_join_start", NEW_SIGNUP);
+    await call("zipviz_join_start", STORE_SIGNUP);
     registry.approve();
     const adopted = await call("zipviz_join_adopt", { signup_id: SIGNUP_ID });
     expect(adopted.isError).toBe(true);
