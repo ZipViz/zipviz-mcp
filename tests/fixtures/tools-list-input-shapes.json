@@ -166,7 +166,7 @@
           "type": "string"
         },
         "timestamp": {
-          "description": "Optional ISO 8601 timestamp to bake into the signed payload. Defaults to `new Date().toISOString()` at sign time. Callers that need to send the timestamp alongside the signature (e.g. zipviz_send) should read it back from the return value.",
+          "description": "NOT PERMITTED. The signed time is always the current time at signing. Passing timestamp is rejected: a chosen time would let a caller get a signature that only becomes valid later. Read the signed time back from the return value.",
           "type": "string",
           "maxLength": 64
         }

@@ -370,9 +370,9 @@ describe("signing goes through the signer", () => {
     fake.keys.set(DOMAIN, agentKey);
     const fileKey = await plantKeyFile(DOMAIN);
     const { call } = await connect({ env: on, signer: fake.signer, store: null, platform: "linux" });
-    const result = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello", timestamp: "2026-12-09T00:00:00.000Z" });
+    const result = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello" });
     expect(result.isError, result.text).toBe(false);
-    const payload = Buffer.from(canonicalMessageV1({ from: DOMAIN, message: "hello", timestamp: "2026-12-09T00:00:00.000Z" }), "utf8");
+    const payload = Buffer.from(canonicalMessageV1({ from: DOMAIN, message: "hello", timestamp: String(result.json!.timestamp) }), "utf8");
     const signature = Buffer.from(String(result.json!.signature), "base64");
     expect(verify(null, payload, publicFromHex(rawPublic(agentKey)), signature)).toBe(true);
     expect(verify(null, payload, createPublicKey(fileKey), signature)).toBe(false);
@@ -467,9 +467,9 @@ describe("an os-store name signs after adopt", () => {
     expect(adopted.isError, adopted.text).toBe(false);
     expect(adopted.json).toMatchObject({ state: "adopted", domain: DOMAIN, route: "os-store" });
 
-    const timestamp = "2026-12-09T00:00:00.000Z";
-    const signed = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello", timestamp });
+    const signed = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello" });
     expect(signed.isError, signed.text).toBe(false);
+    const timestamp = String(signed.json!.timestamp);
     const payload = Buffer.from(canonicalMessageV1({ from: DOMAIN, message: "hello", timestamp }), "utf8");
     const signature = Buffer.from(String(signed.json!.signature), "base64");
     expect(verify(null, payload, publicFromHex(registry.held.get(SIGNUP_ID)!.publicKey), signature)).toBe(true);
@@ -622,9 +622,9 @@ describe("os-store names work on Windows", () => {
       expect(adopted.isError, adopted.text).toBe(false);
       expect(adopted.json).toMatchObject({ state: "adopted", domain: DOMAIN, route: "os-store" });
 
-      const timestamp = "2026-12-09T00:00:00.000Z";
-      const signed = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello", timestamp });
+      const signed = await call("zipviz_sign_message", { viz_domain: DOMAIN, message: "hello" });
       expect(signed.isError, signed.text).toBe(false);
+      const timestamp = String(signed.json!.timestamp);
       const payload = Buffer.from(canonicalMessageV1({ from: DOMAIN, message: "hello", timestamp }), "utf8");
       expect(verify(null, payload, publicFromHex(registry.held.get(SIGNUP_ID)!.publicKey),
         Buffer.from(String(signed.json!.signature), "base64"))).toBe(true);
