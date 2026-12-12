@@ -142,8 +142,8 @@ describe("one sign-up contract (ELU-1244)", () => {
   });
 
   describe("platforms, custody labels and Stu's decisions", () => {
-    it("lists the five platforms and the custody labels", () => {
-      expect(Object.keys(meta.platforms)).toEqual(["buzz", "mcp", "band", "langchain", "ans"]);
+    it("lists the platforms and the custody labels", () => {
+      expect(Object.keys(meta.platforms)).toEqual(["buzz", "mcp", "band", "langchain", "ans", "cli"]);
       expect(Object.keys(meta.custody.labels)).toEqual(["mac-app", "server-signer", "os-store", "session", "app-session", "file-legacy"]);
       for (const rule of Object.values<any>(meta.custody.labels)) expect(rule.card).toMatch(/\(reported\)$/);
     });

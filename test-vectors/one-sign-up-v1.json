@@ -36,6 +36,54 @@
       }
     },
     {
+      "id": "hint.cli.register",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"cli\",\"action\":\"register\",\"wanted_name\":\"fixture-cli\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.cli.link",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"cli\",\"action\":\"link\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.cli.choose",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"cli\",\"action\":\"choose\"}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "hint.refuse.cli-agent-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"cli\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-agent\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.cli-owner-ref",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"cli\",\"action\":\"register\",\"owner_ref\":{\"kind\":\"platform-id\",\"value\":\"fixture-owner\"}}",
+      "expected": {
+        "code": "E_HINT_REF"
+      }
+    },
+    {
+      "id": "hint.refuse.cli-caller-signer-label",
+      "kind": "hint",
+      "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"cli\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"signer-label\",\"value\":\"sl1_AAAAAAAAAAAAAAAAAAAAAA\"}}",
+      "expected": {
+        "code": "E_HINT_AUTHORITY"
+      }
+    },
+    {
       "id": "hint.band.with-ref",
       "kind": "hint",
       "input": "{\"v\":1,\"type\":\"zipviz.signup.hint\",\"platform\":\"band\",\"action\":\"register\",\"agent_ref\":{\"kind\":\"platform-id\",\"value\":\"00000000-0000-4000-8000-00000000b4d1\"}}",
