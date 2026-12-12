@@ -78,6 +78,7 @@ give the same answer to the same bytes (full list in `x-zipviz.hint.refusalOrder
 | `band` | optional, `platform-id` (the Band agent ID, a UUID) | none | link, register, choose | yes |
 | `langchain` | optional, `platform-id` | none | link, register, choose | no, ELU-1255 confirms |
 | `ans` | required, `platform-id` (the ANS name) | none | link only | no, ELU-1253 confirms |
+| `cli` | none: the signer assigns a `signer-label` | none | link, register, choose | yes |
 
 Reference kinds:
 

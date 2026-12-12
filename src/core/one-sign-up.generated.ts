@@ -46,7 +46,8 @@ export const ONE_SIGN_UP_CONTRACT = {
             "mcp",
             "band",
             "langchain",
-            "ans"
+            "ans",
+            "cli"
           ]
         },
         "action": {
@@ -130,7 +131,8 @@ export const ONE_SIGN_UP_CONTRACT = {
             "mcp",
             "band",
             "langchain",
-            "ans"
+            "ans",
+            "cli"
           ]
         },
         "platform_ref": {
@@ -406,6 +408,17 @@ export const ONE_SIGN_UP_CONTRACT = {
           "link"
         ],
         "linkOnly": "the ANS key stays where GoDaddy tooling put it; the signer never makes or holds it (decision 7)"
+      },
+      "cli": {
+        "agentRef": "none",
+        "agentRefKinds": [],
+        "ownerRefKinds": [],
+        "formatConfirmed": true,
+        "actions": [
+          "link",
+          "register",
+          "choose"
+        ]
       }
     },
     "platformIdPattern": "^[a-z][a-z0-9-]{1,31}$",
