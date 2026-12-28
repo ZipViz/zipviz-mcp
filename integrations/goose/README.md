@@ -37,8 +37,9 @@ at the top level of the same file:
 GOOSE_MODE: approve
 ```
 
-goose then asks before every tool call. In this mode a run with no terminal stops with an
-error when it reaches a tool.
+goose then asks before it uses any ZipViz tool, unless you have set that tool to always allow.
+Smart approval (`smart_approve`) is weaker: there, the AI model can decide that a call needs no
+approval. In `approve` mode a run with no terminal stops with an error when it reaches a tool.
 
 ## Check an agent, read-only
 
