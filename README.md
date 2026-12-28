@@ -122,8 +122,8 @@ extensions:
 goose runs tools without asking unless you change its
 [permission mode](https://goose-docs.ai/docs/guides/managing-tools/goose-permissions), so this entry
 offers only the tools that look up and check. To let goose sign (step 4) or send as your agent,
-switch to an approval mode first, then add `zipviz_sign_message` or `zipviz_send` to
-`available_tools`.
+add `GOOSE_MODE: approve` at the top level of the same file first, so goose asks before it uses a
+tool. Then add `zipviz_sign_message` or `zipviz_send` to `available_tools`.
 
 To check one agent without changing your config, use the
 [check-agent recipe](integrations/goose/check-agent.yaml) from a clone of this repository:
