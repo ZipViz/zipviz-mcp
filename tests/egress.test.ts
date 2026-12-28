@@ -58,6 +58,32 @@ describe("isBlockedAddress", () => {
   });
 });
 
+describe("isBlockedAddress: IPv6 forms that carry or stand in for an IPv4", () => {
+  it.each([
+    "64:ff9b::a00:1",          // NAT64 of 10.0.0.1
+    "64:ff9b::7f00:1",         // NAT64 of 127.0.0.1
+    "64:ff9b::a9fe:a9fe",      // NAT64 of 169.254.169.254
+    "64:ff9b::c0a8:101",       // NAT64 of 192.168.1.1
+    "64:ff9b:1::808:808",      // local-use NAT64, refused whatever it carries
+    "2002:a00:1::1",           // 6to4 of 10.0.0.1
+    "2002:7f00:1::",           // 6to4 of 127.0.0.1
+    "2002:a9fe:a9fe::1",       // 6to4 of 169.254.169.254
+    "100::1",                  // discard-only
+    "2001:db8::1",             // documentation
+    "2001:2::1",               // benchmarking
+  ])("blocks %s", (ip) => {
+    expect(isBlockedAddress(ip)).toBe(true);
+  });
+
+  it.each([
+    "64:ff9b::808:808",        // NAT64 of 8.8.8.8
+    "2002:808:808::1",         // 6to4 of 8.8.8.8
+    "2001:4860:4860::8888",
+  ])("allows public %s", (ip) => {
+    expect(isBlockedAddress(ip)).toBe(false);
+  });
+});
+
 describe("assertSafeEgressUrl", () => {
   it("rejects non-https schemes", async () => {
     await expect(

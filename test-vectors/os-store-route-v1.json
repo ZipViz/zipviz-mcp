@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "test_only": true,
+  "description": "OS password store route. Shared by the MCP tools and the command line so both choose the same route and stop with the same code. Synthetic, public, test-only.",
+  "custody_reported": "os-store",
+  "flag": "ZIPVIZ_OS_STORE_ROUTE",
+  "enabled_platforms": ["linux", "win32"],
+  "forbidden_commands": ["import", "migrate", "export"],
+  "route": [
+    { "name": "signer installed on Linux wins", "input": { "platform": "linux", "signer_installed": true, "store_available": true, "enabled": true }, "expect": { "route": "signer" } },
+    { "name": "signer installed on Windows wins", "input": { "platform": "win32", "signer_installed": true, "store_available": true, "enabled": true }, "expect": { "route": "signer" } },
+    { "name": "signer installed on a Mac wins", "input": { "platform": "darwin", "signer_installed": true, "store_available": true, "enabled": true }, "expect": { "route": "signer" } },
+    { "name": "signer installed wins even with the route switched off", "input": { "platform": "linux", "signer_installed": true, "store_available": false, "enabled": false }, "expect": { "route": "signer" } },
+    { "name": "Linux with a keyring and no signer", "input": { "platform": "linux", "signer_installed": false, "store_available": true, "enabled": true }, "expect": { "route": "os-store" } },
+    { "name": "Windows with Credential Manager and no signer", "input": { "platform": "win32", "signer_installed": false, "store_available": true, "enabled": true }, "expect": { "route": "os-store" } },
+    { "name": "route switched off (the default)", "input": { "platform": "linux", "signer_installed": false, "store_available": true, "enabled": false }, "expect": { "route": "none", "code": "E_ROUTE_OFF" } },
+    { "name": "route switched off on Windows", "input": { "platform": "win32", "signer_installed": false, "store_available": true, "enabled": false }, "expect": { "route": "none", "code": "E_ROUTE_OFF" } },
+    { "name": "Linux with no keyring running", "input": { "platform": "linux", "signer_installed": false, "store_available": false, "enabled": true }, "expect": { "route": "none", "code": "E_ROUTE_NO_KEYRING" } },
+    { "name": "Windows with no reachable Credential Manager", "input": { "platform": "win32", "signer_installed": false, "store_available": false, "enabled": true }, "expect": { "route": "none", "code": "E_ROUTE_NO_STORE" } },
+    { "name": "Mac waits for the Mac app", "input": { "platform": "darwin", "signer_installed": false, "store_available": true, "enabled": true }, "expect": { "route": "none", "code": "E_ROUTE_MAC_APP" } },
+    { "name": "other operating systems have no route", "input": { "platform": "freebsd", "signer_installed": false, "store_available": true, "enabled": true }, "expect": { "route": "none", "code": "E_ROUTE_PLATFORM" } }
+  ],
+  "store_errors": [
+    { "name": "store tool missing", "case": "missing-tool", "expect": "E_STORE_UNAVAILABLE" },
+    { "name": "store locked or refuses a read", "case": "refuse-read", "expect": "E_STORE_REFUSED" },
+    { "name": "store refuses a write", "case": "refuse-write", "expect": "E_STORE_REFUSED" },
+    { "name": "store returns something that is not a key", "case": "bad-secret", "expect": "E_STORE_KEY_INVALID" },
+    { "name": "stored key does not match the registry", "case": "registry-mismatch", "expect": "E_STORE_KEY_MISMATCH" },
+    { "name": "an entry already exists for this sign-up", "case": "exists", "expect": "E_STORE_EXISTS" },
+    { "name": "Mac store not switched on", "case": "darwin", "expect": "E_STORE_UNAVAILABLE" }
+  ]
+}

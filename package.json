@@ -1,6 +1,6 @@
 {
   "name": "zipviz-mcp",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "description": "MCP server wrapping the ZipViz agent registry API",
   "license": "Apache-2.0",
   "author": "Elusor",
@@ -37,8 +37,10 @@
     "dev": "tsx src/stdio.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run build"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.buzz.json && tsc -p tsconfig.langchain.json",
+    "prepublishOnly": "npm run build",
+    "build:buzz": "node scripts/build-buzz-plugin.mjs",
+    "check:buzz": "node scripts/build-buzz-plugin.mjs --check"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -46,6 +48,7 @@
   },
   "devDependencies": {
     "@types/node": "^25.5.2",
+    "esbuild": "0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.8.0",
     "vitest": "4.1.11"
@@ -69,5 +72,23 @@
     "tinyrainbow": "3.1.1",
     "vite": "7.3.7",
     "vitest": "4.1.11"
+  },
+  "exports": {
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./one-sign-up": {
+      "types": "./dist/core/one-sign-up.d.ts",
+      "import": "./dist/core/one-sign-up.js"
+    },
+    "./key-custody": {
+      "types": "./dist/key-custody.d.ts",
+      "import": "./dist/key-custody.js"
+    },
+    "./os-store": {
+      "types": "./dist/os-store.d.ts",
+      "import": "./dist/os-store.js"
+    }
   }
 }

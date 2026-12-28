@@ -6,6 +6,7 @@ import type { AgentCard, A2AResponse } from "../lib/types.js";
 import { isValidVizDomain } from "../lib/viz-domain.js";
 import { safeEgressFetch, EgressBlockedError } from "../lib/egress.js";
 import { signEnvelopeV2 } from "./sign_message.js";
+import { signingRouteFor, type SigningRoute } from "../signer/local-signer.js";
 import { attestReply, type ReplyAttestation, VERIFY_TIMEOUT_MS } from "../lib/reply-attestation.js";
 import { wrapUntrusted } from "../lib/untrusted.js";
 import { boundModelText } from "../lib/model-text.js";
@@ -59,7 +60,7 @@ function projectA2AError(value: unknown): { code: number; message: string } | nu
   return { code: error.code as number, message };
 }
 
-export function registerSend(server: McpServer) {
+export function registerSend(server: McpServer, route: SigningRoute = signingRouteFor()) {
   server.registerTool(
     "zipviz_send",
     {
@@ -179,7 +180,7 @@ export function registerSend(server: McpServer) {
           to: domain,
           message,
           msg_id: messageId,
-        });
+        }, route);
         senderMeta = {
           v: 2,
           from: as,
@@ -196,8 +197,14 @@ export function registerSend(server: McpServer) {
             {
               type: "text" as const,
               text:
-                `Could not sign as ${as}: no usable local Ed25519 signing ` +
-                `key is configured.`,
+                route.mode === "none"
+                  ? route.message
+                  : route.mode === "signer"
+                    ? `Could not sign as ${as}: the local signer did not sign.`
+                  : route.mode === "os-store"
+                    ? `Could not sign as ${as}: it has no usable OS password store entry on this computer.`
+                    : `Could not sign as ${as}: no usable local Ed25519 signing ` +
+                      `key is configured.`,
             },
           ],
           isError: true,

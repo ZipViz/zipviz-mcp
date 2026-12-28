@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { MAX_DOMAIN_CHARS, MAX_SIGNATURE_CHARS, MAX_TIMESTAMP_CHARS } from "../lib/input-limits.js";
-import { validateRemoteFailure, validateRemoteSuccess } from "../lib/verify-contract.js";
-import type { ProducerReputation } from "../lib/producer-reputation.js";
-import { isValidVizDomain, sameVizIdentity } from "../lib/viz-domain.js";
+import { projectVerification, type VerifyToolResult } from "../core/verification.js";
+export type { VerifyToolResult } from "../core/verification.js";
+import { isValidVizDomain } from "../lib/viz-domain.js";
 import { explainVerification } from "./explain_verification.js";
 import { readJsonBounded } from "../lib/bounded-json.js";
 
@@ -26,24 +26,6 @@ const VERIFY_TIMEOUT_MS = 10_000;
  * This is a deliberate projection: the fields below are the ones this tool
  * means to surface, each checked before it is copied.
  */
-export interface VerifyToolResult {
-  /** `true`, `false`, or `"unknown"` — never a guess in either direction. */
-  verified: boolean | "unknown";
-  domain: string | null;
-  /** The version the verifier authenticated, never the caller's claim. */
-  signing_version?: 0 | 1;
-  blue_tick?: boolean;
-  reputation?: ProducerReputation;
-  /** Stable machine code on a failure. Never free text from the body. */
-  code?: string;
-  /** Why we could not attribute the answer, when that is what happened. */
-  unavailable_reason?:
-    | "invalid_domain"
-    | "off_contract"
-    | "identity_mismatch"
-    | "transport"
-    | "unparseable";
-}
 
 export async function verifyMessage(params: {
   domain: string;
@@ -88,34 +70,7 @@ export async function verifyMessage(params: {
     return { verified: "unknown", domain, unavailable_reason: "unparseable" };
   }
 
-  const seen = body as Record<string, unknown> | null;
-  if (seen?.verified === true) {
-    // Whole contract, one shared rule with the attestation path.
-    const contract = validateRemoteSuccess(seen);
-    if (!contract.ok || !res.ok) {
-      return { verified: "unknown", domain, unavailable_reason: "off_contract" };
-    }
-    // BIND THE ANSWER TO THE QUESTION.
-    if (!sameVizIdentity(contract.identity, domain)) {
-      return { verified: "unknown", domain, unavailable_reason: "identity_mismatch" };
-    }
-    return {
-      verified: true,
-      domain,
-      signing_version: contract.version,
-      ...(typeof contract.tick === "boolean" ? { blue_tick: contract.tick } : {}),
-      ...(contract.reputation ? { reputation: contract.reputation } : {}),
-    };
-  }
-
-  // Exact producer status/code matrix. A 503, an invented code, a mismatched
-  // pair, or a failure body carrying success-only fields is not a verdict.
-  const failure = validateRemoteFailure(res.status, body);
-  if (failure.ok) {
-    return { verified: false, domain, code: failure.code };
-  }
-
-  return { verified: "unknown", domain, unavailable_reason: "off_contract" };
+  return projectVerification(domain, res.status, body);
 }
 
 export function registerVerify(server: McpServer) {

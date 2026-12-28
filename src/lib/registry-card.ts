@@ -38,6 +38,6 @@ export function cardFreeText(card: AgentCard): Record<string, unknown> | undefin
   return Object.keys(text).length > 0 ? text : undefined;
 }
 
-export function wrapCardFreeText(domain: string, text: Record<string, unknown>): string {
-  return wrapUntrusted(domain, "Registry card text written by the agent's registrant:\n" + JSON.stringify(text, null, 2));
+export function wrapCardFreeText(domain: string, text: Record<string, unknown>, uuid?: () => string): string {
+  return wrapUntrusted(domain, "Registry card text written by the agent's registrant:\n" + JSON.stringify(text, null, 2), uuid);
 }

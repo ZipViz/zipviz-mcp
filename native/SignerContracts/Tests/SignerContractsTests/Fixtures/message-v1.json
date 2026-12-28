@@ -1,0 +1,47 @@
+[
+  {
+    "id": "ascii",
+    "domain": "fixture.smc.viz",
+    "message": "hello",
+    "timestamp": "2026-12-05T07:00:00.000Z",
+    "canonical": "{\"v\":1,\"from\":\"fixture.smc.viz\",\"message\":\"hello\",\"timestamp\":\"2026-12-05T07:00:00.000Z\"}",
+    "publicKey": "56e9d9d5626c8466da6b43311047ebda239a8588a2d370ac87b32b39d53cd6fc",
+    "signature": "tmT8qU6JgU7MYiPvlMYIi4ThhYM4MmCEmES2jftXr5LakoJFUkFR0/RLvunDmbcmvCuVMEMCkFYU12TgXV9YDQ=="
+  },
+  {
+    "id": "quotes-slash",
+    "domain": "fixture.smc.viz",
+    "message": "quote \" backslash \\ slash /",
+    "timestamp": "2026-12-05T07:00:00.000Z",
+    "canonical": "{\"v\":1,\"from\":\"fixture.smc.viz\",\"message\":\"quote \\\" backslash \\\\ slash /\",\"timestamp\":\"2026-12-05T07:00:00.000Z\"}",
+    "publicKey": "56e9d9d5626c8466da6b43311047ebda239a8588a2d370ac87b32b39d53cd6fc",
+    "signature": "TWbFBHFdE2BtA/VJCdgd2DDdoKvmtAVvHU1dlPA20Z3eRHt9l9EyZPGoV3nRK7CL8QDqbmzo5IPhEx7sDStXDQ=="
+  },
+  {
+    "id": "controls",
+    "domain": "fixture.smc.viz",
+    "message": "a\u0000\b\t\n\f\r\u001fb",
+    "timestamp": "2026-12-05T07:00:00.000Z",
+    "canonical": "{\"v\":1,\"from\":\"fixture.smc.viz\",\"message\":\"a\\u0000\\b\\t\\n\\f\\r\\u001fb\",\"timestamp\":\"2026-12-05T07:00:00.000Z\"}",
+    "publicKey": "56e9d9d5626c8466da6b43311047ebda239a8588a2d370ac87b32b39d53cd6fc",
+    "signature": "cVxHtPm9U9kulKTrJ4H+iy9QSwURTCLb/EEl1pIBtqQ/yxNHfbvo+ZYlwugdmzGI+1rZj7iGARJ2195Pn57LAA=="
+  },
+  {
+    "id": "unicode",
+    "domain": "fixture.smc.viz",
+    "message": "café café 😀    ",
+    "timestamp": "2026-12-05T07:00:00.000Z",
+    "canonical": "{\"v\":1,\"from\":\"fixture.smc.viz\",\"message\":\"café café 😀    \",\"timestamp\":\"2026-12-05T07:00:00.000Z\"}",
+    "publicKey": "56e9d9d5626c8466da6b43311047ebda239a8588a2d370ac87b32b39d53cd6fc",
+    "signature": "C+fh7UayPlDZ8mCb2QbHCSLcDF/T3HnNuYQ5mqAJ7pfeItEYKqigpGWe8HcclYbO1NIpHubeCJFwLgDE+EjeBw=="
+  },
+  {
+    "id": "bidi",
+    "domain": "fixture.smc.viz",
+    "message": "left‮right⁩",
+    "timestamp": "2026-12-05T07:00:00.000Z",
+    "canonical": "{\"v\":1,\"from\":\"fixture.smc.viz\",\"message\":\"left‮right⁩\",\"timestamp\":\"2026-12-05T07:00:00.000Z\"}",
+    "publicKey": "56e9d9d5626c8466da6b43311047ebda239a8588a2d370ac87b32b39d53cd6fc",
+    "signature": "sdd8hPTTe6EiUy7wURfQK71eLweVWXFUhNZ9dg73Uuz5yftJEdtaagr6UfN2LhkbYWSOTGnilcsWqKAMLExpDQ=="
+  }
+]

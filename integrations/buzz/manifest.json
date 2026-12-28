@@ -1,0 +1,51 @@
+{
+  "id": "zipviz",
+  "name": "ZipViz",
+  "apiVersion": 1,
+  "description": "Verify signed peers, read public standing and request owner-approved signing for linked existing agents.",
+  "host": {
+    "networkOrigins": [
+      "https://api.zipviz.ai"
+    ],
+    "commands": [
+      {
+        "id": "zipviz-platform",
+        "program": "uname",
+        "args": [
+          "-sm"
+        ],
+        "maxOutputBytes": 128
+      },
+      {
+        "id": "zipviz-signer-installed",
+        "program": "test",
+        "args": [
+          "-d",
+          "/Library/Application Support/ZipViz/ZipVizSigner.app"
+        ],
+        "maxOutputBytes": 128
+      },
+      {
+        "id": "zipviz-signer-runnable",
+        "program": "test",
+        "args": [
+          "-x",
+          "/Library/Application Support/ZipViz/ZipVizSigner.app/Contents/MacOS/zipviz-signer"
+        ],
+        "maxOutputBytes": 128
+      },
+      {
+        "id": "zipviz-signer-signature",
+        "program": "codesign",
+        "args": [
+          "--verify",
+          "--deep",
+          "--strict",
+          "-R=anchor apple generic and identifier \"ai.zipviz.signer\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"WGUXMG2GU6\"",
+          "/Library/Application Support/ZipViz/ZipVizSigner.app"
+        ],
+        "maxOutputBytes": 128
+      }
+    ]
+  }
+}
