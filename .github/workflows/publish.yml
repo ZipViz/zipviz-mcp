@@ -45,6 +45,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
-      - run: npm pack --dry-run
+      # npm leaves a missing file out of the package without a word, so look inside.
+      - name: Check the package carries its dependency list
+        run: |
+          npm run sbom
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          tar -xOzf "$RUNNER_TEMP"/zipviz-mcp-*.tgz package/sbom.cdx.json | jq -e '.components | length > 0'
       # Scripts are skipped so the tarball is exactly the build tested above.
       - run: npm stage publish --ignore-scripts

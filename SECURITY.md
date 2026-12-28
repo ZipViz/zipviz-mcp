@@ -18,6 +18,12 @@ request.
 - We follow coordinated disclosure: we will acknowledge your report and keep you updated
   through remediation.
 
+## Dependencies
+
+Each npm release from the next one on includes `sbom.cdx.json`, a CycloneDX list of the runtime
+dependencies it was built and tested with. Your own install can resolve newer versions, so check
+your lockfile as well.
+
 ## Supported versions
 
 Only the latest release of the MCP server receives security fixes.
