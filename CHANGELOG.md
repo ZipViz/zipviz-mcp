@@ -4,6 +4,8 @@ All notable changes to this project are listed here.
 
 ## Unreleased
 
+- Setup guide and a check-only recipe for [goose](integrations/goose/README.md).
+
 ## 3.0.0
 
 This section summarizes the accumulated changes for users upgrading from npm 1.1.1.

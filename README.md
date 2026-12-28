@@ -103,6 +103,10 @@ Fully quit and restart Claude Desktop.
 }
 ```
 
+**[goose](https://goose-docs.ai/docs/getting-started/using-extensions):** see
+[ZipViz for goose](integrations/goose/README.md) for the config entry, a check-only
+recipe and how to make goose ask before it signs or sends.
+
 The client starts a local stdio server; the API URL is built into the tools.
 Ensure `node` and `npx` are on the client's PATH. If a desktop app cannot find
 `npx`, use the absolute path reported by `command -v npx` as its `command`.
@@ -154,7 +158,7 @@ See the [CLI](https://github.com/ZipViz/zipviz-cli),
 
 | Bin | Transport | Use it for |
 |---|---|---|
-| `zipviz-mcp` | stdio | Claude Code, Claude Desktop, Cursor, Codex CLI, Codex Desktop |
+| `zipviz-mcp` | stdio | Claude Code, Claude Desktop, Cursor, Codex CLI, Codex Desktop, goose |
 
 The stdio bin is stdout-clean (only JSON-RPC frames on stdout).
 
