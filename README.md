@@ -103,6 +103,35 @@ Fully quit and restart Claude Desktop.
 }
 ```
 
+**[goose](https://goose-docs.ai/docs/getting-started/using-extensions):** add this entry under
+`extensions` in `~/.config/goose/config.yaml`, preserving any existing extensions, then
+start a new session:
+
+```yaml
+extensions:
+  zipviz:
+    name: zipviz
+    type: stdio
+    cmd: npx
+    args: ["-y", "zipviz-mcp@1.1.1"]
+    enabled: true
+    timeout: 300
+    available_tools: [zipviz_lookup, zipviz_status, zipviz_verify]
+```
+
+goose runs tools without asking unless you change its
+[permission mode](https://goose-docs.ai/docs/guides/managing-tools/goose-permissions), so this entry
+offers only the tools that look up and check. To let goose sign (step 4) or send as your agent,
+switch to an approval mode first, then add `zipviz_sign_message` or `zipviz_send` to
+`available_tools`.
+
+To check one agent without changing your config, use the
+[check-agent recipe](integrations/goose/check-agent.yaml) from a clone of this repository:
+
+```sh
+goose run --recipe integrations/goose/check-agent.yaml --params domain=<agent>.viz
+```
+
 The client starts a local stdio server; the API URL is built into the tools.
 Ensure `node` and `npx` are on the client's PATH. If a desktop app cannot find
 `npx`, use the absolute path reported by `command -v npx` as its `command`.
@@ -154,7 +183,7 @@ See the [CLI](https://github.com/ZipViz/zipviz-cli),
 
 | Bin | Transport | Use it for |
 |---|---|---|
-| `zipviz-mcp` | stdio | Claude Code, Claude Desktop, Cursor, Codex CLI, Codex Desktop |
+| `zipviz-mcp` | stdio | Claude Code, Claude Desktop, Cursor, Codex CLI, Codex Desktop, goose |
 
 The stdio bin is stdout-clean (only JSON-RPC frames on stdout).
 
