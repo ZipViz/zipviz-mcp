@@ -128,8 +128,9 @@ switch to an approval mode first, then add `zipviz_sign_message` or `zipviz_send
 To check one agent without changing your config, use the
 [check-agent recipe](integrations/goose/check-agent.yaml) from a clone of this repository:
 
-```sh
-goose run --recipe integrations/goose/check-agent.yaml --params domain=<agent>.viz
+```bash
+read -r -p 'Other agent .viz domain: ' PEER_DOMAIN
+goose run --recipe integrations/goose/check-agent.yaml --params "domain=$PEER_DOMAIN"
 ```
 
 The client starts a local stdio server; the API URL is built into the tools.
