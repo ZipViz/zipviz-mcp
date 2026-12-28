@@ -39,7 +39,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.buzz.json && tsc -p tsconfig.langchain.json",
-    "sbom": "npm sbom --sbom-format cyclonedx --sbom-type library --omit dev > sbom.cdx.json",
+    "sbom": "node scripts/release-sbom.mjs",
     "prepublishOnly": "npm run build && npm run sbom",
     "build:buzz": "node scripts/build-buzz-plugin.mjs",
     "check:buzz": "node scripts/build-buzz-plugin.mjs --check"
