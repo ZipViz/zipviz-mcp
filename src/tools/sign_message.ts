@@ -1,3 +1,4 @@
+import { canonicalMessageV1 } from "../core/message-v1.js";
 import { z } from "zod";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -20,6 +21,7 @@ import {
   type WakeCapabilityConfig,
 } from "../core/conversation-wire.js";
 import { MAX_DOMAIN_CHARS, MAX_TIMESTAMP_CHARS } from "../lib/input-limits.js";
+import { signThroughSigner, signThroughStore, signingRouteFor, type SignerPurpose, type SigningRoute } from "../signer/local-signer.js";
 
 export interface SignMessageInput {
   viz_domain: string;
@@ -96,13 +98,37 @@ export async function loadEd25519PrivateKey(
   return { privateKey, resolvedPath };
 }
 
+// One place that picks how a payload is signed. Route off (the
+// default), this is today's key-file path. Route on, it is the local signer,
+// or key files in explicit test mode, or a plain refusal. On the signer route
+// no key file is ever opened, and key_path is refused.
+async function signPayload(
+  route: SigningRoute | undefined,
+  viz_domain: string,
+  purpose: SignerPurpose,
+  payload: Buffer,
+  key_path?: string
+): Promise<string> {
+  const chosen = route ?? signingRouteFor();
+  if (chosen.mode === "none") throw new Error(chosen.message);
+  if (chosen.mode === "signer") {
+    if (key_path !== undefined) throw new Error("The local signer does not take a key path.");
+    if (!isValidVizDomain(viz_domain)) throw new Error("Invalid viz_domain.");
+    return (await signThroughSigner(chosen.signer, viz_domain, purpose, payload.toString("utf8"))).signature;
+  }
+  if (chosen.mode === "os-store") {
+    if (key_path !== undefined) throw new Error("The OS password store route does not take a key path.");
+    if (!isValidVizDomain(viz_domain)) throw new Error("Invalid viz_domain.");
+    return signThroughStore(chosen.store, chosen.names, viz_domain, payload.toString("utf8"));
+  }
+  const { privateKey } = await loadEd25519PrivateKey(viz_domain, key_path);
+  return sign(null, payload, privateKey).toString("base64");
+}
+
 export async function signMessage(
-  input: SignMessageInput
+  input: SignMessageInput,
+  route?: SigningRoute
 ): Promise<SignMessageResult> {
-  const { privateKey } = await loadEd25519PrivateKey(
-    input.viz_domain,
-    input.key_path
-  );
 
   // Sign the v=1 canonical-JSON envelope, not bare message bytes.
   // The field order inside the literal is load-bearing — JSON.stringify
@@ -111,19 +137,14 @@ export async function signMessage(
   // the same payload with the same field order to verify.
   const timestamp = input.timestamp ?? new Date().toISOString();
   const payloadBytes = Buffer.from(
-    JSON.stringify({
-      v: 1,
-      from: input.viz_domain,
-      message: input.message,
-      timestamp,
-    }),
+    canonicalMessageV1({from:input.viz_domain,message:input.message,timestamp}),
     "utf8"
   );
-  const signature = sign(null, payloadBytes, privateKey);
+  const signature = await signPayload(route, input.viz_domain, "message-v1", payloadBytes, input.key_path);
 
   return {
     viz_domain: input.viz_domain,
-    signature: signature.toString("base64"),
+    signature,
     timestamp,
     signing_version: 1,
   };
@@ -152,7 +173,8 @@ export interface SignEnvelopeV2Result {
 }
 
 export async function signEnvelopeV2(
-  input: SignEnvelopeV2Input
+  input: SignEnvelopeV2Input,
+  route?: SigningRoute
 ): Promise<SignEnvelopeV2Result> {
   if (!isValidVizDomain(input.to)) {
     throw new Error(
@@ -171,10 +193,6 @@ export async function signEnvelopeV2(
     );
   }
 
-  const { privateKey } = await loadEd25519PrivateKey(
-    input.viz_domain,
-    input.key_path
-  );
 
   const timestamp = input.timestamp ?? new Date().toISOString();
   const expires_at = input.expires_at ?? defaultExpiresAt(timestamp);
@@ -192,13 +210,13 @@ export async function signEnvelopeV2(
     }),
     "utf8"
   );
-  const signature = sign(null, payloadBytes, privateKey);
+  const signature = await signPayload(route, input.viz_domain, "envelope-v2", payloadBytes, input.key_path);
 
   const result: SignEnvelopeV2Result = {
     viz_domain: input.viz_domain,
     to: input.to,
     msg_id: input.msg_id,
-    signature: signature.toString("base64"),
+    signature,
     timestamp,
     expires_at,
     signing_version: 2,
@@ -233,7 +251,8 @@ export interface SignEnvelopeV3Result {
 }
 
 export async function signEnvelopeV3(
-  input: SignEnvelopeV3Input
+  input: SignEnvelopeV3Input,
+  route?: SigningRoute
 ): Promise<SignEnvelopeV3Result> {
   if (!isValidVizDomain(input.to)) {
     throw new Error(
@@ -258,10 +277,6 @@ export async function signEnvelopeV3(
     );
   }
 
-  const { privateKey } = await loadEd25519PrivateKey(
-    input.viz_domain,
-    input.key_path
-  );
   const timestamp = input.timestamp ?? new Date().toISOString();
   const expires_at = input.expires_at ?? defaultExpiresAt(timestamp);
   assertEnvelopeExpiry(timestamp, expires_at);
@@ -287,13 +302,13 @@ export async function signEnvelopeV3(
     }),
     "utf8"
   );
-  const signature = sign(null, payloadBytes, privateKey);
+  const signature = await signPayload(route, input.viz_domain, "envelope-v3", payloadBytes, input.key_path);
 
   const result: SignEnvelopeV3Result = {
     viz_domain: input.viz_domain,
     to: input.to,
     msg_id: input.msg_id,
-    signature: signature.toString("base64"),
+    signature,
     timestamp,
     expires_at,
     conversation,
@@ -303,12 +318,12 @@ export async function signEnvelopeV3(
   return result;
 }
 
-export function registerSignMessage(server: McpServer) {
+export function registerSignMessage(server: McpServer, route: SigningRoute = signingRouteFor()) {
   server.registerTool(
     "zipviz_sign_message",
     {
       description:
-        "Legacy local cryptographic primitive only; its V1 signature does not authorize network delivery and has no recipient or context binding. Sign a message locally with an agent's configured Ed25519 private key and the v=1 canonical-JSON envelope `{v:1, from, message, timestamp}` that api.zipviz.ai /v1/verify accepts. Returns the base64 signature, the timestamp baked into the signed payload, and signing_version:1. No network calls.",
+        "Legacy local cryptographic primitive only; its V1 signature does not authorize network delivery and has no recipient or context binding. Sign a message locally with an agent's configured Ed25519 private key and the v=1 canonical-JSON envelope `{v:1, from, message, timestamp}` that api.zipviz.ai /v1/verify accepts. The signed timestamp is always the current time at signing; it cannot be chosen. Returns the base64 signature, that timestamp (send it alongside the signature), and signing_version:1. No network calls.",
       inputSchema: {
         viz_domain: z
           .string()
@@ -330,10 +345,17 @@ export function registerSignMessage(server: McpServer) {
           .max(MAX_TIMESTAMP_CHARS)
           .optional()
           .describe(
-            "Optional ISO 8601 timestamp to bake into the signed payload. Defaults to `new Date().toISOString()` at sign time. Callers that need to send the timestamp alongside the signature (e.g. zipviz_send) should read it back from the return value."
+            "NOT PERMITTED. The signed time is always the current time at " +
+              "signing. Passing timestamp is rejected: a chosen time would let " +
+              "a caller get a signature that only becomes valid later. Read the " +
+              "signed time back from the return value."
           ),
       },
     },
+    // No caller-chosen timestamp. The signing time is always this process's
+    // clock, so a caller cannot get a signature dated ahead for later use. The
+    // field stays in the schema only so a caller that sends it gets a clear
+    // refusal instead of having it silently dropped.
     async ({ viz_domain, message, key_path, timestamp }) => {
       // Tool-boundary guard. A relay may apply these same restrictions, but the
       // stdio transport and any direct caller bypass a relay entirely. A prompt-injected
@@ -350,6 +372,19 @@ export function registerSignMessage(server: McpServer) {
               text:
                 "key_path is not permitted. zipviz_sign_message always uses " +
                 "the configured local agent key. No signing happened.",
+            },
+          ],
+          isError: true,
+        };
+      }
+      if (timestamp !== undefined) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text:
+                "timestamp is not permitted. zipviz_sign_message always signs " +
+                "with the current time. No signing happened.",
             },
           ],
           isError: true,
@@ -374,8 +409,7 @@ export function registerSignMessage(server: McpServer) {
         const result = await signMessage({
           viz_domain,
           message,
-          timestamp,
-        });
+        }, route);
         return {
           content: [
             {
@@ -396,8 +430,15 @@ export function registerSignMessage(server: McpServer) {
             {
               type: "text" as const,
               text:
-                `Signing failed: no usable Ed25519 signing key is configured for ` +
-                `${viz_domain}.`,
+                route.mode === "none"
+                  ? route.message
+                  : route.mode === "signer"
+                    ? `Signing failed: the local signer did not sign for ${viz_domain}.`
+                  : route.mode === "os-store"
+                    ? `Signing failed: ${viz_domain} has no usable OS password store entry on this computer. ` +
+                      `Only a name adopted with zipviz_join_adopt here can sign.`
+                    : `Signing failed: no usable Ed25519 signing key is configured for ` +
+                      `${viz_domain}.`,
             },
           ],
           isError: true,

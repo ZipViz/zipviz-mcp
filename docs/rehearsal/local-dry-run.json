@@ -1,0 +1,62 @@
+{
+  "result": "passed",
+  "fixtureOnly": true,
+  "physicalMachines": 1,
+  "buzzHost": "fake",
+  "signer": "protocol-double",
+  "recordedAt": "2026-12-07T06:50:37.181Z",
+  "node": "v24.22.1",
+  "platform": "linux",
+  "networkRequests": 0,
+  "fixtureBundleSha256": "6b348ede16e542ba4bb6a8337c4e17271b529a68eff46f48bc8a099a6db1736c",
+  "sourceFilesSha256": {
+    "scripts/two-machine-rehearsal.mjs": "e68a81ec92a3849a85d9dabc98c7d3972adfb06d0132ffcae4c973f54143d736",
+    "scripts/rehearsal/protocol-signer.mjs": "927a75844b3297364f5e2ab4a45b472a1069ca2cfa483674a10297f0e6d92420",
+    "native/SignerHost/Tests/SignerRehearsalFixture/Fixture.swift": "7a0794187db42bccaac636fa964f1f38763372ef6d6621d7ef8b780b6732aaca",
+    "native/SignerHost/Sources/SignerHostCore/NativeSignerHost.swift": "0aad2a11f405d555d41cca03ade945aacf0fb332bcdd5f3eafe98ed3f79f6f57"
+  },
+  "productionCatalogEntries": 0,
+  "directions": [
+    {
+      "from": "a",
+      "to": "b",
+      "machine": "a",
+      "signer": "protocol-double",
+      "domain": "machine-a.example.viz",
+      "transferSha256": "da4d7ef9cf526b181d3e604dd61322c22ccc501d7a9b0b069d2165c5316836d4",
+      "publicKey": "de1ffb956e8fc9b72b3c7b8a7e56bd398b10fee3527919bbec822c03f31af3bc",
+      "signerOperations": [
+        "prepare-message",
+        "commit-message"
+      ],
+      "networkRequests": 0,
+      "result": "passed",
+      "verified": true,
+      "alteredMessageRejected": true,
+      "fixtureVerifierRequests": 2
+    },
+    {
+      "from": "b",
+      "to": "a",
+      "machine": "b",
+      "signer": "protocol-double",
+      "domain": "machine-b.example.viz",
+      "transferSha256": "76644bd13806091f4de1e12abb784120d59da8ec3b90ba4a9a5630ffc9f6c5d6",
+      "publicKey": "65d7131fb908c479e6ae9eabfa4b1990645a378f1a30024eb64eaeeff1074848",
+      "signerOperations": [
+        "prepare-message",
+        "commit-message"
+      ],
+      "networkRequests": 0,
+      "result": "passed",
+      "verified": true,
+      "alteredMessageRejected": true,
+      "fixtureVerifierRequests": 2
+    }
+  ],
+  "limitations": [
+    "No real Buzz process, native owner UI, Keychain or protected installation exercised.",
+    "One physical machine; peer verification uses fresh local processes.",
+    "Fixture keys are self-asserted, not registry identities."
+  ]
+}

@@ -185,7 +185,9 @@ describe("zipviz_sign_message MCP tool", () => {
     viz_domain: string;
     message: string;
     key_path?: string;
+    timestamp?: string;
   }) => Promise<any>;
+  let toolConfig: any;
   let dir: string;
   let keysDir: string;
   let savedHome: string | undefined;
@@ -211,7 +213,10 @@ describe("zipviz_sign_message MCP tool", () => {
     server = new McpServer({ name: "test", version: "0.0.1" });
     const original = server.registerTool.bind(server);
     server.registerTool = ((name: string, config: any, cb: any) => {
-      if (name === "zipviz_sign_message") handler = cb;
+      if (name === "zipviz_sign_message") {
+        handler = cb;
+        toolConfig = config;
+      }
       return original(name, config, cb);
     }) as any;
     registerSignMessage(server);
@@ -307,5 +312,69 @@ describe("zipviz_sign_message MCP tool", () => {
     });
     expect(uppercase.isError).toBe(true);
     expect(uppercase.content[0].text).toMatch(/Invalid viz_domain/);
+  });
+
+  // The signed time is always the signer's clock. A caller that could choose
+  // it could get a signature dated weeks ahead, and that signature would pass
+  // verification on that later day, long after the bad request is gone.
+  it("refuses a caller-chosen future timestamp on the key-file route and signs nothing", async () => {
+    await placeDefaultKey("alice.smc.viz");
+    const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const result = await handler({ viz_domain: "alice.smc.viz", message: "x", timestamp: future });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/timestamp is not permitted/);
+    expect(result.content[0].text).not.toMatch(/signature/);
+    expect(result.content[0].text).not.toContain(future);
+  });
+
+  it("refuses a caller-chosen past timestamp too: no signed time can be chosen", async () => {
+    await placeDefaultKey("alice.smc.viz");
+    const result = await handler({ viz_domain: "alice.smc.viz", message: "x", timestamp: "2020-01-01T00:00:00.000Z" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/timestamp is not permitted/);
+  });
+
+  it("refuses a caller-chosen timestamp on the OS password store route before the store is asked", async () => {
+    let storeCalls = 0;
+    const trap = new Proxy({}, { get: () => { storeCalls += 1; throw new Error("store must not be used"); } });
+    const storeServer = new McpServer({ name: "test", version: "0.0.1" });
+    let storeHandler: any;
+    const original = storeServer.registerTool.bind(storeServer);
+    storeServer.registerTool = ((name: string, config: any, cb: any) => {
+      if (name === "zipviz_sign_message") storeHandler = cb;
+      return original(name, config, cb);
+    }) as any;
+    registerSignMessage(storeServer, { mode: "os-store", store: trap as any, names: trap as any });
+
+    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const result = await storeHandler({ viz_domain: "alice.smc.viz", message: "x", timestamp: future });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/timestamp is not permitted/);
+    expect(storeCalls).toBe(0);
+  });
+
+  it("signs with the current time and says in its schema that the time cannot be chosen", async () => {
+    const { publicKey } = await placeDefaultKey("alice.smc.viz");
+    const before = Date.now();
+    const result = await handler({ viz_domain: "alice.smc.viz", message: "now" });
+    const after = Date.now();
+
+    expect(result.isError).toBeUndefined();
+    const payload = JSON.parse(result.content[0].text);
+    const signedAt = Date.parse(payload.timestamp);
+    expect(signedAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(signedAt).toBeLessThanOrEqual(after + 1000);
+    expect(
+      verify(
+        null,
+        Buffer.from(JSON.stringify({ v: 1, from: "alice.smc.viz", message: "now", timestamp: payload.timestamp }), "utf8"),
+        publicKey,
+        Buffer.from(payload.signature, "base64")
+      )
+    ).toBe(true);
+
+    expect(toolConfig.description).toMatch(/cannot be chosen/);
+    expect(toolConfig.inputSchema.timestamp.description).toMatch(/NOT PERMITTED/);
   });
 });

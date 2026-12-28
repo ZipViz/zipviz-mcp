@@ -1,0 +1,1536 @@
+{
+  "test_only": true,
+  "comment": "Synthetic Buzz link vectors. .example.viz names, patterned made-up keys and non-verifying signatures. Never real agents or keys.",
+  "cases": [
+    {
+      "name": "link-both-halves",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "f3be8ada83b0189cd5ba4e8ad163102a4569482f9b9c2d7f479d9e5e8e09d00d",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "ok"
+    },
+    {
+      "name": "revoke-both-halves",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "revoke",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "revoke",
+        "statement": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "7bf4c86676afd7004d2b0903b88808990ec8f2dfcd211f66d4e07d82bae82391",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "ok"
+    },
+    {
+      "name": "revoke-signer-half-only",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "revoke",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "revoke",
+        "statement": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "ok"
+    },
+    {
+      "name": "link-one-sided",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_ONE_SIDED"
+    },
+    {
+      "name": "challenge-keys-swapped",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:abababababababababababababababababababababababababababababababab:edededededededededededededededededededededededededededededededed:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "abababababababababababababababababababababababababababababababab",
+        "nostr_pubkey": "edededededededededededededededededededededededededededededededed",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "edededededededededededededededededededededededededededededededed"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:abababababababababababababababababababababababababababababababab:edededededededededededededededededededededededededededededededed:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_SWAPPED"
+    },
+    {
+      "name": "event-signed-by-viz-key",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "c96dd7177023f12dee0d73da41ff745e896123dbf63a76b2bfe8e1ffc20c3cd2",
+        "pubkey": "edededededededededededededededededededededededededededededededed",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_SWAPPED"
+    },
+    {
+      "name": "challenge-expired",
+      "expected": {
+        "now_ms": 1791700600000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "f3be8ada83b0189cd5ba4e8ad163102a4569482f9b9c2d7f479d9e5e8e09d00d",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_EXPIRED"
+    },
+    {
+      "name": "challenge-window-too-long",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600001",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600001,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600001"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_EXPIRED"
+    },
+    {
+      "name": "challenge-issued-in-future",
+      "expected": {
+        "now_ms": 1791699699999,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_EXPIRED"
+    },
+    {
+      "name": "event-older-than-challenge",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "0b5aa22e25899704b88eda46b9496645fb15d5b04cc3286b05e71b0663bb878e",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791699699,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_EXPIRED"
+    },
+    {
+      "name": "event-after-expiry",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "f17a924ec1a1c7c42c3e2dc378f05af4415121bde3b9dbf64c650802867f3a3c",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700601,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_EXPIRED"
+    },
+    {
+      "name": "challenge-other-agent",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:bcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbc:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "bcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbc",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "bcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbc"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:bcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbc:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_WRONG_AGENT"
+    },
+    {
+      "name": "event-other-agent",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "a6f5bd81a8a751d55a907c62c0c13feba468fe6af64f772973a16acad0e3f09f",
+        "pubkey": "bcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbc",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_WRONG_AGENT"
+    },
+    {
+      "name": "challenge-other-identity",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:second.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "second.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "second.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:second.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_WRONG_IDENTITY"
+    },
+    {
+      "name": "challenge-other-viz-key",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_WRONG_IDENTITY"
+    },
+    {
+      "name": "statement-not-rebuilt",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:1:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:1:1:1791700000000:1791700600000"
+        }
+      },
+      "event": null,
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "revoke-challenge-for-link",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "revoke",
+        "statement": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "7bf4c86676afd7004d2b0903b88808990ec8f2dfcd211f66d4e07d82bae82391",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "replay-after-revoke",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:2:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 2,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:2:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "f3be8ada83b0189cd5ba4e8ad163102a4569482f9b9c2d7f479d9e5e8e09d00d",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "event-extra-tag",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "d3f150c11919694e72816bcefd5ea7f72c067320acc2ef62332a499bea24190c",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ],
+          [
+            "auth",
+            "x"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "event-wrong-kind",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "13715a10535f22ab1161dcde4f0ae467e160e12cb5dd86c4c6cd5f111deb9ffe",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 1,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "challenge-extra-key",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        },
+        "extra": 1
+      },
+      "event": null,
+      "result": "E_LINK_SHAPE"
+    },
+    {
+      "name": "event-bad-sig-shape",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "f3be8ada83b0189cd5ba4e8ad163102a4569482f9b9c2d7f479d9e5e8e09d00d",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "zz"
+      },
+      "result": "E_LINK_EVENT"
+    }
+  ],
+  "bind_cases": [
+    {
+      "name": "same-values-later-read",
+      "expected": {
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "now_ms": 1791700090000
+      },
+      "fresh": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700030000,
+        "expires_at": 1791700630000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000"
+        }
+      },
+      "signed_statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+      "result": "ok"
+    },
+    {
+      "name": "generation-moved-on",
+      "expected": {
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "now_ms": 1791700090000
+      },
+      "fresh": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:2:1791700030000:1791700630000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 2,
+        "issued_at": 1791700030000,
+        "expires_at": 1791700630000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:2:1791700030000:1791700630000"
+        }
+      },
+      "signed_statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "revision-moved-on",
+      "expected": {
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "now_ms": 1791700090000
+      },
+      "fresh": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:1:1:1791700030000:1791700630000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 1,
+        "generation": 1,
+        "issued_at": 1791700030000,
+        "expires_at": 1791700630000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:1:1:1791700030000:1791700630000"
+        }
+      },
+      "signed_statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "signed-statement-expired",
+      "expected": {
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "now_ms": 1791700600000
+      },
+      "fresh": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700030000,
+        "expires_at": 1791700630000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000"
+        }
+      },
+      "signed_statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+      "result": "E_LINK_EXPIRED"
+    },
+    {
+      "name": "signed-statement-other-purpose",
+      "expected": {
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "now_ms": 1791700090000
+      },
+      "fresh": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700030000,
+        "expires_at": 1791700630000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000"
+        }
+      },
+      "signed_statement": "zipviz:identity-link:v2:revoke:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+      "result": "E_LINK_STATEMENT"
+    },
+    {
+      "name": "signed-statement-not-13-fields",
+      "expected": {
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "now_ms": 1791700090000
+      },
+      "fresh": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700030000,
+        "expires_at": 1791700630000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700030000:1791700630000"
+        }
+      },
+      "signed_statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000:x",
+      "result": "E_LINK_STATEMENT"
+    }
+  ],
+  "hash_cases": [
+    {
+      "name": "event-id-not-its-hash",
+      "expected": {
+        "now_ms": 1791700060000,
+        "purpose": "link",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab"
+      },
+      "challenge": {
+        "v": "zipviz:identity-link:v2",
+        "purpose": "link",
+        "statement": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "domain": "first.example.viz",
+        "ed25519_key": "edededededededededededededededededededededededededededededededed",
+        "nostr_pubkey": "abababababababababababababababababababababababababababababababab",
+        "incarnation": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "revision": 0,
+        "generation": 1,
+        "issued_at": 1791700000000,
+        "expires_at": 1791700600000,
+        "nostr_event_template": {
+          "kind": 30388,
+          "tags": [
+            [
+              "d",
+              "first.example.viz"
+            ],
+            [
+              "p",
+              "abababababababababababababababababababababababababababababababab"
+            ],
+            [
+              "v",
+              "zipviz:identity-link:v2"
+            ]
+          ],
+          "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000"
+        }
+      },
+      "event": {
+        "id": "1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+        "pubkey": "abababababababababababababababababababababababababababababababab",
+        "created_at": 1791700060,
+        "kind": 30388,
+        "tags": [
+          [
+            "d",
+            "first.example.viz"
+          ],
+          [
+            "p",
+            "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+            "v",
+            "zipviz:identity-link:v2"
+          ]
+        ],
+        "content": "zipviz:identity-link:v2:link:api.zipviz.ai:first.example.viz:edededededededededededededededededededededededededededededededed:abababababababababababababababababababababababababababababababab:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f:0:1:1791700000000:1791700600000",
+        "sig": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+      },
+      "without_hash": "ok",
+      "with_hash": "E_LINK_EVENT"
+    }
+  ]
+}

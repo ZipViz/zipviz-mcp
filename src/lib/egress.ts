@@ -148,7 +148,26 @@ function isBlockedIPv6(bytes: number[]): boolean {
   if (mapped || compat) {
     return isBlockedIPv4([bytes[12], bytes[13], bytes[14], bytes[15]]);
   }
+
+  if (hasPrefix(bytes, [0x01, 0, 0, 0, 0, 0, 0, 0], 64)) return true; // 100::/64 discard-only
+  if (hasPrefix(bytes, [0x20, 0x01, 0x0d, 0xb8], 32)) return true; // 2001:db8::/32 documentation
+  if (hasPrefix(bytes, [0x20, 0x01, 0x00, 0x02, 0x00, 0x00], 48)) return true; // 2001:2::/48 benchmarking
+  if (hasPrefix(bytes, [0x00, 0x64, 0xff, 0x9b, 0x00, 0x01], 48)) return true; // 64:ff9b:1::/48 local-use NAT64
+  // NAT64 64:ff9b::/96 and 6to4 2002::/16 reach an IPv4 through a gateway:
+  // judge that IPv4 on its own merits.
+  if (hasPrefix(bytes, [0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0], 96)) {
+    return isBlockedIPv4([bytes[12], bytes[13], bytes[14], bytes[15]]);
+  }
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) {
+    return isBlockedIPv4([bytes[2], bytes[3], bytes[4], bytes[5]]);
+  }
   return false;
+}
+
+/** True if the first `bits` bits of `bytes` equal those of `prefix` (bits is a multiple of 8). */
+function hasPrefix(bytes: number[], prefix: number[], bits: number): boolean {
+  for (let i = 0; i < bits / 8; i++) if (bytes[i] !== prefix[i]) return false;
+  return true;
 }
 
 // True if `ip` (an IPv4 or IPv6 literal) is a non-public address we refuse to
