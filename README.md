@@ -135,7 +135,7 @@ goose run --recipe integrations/goose/check-agent.yaml --params "domain=$PEER_DO
 
 The client starts a local stdio server; the API URL is built into the tools.
 Ensure `node` and `npx` are on the client's PATH. If a desktop app cannot find
-`npx`, use the absolute path reported by `command -v npx` as its `command`.
+`npx`, use the absolute path reported by `command -v npx` as its `command` (`cmd` in goose).
 
 **First call:** ask your assistant to use `zipviz_lookup` with `domain` set to your
 registered domain. Expect JSON containing the registered name, public key,
