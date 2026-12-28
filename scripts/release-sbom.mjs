@@ -17,6 +17,10 @@ const { name, version } = JSON.parse(readFileSync(join(root, 'package.json'), 'u
 const sbom = JSON.parse(run('npm', ['sbom', '--sbom-format', 'cyclonedx', '--sbom-type', 'library', '--omit', 'dev']));
 // npm before 12 writes the name of the folder here, not of the package.
 sbom.metadata.component.name = name;
+// npm 10 repeats a package that is installed in two places. The format wants each one once.
+const once = (items, key) => [...new Map(items.map((item) => [item[key], item])).values()];
+sbom.components = once(sbom.components, 'bom-ref');
+sbom.dependencies = once(sbom.dependencies, 'ref');
 const text = `${JSON.stringify(sbom, null, 2)}\n`;
 writeFileSync(join(root, 'sbom.cdx.json'), text);
 
@@ -30,12 +34,16 @@ if (process.argv.includes('--check')) {
     rmSync(scratch, { recursive: true, force: true });
   }
   assert.equal(sbom.bomFormat, 'CycloneDX');
+  assert.equal(sbom.metadata.component.name, name);
   assert.equal(sbom.metadata.component.purl, `pkg:npm/${name}@${version}`);
-  const listed = new Set(sbom.components.map((component) => component.purl));
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
-  const locked = Object.entries(lock.packages).filter(([path, entry]) => path && !entry.dev && !entry.optional && !entry.devOptional);
-  const missing = locked.map(([path, entry]) => `pkg:npm/${path.split('node_modules/').pop().replace('@', '%40')}@${entry.version}`)
-    .filter((purl) => !listed.has(purl));
+  const purls = (keep) => new Set(Object.entries(lock.packages).filter(([path, entry]) => path && keep(entry))
+    .map(([path, entry]) => `pkg:npm/${path.split('node_modules/').pop().replace('@', '%40')}@${entry.version}`));
+  const listed = sbom.components.map((component) => component.purl);
+  const missing = [...purls((entry) => !entry.dev && !entry.optional && !entry.devOptional)].filter((purl) => !listed.includes(purl));
   assert.deepEqual(missing, [], 'Runtime dependencies missing from the list.');
+  const shipped = purls((entry) => !entry.dev);
+  assert.deepEqual(listed.filter((purl) => !shipped.has(purl)), [], 'The list names packages that are not runtime dependencies.');
+  assert.equal(new Set(listed).size, listed.length, 'A package is listed twice.');
   console.log(`The package carries its dependency list: ${sbom.components.length} packages.`);
 }
