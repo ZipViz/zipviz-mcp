@@ -28,9 +28,15 @@ creates a platform agent, or picks a machine-wide identity.
 
 The manifest targets released desktop Buzz
 [v1.0.11](https://github.com/block/buzz-app/tree/v1.0.11) and
-[v1.0.12-preview.4](https://github.com/block/buzz-app/tree/v1.0.12-preview.4).
-It omits `minBuzzVersion`: these builds reject unknown manifest keys. Browser
-Buzz and Buzz 0.X cannot load this plugin. The API is a preview.
+[v1.0.22](https://github.com/block/buzz-app/tree/v1.0.22). On 29/12/2026 every
+host call and manifest rule the plugin relies on was compared with the source of
+both, and of
+[v1.0.23-preview.30](https://github.com/block/buzz-app/tree/v1.0.23-preview.30),
+and nothing it uses had changed. That is a source check, not a run in the app.
+
+The manifest omits `minBuzzVersion`: v1.0.22 accepts it, but v1.0.11 rejects
+unknown manifest keys. Browser Buzz and Buzz 0.X cannot load this plugin. The API
+is a preview, so check it again before relying on a newer build.
 
 The plugin uses classic `ctx.react.createElement` and host React hooks, contributes
 an existing-agent tab with `registerTab`, and owns work through `ctx.effect`.
