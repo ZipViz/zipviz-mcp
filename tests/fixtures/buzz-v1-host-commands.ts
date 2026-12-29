@@ -1,7 +1,9 @@
 // Independent released Buzz v1.0.11 HostCommand/Manifest validation contract.
 // Source: block/buzz-app 142816e6 crates/plugin-manager/src/lib.rs:
 // HostCommand :137-158, valid_program :225-235, Manifest::validate :275-361,
-// valid_id :390-403. Keep this fixture independent of ZipViz's generator.
+// valid_id :390-403. The same rules, unchanged, are in v1.0.22 (3076796f:
+// HostCommand :172-191, valid_artifact :265, valid_program :325, valid_id :609).
+// Keep this fixture independent of ZipViz's generator.
 type Row = Record<string, unknown>;
 const row = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value);
 const bytes = (value: string) => new TextEncoder().encode(value).byteLength;
