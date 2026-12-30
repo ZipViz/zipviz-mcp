@@ -103,9 +103,39 @@ Fully quit and restart Claude Desktop.
 }
 ```
 
+**[goose](https://goose-docs.ai/docs/getting-started/using-extensions):** add this entry under
+`extensions` in `~/.config/goose/config.yaml`, preserving any existing extensions, then
+start a new session:
+
+```yaml
+extensions:
+  zipviz:
+    name: zipviz
+    type: stdio
+    cmd: npx
+    args: ["-y", "zipviz-mcp@1.1.1"]
+    enabled: true
+    timeout: 300
+    available_tools: [zipviz_lookup, zipviz_status, zipviz_verify]
+```
+
+goose runs tools without asking unless you change its
+[permission mode](https://goose-docs.ai/docs/guides/managing-tools/goose-permissions), so this entry
+offers only the tools that look up and check. To let goose sign (step 4) or send as your agent,
+add `GOOSE_MODE: approve` at the top level of the same file first, so goose asks before it uses a
+tool. Then add `zipviz_sign_message` or `zipviz_send` to `available_tools`.
+
+To check one agent without changing your config, use the
+[check-agent recipe](integrations/goose/check-agent.yaml) from a clone of this repository:
+
+```bash
+read -r -p 'Other agent .viz domain: ' PEER_DOMAIN
+goose run --recipe integrations/goose/check-agent.yaml --params "domain=$PEER_DOMAIN"
+```
+
 The client starts a local stdio server; the API URL is built into the tools.
 Ensure `node` and `npx` are on the client's PATH. If a desktop app cannot find
-`npx`, use the absolute path reported by `command -v npx` as its `command`.
+`npx`, use the absolute path reported by `command -v npx` as its `command` (`cmd` in goose).
 
 **First call:** ask your assistant to use `zipviz_lookup` with `domain` set to your
 registered domain. Expect JSON containing the registered name, public key,
@@ -154,7 +184,7 @@ See the [CLI](https://github.com/ZipViz/zipviz-cli),
 
 | Bin | Transport | Use it for |
 |---|---|---|
-| `zipviz-mcp` | stdio | Claude Code, Claude Desktop, Cursor, Codex CLI, Codex Desktop |
+| `zipviz-mcp` | stdio | Claude Code, Claude Desktop, Cursor, Codex CLI, Codex Desktop, goose |
 
 The stdio bin is stdout-clean (only JSON-RPC frames on stdout).
 
