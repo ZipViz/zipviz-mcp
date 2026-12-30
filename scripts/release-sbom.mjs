@@ -27,7 +27,8 @@ writeFileSync(join(root, 'sbom.cdx.json'), text);
 if (process.argv.includes('--check')) {
   const scratch = mkdtempSync(join(tmpdir(), 'zipviz-sbom-'));
   try {
-    run('npm', ['pack', '--ignore-scripts', '--pack-destination', scratch]);
+    // Even a dry run needs a temporary archive to inspect. This only packs locally.
+    run('npm', ['pack', '--no-dry-run', '--ignore-scripts', '--pack-destination', scratch]);
     const packed = run('tar', ['-xOzf', join(scratch, readdirSync(scratch)[0]), 'package/sbom.cdx.json']);
     assert.equal(packed, text, 'The packed dependency list is not the one just written.');
   } finally {

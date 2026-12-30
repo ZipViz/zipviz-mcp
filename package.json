@@ -40,7 +40,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.buzz.json && tsc -p tsconfig.langchain.json",
     "sbom": "node scripts/release-sbom.mjs",
-    "prepublishOnly": "npm run build && npm run sbom",
+    "prepublishOnly": "npm run build && npm run sbom -- --check",
     "build:buzz": "node scripts/build-buzz-plugin.mjs",
     "check:buzz": "node scripts/build-buzz-plugin.mjs --check"
   },
