@@ -32,6 +32,8 @@ jobs:
       - run: node scripts/generate-one-sign-up-contracts.mjs --check
       - run: node scripts/generate-nostr-link-contracts.mjs --check
       - run: npm test
+      - name: Write the dependency list and check the package carries it
+        run: npm run sbom -- --check
 
   native-contracts:
     runs-on: macos-latest

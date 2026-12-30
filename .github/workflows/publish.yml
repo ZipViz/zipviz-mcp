@@ -45,6 +45,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Write the dependency list and check the package carries it
+        run: npm run sbom -- --check
       - run: npm pack --dry-run
       # Scripts are skipped so the tarball is exactly the build tested above.
       - run: npm stage publish --ignore-scripts

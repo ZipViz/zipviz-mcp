@@ -4,6 +4,11 @@ All notable changes to this project are listed here.
 
 ## Unreleased
 
+### Added
+
+- The npm package now includes `sbom.cdx.json`, a CycloneDX list of the runtime dependencies the
+  release was built and tested with.
+
 ## 3.0.0
 
 This section summarizes the accumulated changes for users upgrading from npm 1.1.1.
