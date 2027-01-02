@@ -1,0 +1,18 @@
+# Sensitive files: keys and signatures, releases, packages and the secret scan. GitHub asks the
+# owner to review any pull request that touches them.
+/.github/ @stumcc8
+/.gitignore @stumcc8
+/.gitleaks.toml @stumcc8
+/.gitleaksignore @stumcc8
+/scripts/ @stumcc8
+/package.json @stumcc8
+/package-lock.json @stumcc8
+/tsconfig*.json @stumcc8
+/vitest.config.ts @stumcc8
+/src/ @stumcc8
+/native/ @stumcc8
+/tests/ @stumcc8
+# Contracts and test vectors that other repos copy or pin.
+/contracts/ @stumcc8
+/test-vectors/ @stumcc8
+/SECURITY.md @stumcc8
